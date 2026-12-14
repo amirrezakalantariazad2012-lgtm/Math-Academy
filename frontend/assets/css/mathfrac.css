@@ -1,0 +1,135 @@
+/* ═══════════════════════════════════════════════════════════════════
+   mathfrac.css — راند ۱۹: زیباسازی سراسری کسرها و ریاضیاتِ KaTeX
+   ─────────────────────────────────────────────────────────────────
+   ریشهٔ باگ «ارقام کسر به خطِ کسر چسبیده»: سلکتور عمومی «*» فونت می‌گذاشت
+   و فونت KaTeX_Main را دور می‌زد (رفع شد — main.css). این فایل بعد از
+   katex.min.css لود می‌شود و فقط «پرداختِ نهایی» می‌دهد:
+   • خطِ کسر کمی پررنگ‌تر و تمیزتر (در اعداد کوچک واضح‌تر دیده شود)
+   • نفس کشیدنِ صورت و مخرج — با transform (بدون به‌هم‌ریختن چیدمان؛
+     امن برای کسرهای تودرتو، چون ترتیب سطرهای vlist ثابت است: مخرج/خط/صورت)
+   • حاشیهٔ افقی ملایم تا کسر با توکن‌های کناری چفت نشود
+   • حداقل اندازهٔ خوانا در چیپ‌های مسیر یادگیری
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── ۱) خطِ کسر: کمی ضخیم‌تر + لبهٔ نرم ──
+   پیش‌فرض 0.04em در اندازه‌های کوچک مو می‌زند؛ 0.06em هم واضح است هم ظریف.
+   KaTeX ضخامت را inline می‌گذارد، پس !important لازم است. */
+.katex .mfrac .frac-line {
+    border-bottom-width: 0.06em !important;
+}
+
+/* ── ۲) فاصلهٔ ارقام از خط کسر (درخواست اصلی کاربر) ──
+   سطرِ اول vlist = مخرج (کمی پایین‌تر)، سطرِ سوم = صورت (کمی بالاتر).
+   transform چیدمان را تغییر نمی‌دهد و در کسرهای تودرتو هم امن است. */
+.katex .mfrac .vlist-t > .vlist-r > .vlist > span:nth-child(1) {
+    transform: translateY(0.05em);
+}
+.katex .mfrac .vlist-t > .vlist-r > .vlist > span:nth-child(3) {
+    transform: translateY(-0.05em);
+}
+
+/* ── ۳) نفسِ افقی: کسر با همسایه‌ها چفت نشود ── */
+.katex .mfrac {
+    margin: 0 0.1em;
+}
+
+/* ── ۴) کسرهای نمایشی (dfrac/دیزپلی): کمی شکوه بیشتر ── */
+.katex-display .mfrac .frac-line {
+    border-bottom-width: 0.045em;
+}
+
+/* ── ۵) حداقل اندازهٔ خوانا در چیپ‌های مسیر یادگیری ──
+   duo-option با فونت 15px، کسرِ اسکریپتی‌اش ریز می‌شد */
+.duo-option .katex,
+.duo-sstep__prompt .katex,
+.duo-order__item .katex {
+    font-size: 1.18em;
+}
+.duo-theory-card__body .katex,
+.duo-example__q .katex {
+    font-size: 1.12em;
+}
+
+/* ── ۶) نرم‌سازی: اعدادِ کسر در تم روشن کمی پررنگ‌تر از متن معمول ──
+   (KaTeX خودش currentColor می‌گیرد؛ دست نمی‌زنیم — فقط شارپ‌نس) */
+.katex {
+    text-rendering: optimizeLegibility;
+}
+
+/* ── ۷) محافظ: اگر جایی overflow عمودی برید، کسر دو‌نیم نشود ── */
+.quiz-option-body .katex,
+.quiz-question-text .katex,
+.duo-option .katex,
+.tb-section__body .katex {
+    overflow: visible;
+}
+
+/* ═══════ راند ۲۸: کسرها در اثبات‌ها و حل‌گر (MathLab) — درخواست کاربر ═══════
+   کسرها باید «درشت، خوانا و نفس‌کش» باشند: روایت گام‌ها، سوال و گزینه‌های آزمونک */
+.ml-narr .katex,
+.ml-check .katex,
+.ml-head .katex,
+.ml-lessonbox .katex {
+    font-size: 1.22em;
+}
+.ml-narr .katex .mfrac,
+.ml-check .katex .mfrac {
+    margin: 0 0.16em;
+}
+.ml-narr .katex .mfrac > .vlist-t,
+.ml-check .katex .mfrac > .vlist-t {
+    vertical-align: -0.42em; /* کسر بلندتر — صورت و مخرج فشرده نباشند */
+}
+.ml-opt .katex { font-size: 1.15em; }
+/* داخل چیپ‌های گام و بوم‌های مودال هم */
+.ml-step-chip { font-size: 13.5px; }
+
+/* ═══════ راند ۲۸: جداسازی دوجهته — ریاضی داخل متن فارسی نپرد ═══════
+   KaTeX داخل پاراگراف RTL جابه‌جا می‌شود؛ isolate ترتیب را قفل می‌کند */
+.tmode .katex,
+.ml-narr .katex,
+.ml-check .katex,
+.ml-head .katex,
+.ai-suggest .katex,
+.pt-ai-layer .katex {
+    direction: ltr !important;
+    unicode-bidi: isolate;
+    display: inline-block;
+    vertical-align: middle;
+}
+/* اطمینان: span.m قدیمی هم isolate باشد */
+.tmode span.m, .ml-narr span.m {
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+}
+
+/* ═══════ راند ۳۴: فالبک فونت STIX Two Math — فقط داخل زیردرخت .katex ═══════
+   قانون کاربر: متن فارسی فونت Vazirmatn را حفظ می‌کند (دست نمی‌زنیم)؛ ریاضی
+   با فونت‌های KaTeX رندر می‌شود و اگر گلیفی در فونت‌های باندل‌شده نبود،
+   STIX Two Math فالبک می‌شود. این قاعده هرگز روی متن فارسی اعمال نمی‌شود. */
+.katex .mathnormal,
+.katex .mathsf,
+.katex .mathrm {
+    font-family: KaTeX_Math, 'STIX Two Math', KaTeX_Main, sans-serif;
+}
+.katex .mord,
+.katex .mbin,
+.katex .mrel,
+.katex .mopen,
+.katex .mclose,
+.katex .mop,
+.katex .minner {
+    font-family: KaTeX_Main, 'STIX Two Math', sans-serif;
+}
+/* حروف‌کشِ داخل $…$ (خروجی autoTex راند ۳۴): همان قرارداد — ریاضی LTR و isolate */
+.chat-msg__content .katex,
+.sv-tutor__card .katex,
+.sv-ask .katex,
+.sv-tt .katex {
+    direction: ltr !important;
+    unicode-bidi: isolate;
+    display: inline-block;
+    vertical-align: middle;
+    font-size: 1.05em;
+}

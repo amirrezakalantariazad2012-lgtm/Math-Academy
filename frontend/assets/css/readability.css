@@ -1,0 +1,534 @@
+/* ═══════════════════════════════════════════════════════════════════
+   readability.css — راند ۱۱
+   «هر متنِ برنامه در همهٔ تم‌ها خوانا باشد»
+   ─────────────────────────────────────────────────────────────────
+   اصل: توکن --ink در تم روشن = جوهرِ تیرهٔ هم‌فام، در تم تاریک = سفید.
+   این فایل همیشه آخرِ زنجیرهٔ CSS لود می‌شود تا قواعد اصلاحی برنده شوند.
+   هیچ قاعده‌ای اینجا محتوایی حذف نمی‌کند؛ فقط رنگ متن/پس‌زمینه را
+   برای خوانایی اصلاح می‌کند.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── ۰) فالبک توکن‌ها (قبل از اجرای design.js هم درست باشد) ── */
+:root {
+    --ink: #22303c;
+    --ink-rgb: 34, 48, 60;
+    --ink-soft: rgba(34, 48, 60, 0.80);
+    --ink-muted: rgba(34, 48, 60, 0.62);
+}
+html[data-theme="dark"] {
+    --ink: #f2f7fb;
+    --ink-rgb: 242, 247, 251;
+    --ink-soft: rgba(242, 247, 251, 0.85);
+    --ink-muted: rgba(242, 247, 251, 0.68);
+}
+
+/* ═══ ۱) سایدبار — همهٔ متن‌ها جوهر تطبیقی ═══ */
+html[data-theme="light"] body .app .sidebar,
+html[data-theme="light"] body .app .sidebar button,
+html[data-theme="light"] body .app .sidebar .logo,
+html[data-theme="light"] body .app .sidebar .user-name,
+html[data-theme="light"] body .app .sidebar .user-grade,
+html[data-theme="light"] body .app .sidebar #date,
+html[data-theme="light"] body .app .sidebar .clock-box,
+html[data-theme="light"] body .app .sidebar .web-open-btn,
+html[data-theme="light"] body .app .sidebar .theme-toggle-btn {
+    color: var(--ink);
+}
+html[data-theme="light"] body .app .sidebar .logo-tag {
+    color: var(--ink-muted);
+}
+html[data-theme="light"] body .app .sidebar #user-gamification,
+html[data-theme="light"] body .app .sidebar .user-xp-badge {
+    color: var(--ink-soft);
+}
+/* لیدربورد سایدبار */
+html[data-theme="light"] body .app .sidebar-lb,
+html[data-theme="light"] body .app .sidebar-lb__head {
+    color: var(--ink);
+    background: rgba(var(--w), 0.30);
+}
+html[data-theme="light"] body .app .sidebar-lb__item,
+html[data-theme="light"] body .app .sidebar-lb__name,
+html[data-theme="light"] body .app .sidebar-lb__meta {
+    color: var(--ink-soft);
+}
+html[data-theme="light"] body .app .sidebar-lb__score {
+    color: #8a5a00;
+    font-weight: 800;
+}
+html[data-theme="dark"] body .app .sidebar-lb__score {
+    color: #fbbf24;
+}
+/* دکمهٔ خروج در تم روشن — قرمزِ تیره‌خوان */
+html[data-theme="light"] body .app .logout-btn {
+    color: #a02020;
+    background: rgba(239, 68, 68, 0.14);
+}
+
+/* ═══ ۲) نوار بالا — HUD و جستجو ═══ */
+html[data-theme="light"] body .app .hud-chip,
+html[data-theme="light"] body .app .topbar .icon-btn {
+    color: var(--ink);
+}
+html[data-theme="dark"] body .app .logo-tag {
+    color: rgba(var(--w), 0.72);
+}
+
+/* ═══ ۳) سربرگ صفحه‌ها — نشان و عنوان ═══ */
+html[data-theme="light"] body .app .page-badge {
+    color: var(--ink);
+    background: rgba(var(--primary-rgb, 109, 155, 201), 0.20);
+}
+html[data-theme="dark"] body .app .page-badge {
+    color: #f2f7fb;
+    background: rgba(0, 0, 0, 0.30);
+}
+html[data-theme="light"] body .app .page-header h1,
+html[data-theme="light"] body .app .page-header h2,
+html[data-theme="light"] body .app .page-header p,
+html[data-theme="light"] body .app .page-breadcrumbs,
+html[data-theme="light"] body .app .welcome-inline h2,
+html[data-theme="light"] body .app .welcome-sub {
+    color: var(--ink);
+}
+html[data-theme="light"] body .app .page-header .welcome-sub,
+html[data-theme="light"] body .app .page-header .page-breadcrumbs {
+    color: var(--ink-muted);
+}
+
+/* ═══ ۴) خانه — کارت فصل‌ها و CTA ═══ */
+html[data-theme="light"] body .app .home-grade-title {
+    color: var(--ink);
+}
+html[data-theme="light"] body .app .home-chapter-card .card-title,
+html[data-theme="light"] body .app .home-chapter-card .card-emoji {
+    color: var(--ink);
+}
+html[data-theme="light"] body .app .card-chapter {
+    color: #274156;
+    background: rgba(var(--primary-rgb, 109, 155, 201), 0.18);
+}
+html[data-theme="light"] body .app .home-learn-cta__btn {
+    background: var(--gradient-btn);
+    color: #ffffff;
+    box-shadow: 0 8px 20px rgba(var(--primary-dark-rgb, 63, 107, 153), 0.35);
+}
+
+/* ═══ ۵) اثبات‌ها و حل هوشمند — کارت‌ها، نشان‌ها، کتابخانه ═══ */
+html[data-theme="light"] body .app .proof-card {
+    color: var(--ink);
+    background: rgba(var(--w), 0.72);
+}
+html[data-theme="light"] body .app .proof-card .proof-card-title,
+html[data-theme="light"] body .app .proof-card .proof-card-icon {
+    color: var(--ink);
+}
+html[data-theme="light"] body .app .proof-card .proof-card-desc {
+    color: var(--ink-soft);
+}
+.proof-card .proof-card-badge {
+    background: rgba(var(--palette-deep-rgb, 92, 138, 185), 0.92) !important;
+    color: #ffffff !important;
+    border: none;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+/* راند ۲۹: قواعد lab (کتابخانهٔ حل گام‌به‌گام) حذف شدند */
+/* ابزارهای حل‌گر */
+html[data-theme="light"] body .app .solver-module,
+html[data-theme="light"] body .app .solver-section,
+html[data-theme="light"] body .app .solver-answer {
+    color: var(--ink);
+}
+html[data-theme="light"] body .app .solver-card,
+html[data-theme="light"] body .app .proof-controls,
+html[data-theme="light"] body .app .controls {
+    color: var(--ink);
+}
+
+/* ═══ ۶) آزمون ═══ */
+html[data-theme="light"] body .app .quiz-tab {
+    color: var(--ink-soft);
+}
+html[data-theme="light"] body .app .quiz-tab.active,
+html[data-theme="dark"] body .app .quiz-tab.active {
+    color: #ffffff;
+}
+html[data-theme="light"] body .app .quiz-panel,
+html[data-theme="light"] body .app .quiz-panel-header h2,
+html[data-theme="light"] body .app .quiz-panel-header p,
+html[data-theme="light"] body .app .quiz-setting-label,
+html[data-theme="light"] body .app .quiz-setting-hint,
+html[data-theme="light"] body .app .quiz-source-option,
+html[data-theme="light"] body .app .quiz-topic-title,
+html[data-theme="light"] body .app .quiz-topic-hint,
+html[data-theme="light"] body .app .quiz-total {
+    color: var(--ink);
+}
+html[data-theme="light"] body .app .quiz-topic-hint,
+html[data-theme="light"] body .app .quiz-setting-hint,
+html[data-theme="light"] body .app .quiz-source-hint {
+    color: var(--ink-muted);
+}
+html[data-theme="light"] body .app .quiz-start-btn {
+    color: #ffffff;
+}
+html[data-theme="light"] body .app .quiz-duration-reset,
+html[data-theme="light"] body .app .quiz-stepper-reset {
+    color: var(--ink-soft);
+    background: rgba(var(--w), 0.35);
+}
+
+/* ═══ ۷) سوابق — آمار و فیلترها ═══ */
+html[data-theme="light"] body .app .history-stat-value {
+    color: var(--ink);
+}
+html[data-theme="light"] body .app .history-stat-label,
+html[data-theme="light"] body .app .history-materials-empty {
+    color: var(--ink-muted);
+}
+html[data-theme="light"] body .app .history-filter-btn {
+    color: var(--ink-soft);
+    background: rgba(var(--w), 0.45);
+}
+html[data-theme="light"] body .app .history-filter-btn.active {
+    color: #ffffff;
+    background: var(--gradient-btn);
+}
+
+/* ═══ ۸) مسیر یادگیری ═══ */
+/* بنر یونیت‌ها پس‌زمینهٔ رنگیِ اشباع دارند (inline style) → متن همیشه سفید + سایه */
+.duo-unit-banner,
+.duo-unit-banner * {
+    color: #ffffff !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.30);
+}
+/* جزئیات صفحاتِ درون بنر: چیپ‌های روشن → متن تیره (استثنا از قاعدهٔ بالا) */
+.duo-unit-banner .tb-chip {
+    color: #4a5a63 !important;
+    text-shadow: none !important;
+}
+html[data-theme="light"] body .app .duo-node__label,
+html[data-theme="light"] body .app .learn-loading,
+html[data-theme="light"] body .app .learn-root {
+    color: var(--ink);
+}
+/* گوی‌های درس — اموجی روی رنگ روشن: سایهٔ نرم برای خوانایی در هر دو تم */
+.duo-node__orb {
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+/* نشان‌های سطح/شعله/الماس کاربر — خوانا در هر دو تم */
+html[data-theme="light"] .user-gam-badge--level  { color: #7a4f00 !important; }
+html[data-theme="light"] .user-gam-badge--streak { color: #b45309 !important; }
+html[data-theme="light"] .user-gam-badge--gems   { color: #0e7490 !important; }
+html[data-theme="dark"] .user-gam-badge--level   { color: #ffca61 !important; }
+html[data-theme="dark"] .user-gam-badge--streak  { color: #fdba74 !important; }
+html[data-theme="dark"] .user-gam-badge--gems    { color: #67e8f9 !important; }
+
+/* ═══ ۹) چالش و لیدربورد ═══ */
+html[data-theme="light"] body .app .podium__name,
+html[data-theme="light"] body .app .podium__xp,
+html[data-theme="light"] body .app .league-table,
+html[data-theme="light"] body .app .challenge-card,
+html[data-theme="light"] body .app .badge-card {
+    color: var(--ink);
+}
+html[data-theme="light"] body .app .podium__avatar {
+    background: rgba(var(--palette-deep-rgb, 92, 138, 185), 0.85);
+    color: #ffffff;
+}
+
+/* ═══ ۱۰) چت‌بات (پنل + طوطی) ═══ */
+html[data-theme="light"] body .app .chat-module,
+html[data-theme="light"] body .app .chat-messages,
+html[data-theme="light"] body .app .chat-input,
+html[data-theme="light"] body .app .parrot-chat {
+    color: var(--ink);
+}
+#parrot-chat-send {
+    background: var(--gradient-btn, #5c8ab9);
+    color: #ffffff;
+}
+
+/* ═══ ۱۱) راهنما، درباره، سایر، گزارش تسلط ═══
+   راند ۱۱: help-hero و about-hero همیشه قهرمانِ تیره‌اند — متن‌هایشان سفید می‌ماند
+   (قواعد قبلی آن‌ها را --ink می‌کردند و روی گرادیان سرمه‌ای ناپدید می‌شدند) */
+html[data-theme="light"] body .app .help-content,
+html[data-theme="light"] body .app .help-section,
+html[data-theme="light"] body .app .about-section,
+html[data-theme="light"] body .app .others-section,
+html[data-theme="light"] body .app .prediction-module {
+    color: var(--ink);
+}
+html[data-theme="light"] body .app .about-section p,
+html[data-theme="light"] body .app .prediction-sub {
+    color: var(--ink-soft);
+}
+body .app .help-hero h2,
+body .app .help-hero p,
+body .app .help-hero__meta span,
+body .app .help-hero a,
+body .app .about-hero h2,
+body .app .about-hero p,
+body .app .about-hero__badge,
+body .app .about-hero__meta span {
+    color: #ffffff !important;
+    text-shadow: 0 1px 6px rgba(6, 24, 48, 0.38);
+}
+body .app .help-hero a,
+body .app .about-hero a {
+    color: #d7e9ff !important;
+}
+
+/* ═══ ۱۲) مودال‌های عمومی و چیزپ‌ها ═══ */
+html[data-theme="light"] body .app .modal-content,
+html[data-theme="light"] body .app .duo-modal,
+html[data-theme="light"] body .app .ml-modal__body,
+html[data-theme="light"] body .app .chapter-nav-modal {
+    color: var(--ink);
+}
+html[data-theme="light"] body .app .chapter-nav-btn {
+    color: var(--ink);
+    background: rgba(var(--w), 0.55);
+}
+html[data-theme="light"] body .app .chapter-nav-btn--primary {
+    color: #ffffff;
+}
+
+/* ═══ ۱۳) نشان سطح کاربر — کهربایی خوانا در هر دو تم ═══ */
+#user-gamification .gm-badge,
+#user-gamification span {
+    text-shadow: none;
+}
+html[data-theme="dark"] #user-gamification {
+    color: #ffca61;
+}
+
+/* ═══ ۱۴) کاهش حرکت — احترام به تنظیم سیستم ═══ */
+@media (prefers-reduced-motion: reduce) {
+    .duo-node__orb { text-shadow: none; }
+}
+
+/* ═══ ۱۵) راند ۱۱ — ردیابی نهایی: پنل‌هایی که رنگ کرم/زردِ هاردکدِ مخصوص
+   زمینهٔ تیره دارند؛ در تم روشن روی کارتِ روشن ناخوانا می‌شدند ═══ */
+
+/* ── آزمون: چیپ‌های «تعداد / سوال پیش‌فرض» و دکمهٔ انتخاب تصادفی ── */
+html[data-theme="light"] body .app .quiz-topic-available,
+html[data-theme="light"] body .app .quiz-topic-hint {
+    color: var(--ink-muted) !important;
+}
+html[data-theme="light"] body .app .quiz-topic-control-label,
+html[data-theme="light"] body .app .quiz-total b,
+html[data-theme="light"] body .app .quiz-total {
+    color: var(--ink) !important;
+}
+html[data-theme="light"] body .app #quiz-random-btn,
+html[data-theme="light"] body .app .quiz-random-btn {
+    background: var(--gradient-btn, linear-gradient(135deg, #5c8ab9, #3f6b99)) !important;
+    color: #ffffff !important;
+    text-shadow: 0 1px 2px rgba(6, 24, 48, 0.35);
+}
+
+/* ── گزارش تسلط: برچسب‌ها، متریک‌ها و دکمهٔ ساخت گزارش ── */
+html[data-theme="light"] body .app .pred-check,
+html[data-theme="light"] body .app .pred-check span,
+html[data-theme="light"] body .app .pred-field label,
+html[data-theme="light"] body .app .pred-card label {
+    color: var(--ink) !important;
+}
+html[data-theme="light"] body .app .pred-metric span {
+    color: var(--ink-muted) !important;
+}
+html[data-theme="light"] body .app .pred-metric strong,
+html[data-theme="light"] body .app .pred-card strong.pred-note,
+html[data-theme="light"] body .app .pred-card strong {
+    color: #92600a !important;
+}
+html[data-theme="light"] body .app .pred-card h3,
+html[data-theme="light"] body .app .pred-card h3 span,
+html[data-theme="light"] body .app .pred-extra-hint,
+html[data-theme="light"] body .app .pred-optional {
+    color: var(--ink) !important;
+}
+html[data-theme="light"] body .app #pred-build-btn,
+html[data-theme="light"] body .app .pred-build button {
+    background: var(--gradient-btn, linear-gradient(135deg, #5c8ab9, #3f6b99)) !important;
+    color: #ffffff !important;
+}
+
+/* ── چالش و لیدربورد: زردِ خالص روی ردیف روشن + برچسب‌های کرم ── */
+html[data-theme="light"] body .app .league-weekly-bar b,
+html[data-theme="light"] body .app .challenge-lb-row strong,
+html[data-theme="light"] body .app .ch-lb-league-row strong {
+    color: #92600a !important;
+}
+html[data-theme="light"] body .app .challenge-lb-base,
+html[data-theme="light"] body .app .ch-lb-league-row small {
+    color: var(--ink-muted) !important;
+}
+html[data-theme="light"] body .app .challenge-zone--promo,
+html[data-theme="light"] body .app .league-zone-note,
+html[data-theme="light"] body .app .challenge-promo-note {
+    color: #14532d !important;
+}
+
+/* ── چت‌بات: محدودیت اعتبار ── */
+html[data-theme="light"] body .app .chat-usage-limits,
+html[data-theme="light"] body .app .chat-usage-limits__head,
+html[data-theme="light"] body .app .chat-usage-limits div,
+html[data-theme="light"] body .app .chat-usage-limits span {
+    color: var(--ink) !important;
+}
+
+/* ── سایر (others-hub): کارت‌های دانشمندان و درباره ── */
+html[data-theme="light"] body .app .others-card,
+html[data-theme="light"] body .app .others-card__title,
+html[data-theme="light"] body .app .others-card__icon {
+    color: var(--ink) !important;
+}
+html[data-theme="light"] body .app .others-sub,
+html[data-theme="light"] body .app .others-card__desc {
+    color: var(--ink-soft) !important;
+}
+
+/* ── سوابق: حالت خالی ── */
+html[data-theme="light"] body .app .history-empty p,
+html[data-theme="light"] body .app .history-empty-icon {
+    color: var(--ink-muted) !important;
+}
+
+/* ── مسیر یادگیری: شمارندهٔ یونیت روی بنر روشن ── */
+.duo-unit-banner__count {
+    background: rgba(0, 0, 0, 0.30) !important;
+    color: #ffffff !important;
+    text-shadow: none;
+    border-radius: 999px;
+    padding: 2px 10px;
+}
+
+/* ── خانه: فلش CTA سبزِ کم‌کنتراست روی گرادیان ── */
+body .app .home-learn-cta__go {
+    color: #ffffff !important;
+    text-shadow: 0 1px 3px rgba(6, 24, 48, 0.4);
+}
+
+/* ── HUD: «سطح ۱» در تم روشن ── */
+html[data-theme="light"] body .app .hud-level {
+    color: #274156 !important;
+}
+
+/* ── درباره: نشان تیم ── */
+html[data-theme="light"] body .app .about-card__badge {
+    color: #1d4ed8 !important;
+    background: rgba(59, 130, 246, 0.16) !important;
+}
+
+/* ── اثبات‌ها: نوار قفل پایه در تم روشن ── */
+html[data-theme="light"] body .app .proofs-grade-lock__hint {
+    color: var(--ink-soft) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ۱۵) فاز ۲ — رفع یافته‌های ممیزی پیکسلی WCAG (هر دو تم)
+   منبع: scripts/audit_contrast_r11.js — مواردی که با راستی‌آزمایی
+   پیکسلی تأیید شدند و در فاز ۱ پوشش نداشتند.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── ۱۵٫۱) جدول لیگ — کهربایی روی ردیفِ کهربایی ناخواناست → جوهر تطبیقی ── */
+html[data-theme="light"] body .app .ch-lb-league-row strong,
+html[data-theme="light"] body .app .league-weekly-bar b,
+html[data-theme="light"] body .app .ch-lb-league-row td {
+    color: var(--ink) !important;
+}
+html[data-theme="light"] body .app .league-rank-chip--promo {
+    color: #37551b !important;
+    font-weight: 900;
+}
+html[data-theme="light"] body .app .league-rank-chip--demo {
+    color: #8f1d1d !important;
+}
+/* ستون‌های صعود/سقوط — تینت روشن‌تر تا متن تیره بخواند */
+html[data-theme="light"] body .app .ch-lb-league-row--promo {
+    background: rgba(122, 182, 72, 0.16);
+}
+html[data-theme="light"] body .app .ch-lb-league-row--demo {
+    background: rgba(255, 75, 75, 0.10);
+}
+
+/* ── ۱۵٫۲) نشان بالای صفحه (اثبات‌ها/رقابت/…) — کرم روی فام روشن → جوهر ── */
+html[data-theme="light"] body .app .page-badge {
+    color: #2f4a17 !important;
+    font-weight: 800;
+    background: rgba(122, 182, 72, 0.22) !important;
+}
+
+/* ── ۱۵٫۳) مسیر یادگیری — قفل کرم روی گرهٔ روشن → کهربایی تیره ── */
+html[data-theme="light"] body .app .duo-node--locked .duo-node__orb {
+    color: #6b4a08;
+    text-shadow: 0 1px 0 rgba(255, 251, 241, 0.55);
+}
+
+/* ── ۱۵٫۴) پیش‌بینی نمره — یادداشت کهربایی (فقط تم روشن) ── */
+html[data-theme="light"] body .app .pred-accuracy-note {
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(245, 158, 11, 0.14));
+}
+html[data-theme="light"] body .app .pred-accuracy-note__body strong {
+    color: #714a05 !important;
+    font-weight: 800;
+}
+html[data-theme="light"] body .app .pred-accuracy-note__body p {
+    color: var(--ink-soft) !important;
+}
+/* کارت‌های پیش‌بینی — شیشهٔ سفیدتر تا برچسب‌ها بخوانند */
+html[data-theme="light"] body .app .pred-card {
+    background: rgba(255, 255, 255, 0.72) !important;
+}
+html[data-theme="light"] body .app .pred-card strong {
+    color: #6d4a06 !important;
+}
+
+/* ── ۱۵٫۵) چیپ‌های گیمیفیکیشن (🔥/💎) — درشت‌تر و تیره‌تر در روشن ── */
+html[data-theme="light"] body .app #user-gamification span {
+    color: #7c4a03 !important;
+    font-weight: 800;
+    text-shadow: 0 1px 0 rgba(255, 251, 241, 0.6);
+}
+html[data-theme="light"] body .app #user-gamification .gm-badge--gems,
+html[data-theme="light"] body .app #user-gamification span[class*="gem"] {
+    color: #0b5e70 !important;
+}
+
+/* ── ۱۵٫۶) راهنما — دکمهٔ کرم روی پس‌زمینهٔ روشن ── */
+html[data-theme="light"] body .app #help-section button,
+html[data-theme="light"] body .app .help-section button {
+    color: var(--ink);
+}
+
+/* ── ۱۵٫۷) کارت اثبات — برچسب پایه (۱۰px) با سایهٔ نرم همیشه‌خوانا ── */
+.proof-card-badge {
+    text-shadow: 0 1px 2px rgba(10, 25, 20, 0.45);
+    font-weight: 800;
+}
+html[data-theme="light"] body .app .proof-card-badge {
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(15, 40, 20, 0.55);
+}
+
+/* ── ۱۵٫۸) درباره — نقش‌ها روی کارت روشن ── */
+html[data-theme="light"] body .app .about-card__badge {
+    color: #1d3a56 !important;
+    background: rgba(120, 170, 220, 0.30) !important;
+}
+html[data-theme="dark"] body .app .about-card__badge {
+    color: #dceeff !important;
+}
+
+/* ── ۱۵٫۹) برد سراسری سایهٔ متن‌کم‌رنگ — ۰٫۶۲ → ۰٫۷۲ (مسیرها/یادداشت‌ها) ── */
+html[data-theme="light"] {
+    --ink-muted: rgba(34, 48, 60, 0.72);
+}
+
+/* ═══ راند ۱۳ — غربال اراتستن در تم روشن خوانا شود ═══ */
+html[data-theme="light"] body .app .sieve-cell { color: #173049; background: rgba(var(--w), 0.55); }
+html[data-theme="light"] body .app .sieve-cell.prime { color: #065f46; background: rgba(34, 197, 94, 0.30); }
+html[data-theme="light"] body .app .sieve-cell.multiple { color: #7f1d1d; }

@@ -1,0 +1,82 @@
+/* ============================================================
+   logo.css — نشان رسمی «آکادمی ریاضی هوشمند» (لوگوی آپلودی)
+   از راند ۵۵ به بعد، نشانِ دایره‌ای (کلاه فارغ‌التحصیلی + Z + ∞
+   روی زمینهٔ سرمه‌ای) جای ایموجی 📘/∑ را گرفته است.
+   ============================================================ */
+
+/* --- ۱) سایدبار (index.html) --- */
+.logo-icon--img {
+    display: inline-block;
+    width: 46px;
+    height: 46px;
+    margin-left: 10px;          /* فاصله با متنِ «آموزشگاه ریاضی» (RTL) */
+    border-radius: 50%;
+    object-fit: cover;
+    vertical-align: middle;
+    box-shadow: 0 2px 10px rgba(10, 22, 40, 0.35);
+    flex: none;
+}
+
+/* --- ۲) اسپلش (splash.html) --- */
+.splash__logo-img {
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    margin: 0 auto 18px;
+    box-shadow: 0 6px 24px rgba(10, 22, 40, 0.45);
+}
+/* حلقهٔ تزئینی دور نشان در اسپلش (قبلاً دور ∑ بود) */
+.splash__logo-ring {
+    position: absolute;
+    inset: -10px;
+    border-radius: 50%;
+    border: 1px solid rgba(var(--w), 0.35);
+    animation: splash-ring-breathe 2.8s ease-in-out infinite;
+}
+@keyframes splash-ring-breathe {
+    0%, 100% { transform: scale(1); opacity: 0.5; }
+    50% { transform: scale(1.06); opacity: 1; }
+}
+
+/* --- ۳) لاگین/ثبت‌نام (auth.css .logo قبلاً فونت ۴۸px ایموجی بود) --- */
+.auth-card .logo,
+.login .logo,
+.register .logo {
+    font-size: 0;                 /* ایموجی نیست دیگر؛ متن مهم نیست */
+    line-height: 0;
+}
+.auth-card .logo img,
+.login .logo img,
+.register .logo img {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    margin: 0 auto 12px;
+    box-shadow: 0 8px 30px rgba(10, 22, 40, 0.4);
+    animation: auth-logo-float 3.6s ease-in-out infinite; /* همان انیمیشن قبلی شناور */
+}
+
+/* --- ۴) صفحهٔ «درباره» (app.js: about-hero__logo) در CSS جداگانه --- */
+.about-hero__logo {
+    display: inline-block;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-bottom: 10px;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.25));
+}
+
+/* --- موبایل: نشان سایدبار کوچک‌تر تا سطر عنوان نشکند --- */
+@media (max-width: 720px) {
+    .logo-icon--img { width: 38px; height: 38px; }
+    .splash__logo-img { width: 84px; height: 84px; }
+    .auth-card .logo img,
+    .login .logo img,
+    .register .logo img { width: 72px; height: 72px; }
+    .about-hero__logo { width: 60px; height: 60px; }
+}

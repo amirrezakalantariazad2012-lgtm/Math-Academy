@@ -1,0 +1,290 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Mobile layout for the math app — load AFTER perf.css.
+   Everything that changes the layout is scoped to max-width: 720px, so the
+   desktop layout (≥ 721px) is untouched.
+   z-index ladder used here (modals start at 9500, sidebar drawer = 9800,
+   onboarding / app alerts = 9985+):
+     #notif-backdrop 9380 · #notif-panel 9390 · #mobile-nav 9400 ·
+     #mobile-nav-backdrop 9790
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Elements injected by mobile_nav.js stay out of the way on desktop. */
+#mobile-nav,
+#mobile-nav-backdrop,
+.mnav-drawer-close {
+    display: none;
+}
+
+@media (max-width: 720px) {
+
+    /* ── no horizontal scrolling ─────────────────────────────────────── */
+    html,
+    body {
+        overflow-x: hidden !important;
+        max-width: 100vw !important;
+    }
+    #page-content {
+        padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+        /* راند ۴۷: clip به‌جای hidden — هم چپ‌به‌راست را می‌بُرد، هم نوار چسبان آزمون را بلاک نمی‌کند */
+        overflow-x: hidden;
+        overflow-x: clip;
+    }
+
+    /* ── bottom tab bar ──────────────────────────────────────────────── */
+    #mobile-nav {
+        position: fixed;
+        inset-inline: 0;
+        bottom: 0;
+        z-index: 9400;
+        display: flex;
+        margin: 0;
+        padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+        background: rgba(255, 255, 255, 0.94);
+        border-top: 1px solid rgba(109, 155, 201, 0.35);
+        box-shadow: 0 -8px 24px rgba(45, 90, 110, 0.12);
+        -webkit-backdrop-filter: blur(18px);
+        backdrop-filter: blur(18px);
+        direction: rtl;
+    }
+    html[data-theme="dark"] #mobile-nav {
+        background: rgba(15, 23, 42, 0.96);
+        border-top-color: rgba(148, 163, 184, 0.28);
+    }
+    #mobile-nav[hidden] {
+        display: none !important;
+    }
+    .mnav-tab {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 52px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        border: 0;
+        border-radius: 12px;
+        background: transparent;
+        color: var(--ink, #1e293b);
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1.3;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .mnav-tab__icon {
+        font-size: 20px;
+        line-height: 1.2;
+    }
+    .mnav-tab[aria-selected="true"] {
+        color: var(--primary-dark, #3f6b99);
+        background: rgba(var(--primary-rgb, 109, 155, 201), 0.18);
+    }
+    .mnav-tab:focus-visible {
+        outline: 2px solid var(--primary-dark, #3f6b99);
+        outline-offset: -2px;
+    }
+
+    /* ── sidebar as a slide-in drawer (from the start side = right in RTL) ── */
+    #mobile-nav-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 9790;
+        display: block;
+        background: rgba(15, 23, 42, 0.45);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+        border: 0;
+        padding: 0;
+    }
+    body.mnav-drawer-open #mobile-nav-backdrop {
+        opacity: 1;
+        pointer-events: auto;
+    }
+    /* The drawer state is the body class only; the desktop `.collapsed` state is ignored on mobile. */
+    .sidebar {
+        transform: translateX(115%) !important;
+        pointer-events: none !important;
+        opacity: 1 !important;
+        width: min(300px, 84vw) !important;
+        max-width: 84vw !important;
+        min-width: 0 !important;
+        padding: 16px 14px !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        box-sizing: border-box;
+        overscroll-behavior: contain;
+    }
+    body.mnav-drawer-open .sidebar {
+        transform: none !important;
+        pointer-events: auto !important;
+    }
+    .mnav-drawer-close {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 40px;
+        margin: 0 0 10px;
+        padding: 6px 14px;
+        border: 1px solid rgba(var(--w, 174, 208, 234), 0.45);
+        border-radius: 999px;
+        background: rgba(var(--w, 255, 255), 0.16);
+        color: var(--ink, #1e293b);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    /* grouped menu sections (built by mobile_nav.js from the existing buttons) */
+    .mnav-group {
+        margin: 0 0 14px;
+    }
+    .mnav-group-title {
+        padding: 0 10px 6px;
+        font-size: 11px;
+        font-weight: 800;
+        color: var(--ink-muted, rgba(30, 41, 59, 0.62));
+    }
+    .mnav-group .menu-btn {
+        margin: 0 0 4px;
+    }
+    .mnav-group .menu-btn[hidden] {
+        display: none !important;
+    }
+    /* the "مدیریت" group only appears when the teacher / admin button is visible */
+    .mnav-group--auto {
+        display: none;
+    }
+    .mnav-group--auto:has(.menu-btn:not([hidden])) {
+        display: block;
+    }
+
+    /* ── top bar ─────────────────────────────────────────────────────── */
+    .topbar-actions {
+        display: flex !important;
+        justify-content: flex-start !important;
+        gap: 8px !important;
+        width: 100% !important;
+        margin-bottom: 0 !important;
+    }
+    .topbar-actions .icon-btn {
+        min-width: 44px;
+        min-height: 44px !important;
+        padding: 0 12px !important;
+        border-radius: 12px !important;
+        font-size: 14px !important;
+    }
+    #fullscreen-btn {
+        display: none !important;
+    }
+    /* the sidebar toggle shows the ☰ glyph only */
+    #sidebar-toggle {
+        width: 44px !important;
+        padding: 0 !important;
+        font-size: 0 !important;
+    }
+    #sidebar-toggle::before {
+        content: "☰";
+        font-size: 22px;
+        line-height: 1;
+    }
+
+    /* ── compact page header ─────────────────────────────────────────── */
+    #page-header {
+        padding: 12px 14px !important;
+        margin-bottom: 12px !important;
+        gap: 10px !important;
+        border-radius: 16px !important;
+        flex-wrap: wrap;
+    }
+    #page-header h1 {
+        font-size: 1.15rem !important;
+        margin-bottom: 2px !important;
+    }
+    #page-header p {
+        font-size: 13px !important;
+    }
+    #page-header .page-breadcrumbs,
+    #page-header .page-badge {
+        display: none !important;
+    }
+
+    /* ── touch ergonomics ────────────────────────────────────────────── */
+    .card {
+        min-height: 44px;
+    }
+    .menu-btn,
+    .quiz-option-btn,
+    .action-btn,
+    .icon-btn,
+    .quiz-start-btn,
+    .quiz-finish-btn,
+    .duo-btn {
+        min-height: 44px !important;
+    }
+    /* 16px inputs stop iOS Safari from zooming into the field */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
+    /* ── grids collapse to one column ────────────────────────────────── */
+    .home-chapters-grid,
+    .grid,
+    .pt-grid,
+    .tt-grid,
+    .gg-grid,
+    .aie-brief-grid,
+    .others-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* ── floating widgets stay above the tab bar ─────────────────────── */
+    .live-ai-fab,
+    .hoosha {
+        bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    /* راند ۴۸: قانون media قبلی perf.css هر دو سمت را مقدار می‌داد و دکمهٔ
+       «جمنای زنده» به عرض تقریباً کل صفحه کشیده می‌شد و به نوار پایین می‌چسبید */
+    .live-ai-fab {
+        inset-inline-start: auto !important;
+        inset-inline-end: 14px !important;
+        padding: 8px 14px !important;
+        font-size: 12px !important;
+        max-width: 62vw !important;
+    }
+
+    /* ── راند ۴۸: پایین کشو جمع‌وجور شود (پروفایل بزرگ بود) ── */
+    .sidebar .user-info {
+        padding: 10px 12px !important;
+        gap: 10px !important;
+        margin: 10px 0 8px !important;
+        border-radius: 14px !important;
+    }
+    .sidebar .user-avatar {
+        width: 38px !important;
+        height: 38px !important;
+        min-width: 38px !important;
+    }
+    .sidebar .user-name { font-size: 13px !important; }
+    .sidebar .user-info,
+    .sidebar .user-meta-row,
+    .sidebar .user-meta-row * { font-size: 11px !important; }
+    /* «نسخه وب» و «خروج» کنار هم در یک ردیف */
+    .mnav-foot {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 8px;
+    }
+    .mnav-foot .menu-btn { margin: 0 !important; }
+}
+
+/* راند ۴۷: تب‌های صفحهٔ آزمون روی گوشی — سه تب در یک ردیف، متن در دو خط اگر جا نشد */
+@media (max-width: 720px) {
+    .quiz-tabs { flex-wrap: nowrap; gap: 4px; padding: 4px; }
+    .quiz-tab { flex: 1 1 0; padding: 10px 4px; font-size: 13px; line-height: 1.5; white-space: normal; }
+}

@@ -1,0 +1,562 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   راند ۳۴ — chat_env.css: چت‌بات به‌عنوان «محیط کامل و یکپارچهٔ داخل اپ»
+   ─────────────────────────────────────────────────────────────────────
+   قانون کاربر (اسکرین‌شات ۱): چت‌بات نباید مودال/پنجرهٔ جدا به نظر برسد؛
+   باید یک صفحه/محیط کامل داخل آموزشگاه ریاضی باشد و با Design System کل
+   اپ هماهنگ. این فایل بعد از chat_pro.css و chat_beauty.css لود می‌شود:
+
+   ۱) هندسهٔ full-bleed: با body[data-active-page="game"] ناحیهٔ محتوا از
+      لبه‌به‌لبه پر می‌شود؛ هدر استاندارد صفحه حذف و محیط چت هدر یکپارچهٔ
+      خودش را می‌گیرد (نوار بالای اپ دست‌نخورده می‌ماند — حس «داخل اپ»).
+   ۲) زبان طراحی از توکن‌های خود اپ: شیشه (glass)، جوهر تطبیقی (--ink)،
+      شفق قطبی (aurora) — نه پالت خارجی.
+   ۳) سایدبار گفتگوها = ریل شیشه‌ای؛ ناحیهٔ پیام‌ها = فضای باز با شفق.
+   ۴) اعتبار/محدودیت به‌صورت چیپ جمع‌وجور در هدر (نه کارت بزرگ).
+   ۵) هر دو تم (روشن/تیره) + ریسپانسیو موبایل.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ─── ۱) هندسهٔ full-bleed صفحهٔ چت ─────────────────────────────── */
+body[data-active-page="game"] .app {
+    height: 100vh;
+    min-height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+}
+
+body[data-active-page="game"] .main {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+}
+
+/* نوار بالای اپ می‌ماند — لنگرِ «داخل اپ» بودن */
+body[data-active-page="game"] .topbar {
+    flex: 0 0 auto;
+    margin: 14px 18px 0;
+    padding: 10px 16px;
+}
+
+body[data-active-page="game"] #page-header {
+    display: none;
+}
+
+body[data-active-page="game"] #page-content {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin: 12px 0 0;
+}
+
+body[data-active-page="game"] #game-section {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+body[data-active-page="game"] .chat-guest-block {
+    margin: auto;
+    padding: 60px 24px;
+}
+
+/* ─── ۲) قاب چت: دیگر «کارت جدا» نیست — لبه‌به‌لبهٔ محتوا ─────── */
+.chat-layout {
+    grid-template-columns: 300px minmax(0, 1fr);
+    flex: 1;
+    min-height: 0;
+    border-radius: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+/* ─── ۳) سایدبار گفتگوها: ریل شیشه‌ایِ هم‌زبان با سایدبار اپ ────── */
+.chat-sidebar {
+    background: var(--glass-light, rgba(var(--w), 0.14));
+    backdrop-filter: blur(26px);
+    -webkit-backdrop-filter: blur(26px);
+    border-inline-end: 1px solid var(--glass-border, rgba(var(--w), 0.18));
+    position: relative;
+    z-index: 3;
+}
+.chat-sidebar::before { display: none; }
+
+.chat-sidebar__head {
+    padding: 16px 14px 12px;
+    border-bottom: 1px solid var(--glass-border, rgba(var(--w), 0.14));
+}
+
+.chat-sidebar__brand-t b { color: var(--ink, #f2f7fb); }
+.chat-sidebar__brand-t span { color: var(--ink-muted, rgba(242, 247, 251, 0.68)); }
+
+.chat-new-btn {
+    background: linear-gradient(120deg, var(--cb-violet, #8b5cf6), var(--cb-indigo, #6366f1) 60%, var(--cb-teal, #14b8a6));
+    color: #fff;
+    box-shadow: 0 12px 26px -10px rgba(99, 102, 241, 0.65);
+}
+
+.chat-conv-search input {
+    background: rgba(var(--w), 0.08);
+    border: 1px solid var(--glass-border, rgba(var(--w), 0.16));
+    color: var(--ink, #f2f7fb);
+}
+.chat-conv-search input::placeholder { color: var(--ink-muted, rgba(242, 247, 251, 0.55)); }
+
+.chat-sidebar__foot {
+    color: var(--ink-muted, rgba(242, 247, 251, 0.6));
+    border-top: 1px solid var(--glass-border, rgba(var(--w), 0.12));
+}
+
+/* آیتم گفتگو — کاشی شیشه‌ای با توکن‌های اپ */
+.chat-conv-item {
+    background: rgba(var(--w), 0.05);
+    border: 1px solid transparent;
+    color: var(--ink-soft, rgba(242, 247, 251, 0.85));
+}
+.chat-conv-item:hover { background: rgba(var(--w), 0.09); }
+.chat-conv-item.is-active {
+    background: linear-gradient(120deg, rgba(139, 92, 246, 0.16), rgba(20, 184, 166, 0.10));
+    border-color: rgba(139, 92, 246, 0.35);
+    color: var(--ink, #f2f7fb);
+}
+
+/* ─── ۴) ناحیهٔ اصلی: فضای باز با شفق اپ ─────────────────────── */
+.chat-main {
+    background: transparent;
+}
+.chat-main::before {
+    background:
+        radial-gradient(680px 320px at 85% -8%, rgba(139, 92, 246, 0.13), transparent 60%),
+        radial-gradient(560px 300px at 6% 108%, rgba(20, 184, 166, 0.11), transparent 62%),
+        radial-gradient(460px 260px at 50% 55%, rgba(99, 102, 241, 0.06), transparent 70%);
+}
+
+/* ─── ۵) هدر یکپارچهٔ محیط چت (راند ۳۴) ────────────────────────── */
+.chat-main__toolbar {
+    display: block;
+    padding: 0;
+    border-bottom: 1px solid var(--glass-border, rgba(var(--w), 0.14));
+    background: var(--glass-light, rgba(var(--w), 0.10));
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    min-height: 64px;
+}
+
+.chat-env-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 20px;
+    min-height: 64px;
+    flex-wrap: wrap;
+}
+
+.chat-env-head__brand {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-width: 0;
+}
+
+.chat-env-head__orb {
+    width: 46px; height: 46px;
+    border-radius: 16px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--cb-violet, #8b5cf6), var(--cb-indigo, #6366f1) 55%, var(--cb-teal, #14b8a6));
+    box-shadow:
+        0 12px 28px -8px rgba(139, 92, 246, 0.6),
+        inset 0 2px 8px rgba(255, 255, 255, 0.28);
+    animation: chat-env-orb 5s ease-in-out infinite;
+    flex-shrink: 0;
+}
+.chat-env-head__orb-core { font-size: 23px; line-height: 1; }
+@keyframes chat-env-orb {
+    0%, 100% { transform: rotate(-3deg) translateY(0); }
+    50%      { transform: rotate(3deg) translateY(-2px); }
+}
+
+.chat-env-head__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.chat-env-head__title {
+    font-size: 16px;
+    font-weight: 900;
+    color: var(--ink, #f2f7fb);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 320px;
+}
+.chat-env-head__sub {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-muted, rgba(242, 247, 251, 0.62));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 320px;
+}
+
+.chat-env-head__actions {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+}
+
+/* دکمه‌های شیشه‌ای مینیمال */
+.chat-env-icon-btn {
+    width: 40px; height: 40px;
+    display: grid; place-items: center;
+    border-radius: 13px;
+    border: 1px solid var(--glass-border, rgba(var(--w), 0.18));
+    background: rgba(var(--w), 0.06);
+    color: var(--ink-soft, rgba(242, 247, 251, 0.85));
+    font-size: 17px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.chat-env-icon-btn:hover {
+    color: #c4b5fd;
+    border-color: rgba(139, 92, 246, 0.5);
+    background: rgba(139, 92, 246, 0.12);
+    transform: translateY(-1px);
+}
+.chat-env-icon-btn[aria-pressed="true"] {
+    background: linear-gradient(135deg, var(--cb-violet, #8b5cf6), var(--cb-teal, #14b8a6));
+    color: #fff;
+    border-color: transparent;
+}
+
+/* چیپ وضعیت — جمع‌وجور و یکپارچه */
+.chat-status-banner {
+    font-size: 11.5px;
+    font-weight: 800;
+    border-radius: 999px;
+    padding: 7px 13px;
+    display: none;
+    align-items: center;
+    gap: 7px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.chat-status-banner--ok {
+    display: inline-flex;
+    background: rgba(34, 197, 94, 0.12);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.28);
+}
+.chat-status-banner--warn {
+    display: inline-flex;
+    background: rgba(245, 158, 11, 0.13);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.32);
+}
+
+/* چیپ اعتبار — جای کارت بزرگ هدر قبلی */
+.chat-usage-limits {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border-radius: 999px;
+    padding: 7px 13px;
+    font-size: 11.5px;
+    font-weight: 800;
+    background: rgba(56, 189, 248, 0.10);
+    border: 1px solid rgba(56, 189, 248, 0.26);
+    color: #7dd3fc;
+    /* متن کامل سهمه خوانده شود: به‌جای بریدن با «…» در دو خط می‌شکند */
+    white-space: normal;
+    line-height: 1.55;
+    text-align: right;
+    max-width: min(100%, 340px);
+    min-width: 0;
+}
+/* چیپِ خالی (قبل از رسیدن وضعیت) دیده نشود */
+#chat-usage-limits:empty { display: none; }
+.chat-env-head__actions { min-width: 0; flex: 0 1 auto; justify-content: flex-end; }
+.chat-usage-limits--warn {
+    background: rgba(245, 158, 11, 0.13);
+    border-color: rgba(245, 158, 11, 0.35);
+    color: #fbbf24;
+}
+.chat-usage-limits--full {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.32);
+    color: #f87171;
+}
+
+/* اجزای داخلی چیپ اعتبار — همه در یک خط */
+.chat-usage-limits__head { display: none; }
+.chat-usage-limits__remaining { font-size: 11.5px; white-space: normal; }
+.chat-usage-limits__bars { display: none; }
+
+/* چیپ برچسب مدل (درون بنر وضعیت) */
+.chat-model-chip {
+    background: rgba(139, 92, 246, 0.14);
+    border-color: rgba(139, 92, 246, 0.32);
+    color: #c4b5fd;
+}
+html:not([data-theme="dark"]) .chat-model-chip { color: #6d28d9; }
+
+/* ─── ۶) حباب پیام‌ها — هم‌زبان با شیشهٔ اپ ───────────────────── */
+.chat-messages { padding: 20px 22px 10px; }
+
+.chat-msg__bubble {
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+/* حباب کاربر: گرادیان بنفش شفاف (نه رنگ تخت) */
+.chat-msg--user .chat-msg__bubble {
+    background: linear-gradient(130deg, rgba(139, 92, 246, 0.92), rgba(99, 102, 241, 0.88));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* حباب معلم: شیشه روشن با هالهٔ بنفش بسیار ملایم */
+.chat-msg--assistant .chat-msg__bubble {
+    background: var(--glass-light, rgba(var(--w), 0.14));
+    border: 1px solid var(--glass-border, rgba(var(--w), 0.2));
+    color: var(--ink, #f2f7fb);
+    box-shadow: 0 10px 30px -18px rgba(20, 12, 50, 0.5);
+}
+html:not([data-theme="dark"]) .chat-msg--assistant .chat-msg__bubble {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(34, 29, 82, 0.10);
+}
+
+.chat-msg__name { color: var(--ink, #f2f7fb); }
+.chat-msg__time { color: var(--ink-muted, rgba(242, 247, 251, 0.55)); }
+.chat-msg--assistant .chat-msg__content { color: var(--ink-soft, rgba(242, 247, 251, 0.9)); }
+
+/* جدول/کد داخل پیام — تم‌آگاه */
+.chat-md-table th { color: var(--ink, #f2f7fb); }
+.chat-md-table td { color: var(--ink-soft, rgba(242, 247, 251, 0.85)); }
+.chat-code-block {
+    background: rgba(15, 23, 42, 0.85);
+    color: #e2e8f0;
+    direction: ltr;
+}
+
+/* جداکنندهٔ تاریخ */
+.chat-date-divider span {
+    background: var(--glass-light, rgba(var(--w), 0.12));
+    color: var(--ink-muted, rgba(242, 247, 251, 0.62));
+    border-color: var(--glass-border, rgba(var(--w), 0.16));
+}
+
+/* ─── ۷) کامپوزر: داک شیشه‌ای پایین محیط ──────────────────────── */
+.chat-composer {
+    background: var(--glass-light, rgba(var(--w), 0.12));
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border-top: 1px solid var(--glass-border, rgba(var(--w), 0.14));
+    padding: 12px 20px 10px;
+}
+.chat-composer__inner {
+    background: rgba(var(--w), 0.07);
+    border: 1px solid var(--glass-border, rgba(var(--w), 0.18));
+}
+.chat-composer__inner:focus-within {
+    border-color: rgba(139, 92, 246, 0.55);
+    box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.12);
+}
+.chat-input { color: var(--ink, #f2f7fb); }
+.chat-input::placeholder { color: var(--ink-muted, rgba(242, 247, 251, 0.5)); }
+.chat-composer__hint,
+.chat-composer__limits { color: var(--ink-muted, rgba(242, 247, 251, 0.55)); }
+
+/* ─── ۸) هیرو/استیت خالی ───────────────────────────────────────── */
+.chat-empty-state { padding: 30px 20px 40px; }
+.chat-hero__title { color: var(--ink, #f2f7fb); }
+.chat-hero__sub { color: var(--ink-muted, rgba(242, 247, 251, 0.66)); }
+.chat-hero__feat {
+    background: rgba(var(--w), 0.07);
+    border: 1px solid var(--glass-border, rgba(var(--w), 0.16));
+    color: var(--ink-soft, rgba(242, 247, 251, 0.8));
+}
+
+/* ─── ۹) حالت تمام‌صفحه ────────────────────────────────────────── */
+/* ─── ۹ب) اندازهٔ پنل هنگام باز شدن (اصلاح راند B) ─────────────────
+   دسکتاپ: عرض ۳۸۰px × ارتفاع ۷۰vh (حداکثر ۵۶۰px) — بالای مودال‌ها،
+   زیر توست‌ها (z-index توست 9990 است). موبایل ≤640px: تمام‌عرض، ۷۸vh،
+   فقط گوشه‌های بالا گرد. */
+.chat-layout {
+    width: min(380px, 92vw);
+    max-width: 560px;
+    height: 70vh;
+    max-height: 70vh;
+    min-width: 280px;
+    border-radius: 18px;
+    overflow: hidden;
+}
+
+body[data-active-page="game"] .chat-layout {
+    /* در حالت صفحهٔ کامل چت (env)، پنل کل ناحیه را می‌گیرد */
+    width: auto;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    overflow: hidden;
+}
+
+@media (max-width: 640px) {
+    .chat-layout {
+        width: 100vw;
+        max-width: 100vw;
+        min-width: 0;
+        height: 78vh;
+        max-height: 78vh;
+        border-radius: 18px 18px 0 0;
+    }
+}
+
+/* ─── ۹) حالت تمام‌صفحه ────────────────────────────────────────── */
+.chat-layout--fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 7000;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    border: none;
+    background: var(--cp-shell, #0d1220);
+}
+
+/* ─── ۱۰) تم روشن: شیشهٔ روشن اپ ───────────────────────────────── */
+/* راند ۳۴ — کنتراست AA: متن‌های ثانویهٔ چت در تم روشن رنگِ توپُر می‌گیرند
+   (قبلاً آلفای ۰٫۶۲ روی شیشهٔ گرادیانی به ۳٫۴ می‌افتاد — زیر آستانهٔ ۴٫۵) */
+html:not([data-theme="dark"]) .chat-env-head__sub,
+html:not([data-theme="dark"]) .chat-sidebar__brand-t span,
+html:not([data-theme="dark"]) .chat-hero__sub,
+html:not([data-theme="dark"]) .chat-composer__hint,
+html:not([data-theme="dark"]) .chat-composer__limits,
+html:not([data-theme="dark"]) .chat-composer__waiting {
+    color: #2b3252;
+}
+html:not([data-theme="dark"]) .chat-hero__feat {
+    color: #262e4e;
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(34, 29, 82, 0.16);
+}
+html:not([data-theme="dark"]) .chat-status-banner--ok {
+    color: #047857;
+    background: rgba(236, 253, 245, 0.9);
+    border-color: rgba(16, 185, 129, 0.4);
+}
+html:not([data-theme="dark"]) .chat-status-banner--warn {
+    color: #92400e;
+    background: rgba(255, 251, 235, 0.9);
+    border-color: rgba(245, 158, 11, 0.4);
+}
+html:not([data-theme="dark"]) .chat-usage-limits {
+    color: #075985;
+    background: rgba(240, 249, 255, 0.9);
+}
+html:not([data-theme="dark"]) .chat-usage-limits--warn { color: #92400e; background: rgba(255, 251, 235, 0.9); }
+html:not([data-theme="dark"]) .chat-usage-limits--full { color: #b91c1c; background: rgba(254, 242, 242, 0.9); }
+
+html:not([data-theme="dark"]) .chat-sidebar {
+    background: rgba(255, 255, 255, 0.55);
+    border-inline-end-color: rgba(34, 29, 82, 0.10);
+}
+html:not([data-theme="dark"]) .chat-main__toolbar {
+    background: rgba(255, 255, 255, 0.55);
+    border-bottom-color: rgba(34, 29, 82, 0.10);
+}
+html:not([data-theme="dark"]) .chat-main::before {
+    background:
+        radial-gradient(680px 320px at 85% -8%, rgba(139, 92, 246, 0.10), transparent 60%),
+        radial-gradient(560px 300px at 6% 108%, rgba(20, 184, 166, 0.09), transparent 62%);
+}
+html:not([data-theme="dark"]) .chat-composer {
+    background: rgba(255, 255, 255, 0.6);
+    border-top-color: rgba(34, 29, 82, 0.10);
+}
+html:not([data-theme="dark"]) .chat-composer__inner {
+    background: rgba(255, 255, 255, 0.8);
+    border-color: rgba(34, 29, 82, 0.12);
+}
+html:not([data-theme="dark"]) .chat-input { color: #221d52; }
+html:not([data-theme="dark"]) .chat-input::placeholder { color: rgba(34, 29, 82, 0.45); }
+html:not([data-theme="dark"]) .chat-env-icon-btn {
+    background: rgba(255, 255, 255, 0.65);
+    color: rgba(34, 29, 82, 0.75);
+    border-color: rgba(34, 29, 82, 0.14);
+}
+html:not([data-theme="dark"]) .chat-env-icon-btn:hover {
+    color: #6d28d9;
+    border-color: rgba(139, 92, 246, 0.45);
+    background: rgba(139, 92, 246, 0.08);
+}
+html:not([data-theme="dark"]) .chat-conv-item { color: rgba(34, 29, 82, 0.8); }
+html:not([data-theme="dark"]) .chat-conv-item.is-active { color: #221d52; }
+html:not([data-theme="dark"]) .chat-conv-search input {
+    background: rgba(255, 255, 255, 0.75);
+    border-color: rgba(34, 29, 82, 0.12);
+    color: #221d52;
+}
+html:not([data-theme="dark"]) .chat-conv-search input::placeholder { color: rgba(34, 29, 82, 0.45); }
+html:not([data-theme="dark"]) .chat-sidebar__foot { color: rgba(34, 29, 82, 0.55); }
+html:not([data-theme="dark"]) .chat-date-divider span {
+    background: rgba(255, 255, 255, 0.8);
+    color: rgba(34, 29, 82, 0.6);
+}
+html:not([data-theme="dark"]) .chat-code-block { background: rgba(15, 23, 42, 0.92); }
+/* راند ۳۴: گرادیان تیتر هیرو در تم روشن — استاپ‌های تیرهٔ AA
+   (قبلاً استاپ فیروزه‌ای روشن (#22d3ee) روی کارت سفید ≈ ۲٫۲ بود) */
+html:not([data-theme="dark"]) .chat-hero__title {
+    color: #1e1a4e;
+    background: linear-gradient(120deg, #6d28d9, #0e7490 55%, #047857);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+html:not([data-theme="dark"]) .chat-msg__name { color: #221d52; }
+html:not([data-theme="dark"]) .chat-msg--assistant .chat-msg__content { color: rgba(34, 29, 82, 0.88); }
+
+/* ─── ۱۱) ریسپانسیو ───────────────────────────────────────────── */
+@media (max-width: 920px) {
+    .chat-layout { grid-template-columns: 1fr; }
+    .chat-sidebar {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        width: min(320px, 84vw);
+        transform: translateX(100%);
+        transition: transform 0.24s ease;
+        z-index: 5;
+        box-shadow: -20px 0 60px rgba(4, 8, 20, 0.35);
+    }
+    html[dir="ltr"] .chat-sidebar { transform: translateX(-100%); }
+    .chat-layout.chat-layout--sidebar-open .chat-sidebar { transform: translateX(0); }
+    .chat-env-head__title { max-width: 180px; }
+    .chat-env-head__sub { max-width: 180px; }
+    .chat-usage-limits { display: none; } /* موبایل: بنر وضعیت کافی است */
+}
+
+@media (max-width: 560px) {
+    body[data-active-page="game"] .topbar { margin: 8px 10px 0; }
+    .chat-env-head { padding: 10px 12px; }
+    .chat-env-head__orb { width: 38px; height: 38px; border-radius: 12px; }
+    .chat-env-head__orb-core { font-size: 18px; }
+    .chat-messages { padding: 14px 12px 8px; }
+    .chat-composer { padding: 10px 12px 8px; }
+    .chat-status-banner { max-width: 150px; }
+}
+
+/* کاهش حرکت */
+@media (prefers-reduced-motion: reduce) {
+    .chat-env-head__orb { animation: none; }
+}

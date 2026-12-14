@@ -1,0 +1,945 @@
+/* ═══════════════════════════════════════════════════════════════
+   راند ۲۳ — پنل مدیریت (مرکز فرماندهی — بازطراحی کامل از صفر)
+   زبان طراحی یکپارچه در هر ۶ تب — بدون هم‌پوشانی — هر دو تم
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+    --adm-accent:       #6d5ef0;
+    --adm-accent-2:     #a855f7;
+    --adm-accent-3:     #ec4899;
+    --adm-ok:           #22c55e;
+    --adm-warn:         #f59e0b;
+    --adm-danger:       #ef4444;
+    --adm-info:         #38bdf8;
+    --adm-card:         rgba(255, 255, 255, 0.78);
+    --adm-card-border:  rgba(34, 29, 82, 0.10);
+    --adm-soft:         rgba(109, 94, 240, 0.10);
+    --adm-soft-2:       rgba(168, 85, 247, 0.08);
+    --adm-softer:       rgba(109, 94, 240, 0.05);
+    --adm-shadow:       0 20px 50px -22px rgba(30, 27, 75, 0.35);
+    --adm-shadow-soft:  0 10px 28px -18px rgba(30, 27, 75, 0.3);
+    --adm-radius:       20px;
+    --adm-ink:          #241f4b;
+    --adm-ink-soft:     rgba(36, 31, 75, 0.74);
+    --adm-ink-muted:    rgba(36, 31, 75, 0.52);
+    --adm-row-hover:    rgba(109, 94, 240, 0.06);
+    --adm-divider:      rgba(36, 31, 75, 0.10);
+    --adm-head-bg:      rgba(255, 255, 255, 0.9);
+}
+
+html[data-theme="dark"] {
+    --adm-card:         rgba(24, 21, 52, 0.82);
+    --adm-card-border:  rgba(255, 255, 255, 0.10);
+    --adm-soft:         rgba(139, 125, 255, 0.14);
+    --adm-soft-2:       rgba(168, 85, 247, 0.10);
+    --adm-softer:       rgba(139, 125, 255, 0.07);
+    --adm-shadow:       0 26px 60px -24px rgba(0, 0, 0, 0.7);
+    --adm-shadow-soft:  0 12px 30px -18px rgba(0, 0, 0, 0.6);
+    --adm-ink:          #eef0ff;
+    --adm-ink-soft:     rgba(238, 240, 255, 0.78);
+    --adm-ink-muted:    rgba(238, 240, 255, 0.55);
+    --adm-row-hover:    rgba(139, 125, 255, 0.10);
+    --adm-divider:      rgba(255, 255, 255, 0.08);
+    --adm-head-bg:      rgba(24, 21, 52, 0.95);
+}
+
+/* ─── قاب کلی ─────────────────────────────────────────────── */
+.admin-root {
+    direction: rtl;
+    font-family: inherit;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 4px 0 60px;
+    animation: adm-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes adm-enter {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: none; }
+}
+.admin-denied {
+    text-align: center;
+    padding: 70px 20px;
+    color: var(--adm-ink-soft);
+}
+.admin-denied .big { font-size: 52px; margin-bottom: 12px; }
+
+/* ─── هیرو (فقط یکی — فشرده و خفن) ────────────────────────── */
+.adm-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 24px;
+    padding: 22px 26px;
+    background:
+        radial-gradient(820px 260px at 88% -70%, rgba(236, 72, 153, 0.45), transparent 60%),
+        radial-gradient(640px 300px at 8% -90%, rgba(56, 189, 248, 0.4), transparent 55%),
+        linear-gradient(132deg, #241b6b 0%, #4c3fd4 40%, #7c3aed 72%, #a855f7 100%);
+    color: #fff;
+    box-shadow: var(--adm-shadow);
+    margin-bottom: 14px;
+}
+.adm-hero__grid {
+    position: absolute; inset: 0;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-size: 30px 30px;
+    mask-image: radial-gradient(520px 220px at 50% 0%, #000, transparent);
+    -webkit-mask-image: radial-gradient(520px 220px at 50% 0%, #000, transparent);
+    pointer-events: none;
+}
+.adm-hero::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: var(--gradient-shimmer, linear-gradient(110deg, transparent 30%, rgba(255,255,255,0.18) 50%, transparent 70%));
+    background-size: 220% 100%;
+    animation: adm-shimmer 7s ease-in-out infinite;
+    pointer-events: none;
+}
+@keyframes adm-shimmer {
+    0%, 55% { background-position: 160% 0; }
+    100%    { background-position: -60% 0; }
+}
+.adm-hero-row {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    position: relative; z-index: 1;
+}
+.adm-hero-badge {
+    width: 58px; height: 58px; flex: 0 0 58px;
+    display: grid; place-items: center;
+    font-size: 27px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    box-shadow: inset 0 2px 10px rgba(255,255,255,0.28);
+    animation: adm-float 5s ease-in-out infinite;
+}
+@keyframes adm-float {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50%      { transform: translateY(-6px) rotate(3deg); }
+}
+.adm-hero-copy { flex: 1 1 300px; }
+.adm-hero-copy h1 {
+    font-size: 23px; font-weight: 900; letter-spacing: -0.2px;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.adm-hero-copy h1 span { opacity: 0.85; font-weight: 800; font-size: 18px; }
+.adm-hero-copy p {
+    margin-top: 4px; font-size: 13px; opacity: 0.9;
+}
+.adm-live-pill {
+    margin-inline-start: auto;
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    backdrop-filter: blur(8px);
+    padding: 10px 16px; border-radius: 999px;
+    font-weight: 800; font-size: 13.5px;
+    white-space: nowrap;
+}
+.adm-live-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6);
+    animation: adm-pulse 1.8s infinite;
+}
+@keyframes adm-pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55); }
+    70%  { box-shadow: 0 0 0 9px rgba(74, 222, 128, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+}
+
+/* ─── تب‌ها (نوار سگمنتی یکپارچه) ──────────────────────────── */
+.adm-tabs {
+    display: flex; gap: 7px; flex-wrap: wrap;
+    margin: 4px 0 16px;
+    padding: 6px;
+    border-radius: 18px;
+    background: var(--adm-card);
+    border: 1px solid var(--adm-card-border);
+    backdrop-filter: blur(10px);
+    box-shadow: var(--adm-shadow-soft);
+}
+.adm-tab {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--adm-ink-soft);
+    font-family: inherit;
+    font-weight: 800; font-size: 13px;
+    padding: 10px 16px; border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+.adm-tab__ico { font-size: 15px; line-height: 1; }
+.adm-tab:hover { transform: translateY(-1px); color: var(--adm-ink); background: var(--adm-row-hover); }
+.adm-tab.active {
+    background: linear-gradient(135deg, var(--adm-accent), var(--adm-accent-2));
+    color: #fff;
+    box-shadow: 0 10px 24px -10px rgba(109, 94, 240, 0.75);
+}
+
+/* ─── کارت آماری ──────────────────────────────────────────── */
+.adm-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
+    gap: 11px;
+    margin-bottom: 14px;
+}
+.adm-stats--wide { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); }
+.adm-stat {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--adm-radius);
+    background: var(--adm-card);
+    border: 1px solid var(--adm-card-border);
+    backdrop-filter: blur(10px);
+    padding: 15px 15px 13px;
+    box-shadow: var(--adm-shadow-soft);
+    animation: adm-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.adm-stat:hover { transform: translateY(-3px); box-shadow: var(--adm-shadow); }
+.adm-stat:nth-child(1) { animation-delay: 0.02s; }
+.adm-stat:nth-child(2) { animation-delay: 0.05s; }
+.adm-stat:nth-child(3) { animation-delay: 0.08s; }
+.adm-stat:nth-child(4) { animation-delay: 0.11s; }
+.adm-stat:nth-child(5) { animation-delay: 0.14s; }
+.adm-stat:nth-child(6) { animation-delay: 0.17s; }
+@keyframes adm-pop {
+    from { opacity: 0; transform: translateY(12px) scale(0.96); }
+    to   { opacity: 1; transform: none; }
+}
+.adm-stat::before {
+    content: "";
+    position: absolute; inset-inline-start: 0; top: 0; bottom: 0;
+    width: 5px;
+    background: linear-gradient(180deg, var(--sc, var(--adm-accent)), transparent 130%);
+}
+.adm-stat::after {
+    content: "";
+    position: absolute; inset-inline-end: -26px; top: -26px;
+    width: 76px; height: 76px; border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--sc, var(--adm-accent)) 22%, transparent), transparent 70%);
+    pointer-events: none;
+}
+.adm-stat .ico {
+    width: 40px; height: 40px; border-radius: 13px;
+    display: grid; place-items: center; font-size: 19px;
+    background: color-mix(in srgb, var(--sc, var(--adm-accent)) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--sc, var(--adm-accent)) 26%, transparent);
+    margin-bottom: 10px;
+}
+.adm-stat .num {
+    font-size: 25px; font-weight: 900; color: var(--adm-ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+}
+.adm-stat .lbl { font-size: 12px; color: var(--adm-ink-muted); margin-top: 4px; font-weight: 700; }
+
+/* ─── پنل بخش ─────────────────────────────────────────────── */
+.adm-section {
+    border-radius: var(--adm-radius);
+    background: var(--adm-card);
+    border: 1px solid var(--adm-card-border);
+    backdrop-filter: blur(10px);
+    box-shadow: var(--adm-shadow-soft);
+    padding: 18px;
+    margin-bottom: 14px;
+}
+.adm-section-title {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    font-size: 15.5px; font-weight: 900; color: var(--adm-ink);
+    margin-bottom: 14px;
+}
+.adm-section-title .hint {
+    font-size: 11.5px; font-weight: 600; color: var(--adm-ink-muted);
+}
+
+/* ─── نوار ابزار کاربران ──────────────────────────────────── */
+.adm-toolbar {
+    display: flex; gap: 9px; flex-wrap: wrap; align-items: center;
+    margin-bottom: 14px;
+}
+.adm-search {
+    position: relative; flex: 1 1 220px; min-width: 200px;
+}
+.adm-search input {
+    width: 100%;
+    border: 1.5px solid var(--adm-divider);
+    background: var(--adm-softer);
+    border-radius: 13px;
+    padding: 11px 38px 11px 14px;
+    font-size: 13px; font-weight: 600;
+    font-family: inherit;
+    color: var(--adm-ink);
+    outline: none;
+    transition: border 0.18s ease, box-shadow 0.18s ease;
+}
+.adm-search input::placeholder { color: var(--adm-ink-muted); }
+.adm-search input:focus {
+    border-color: var(--adm-accent);
+    box-shadow: 0 0 0 4px rgba(109, 94, 240, 0.15);
+}
+.adm-search .s-ico {
+    position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%);
+    opacity: 0.55; font-size: 15px; pointer-events: none;
+}
+.adm-select {
+    border: 1.5px solid var(--adm-divider);
+    background: var(--adm-softer);
+    color: var(--adm-ink);
+    font-family: inherit;
+    border-radius: 13px;
+    padding: 10px 14px;
+    font-size: 12.5px; font-weight: 700;
+    cursor: pointer; outline: none;
+    transition: border 0.15s ease;
+}
+.adm-select:hover, .adm-select:focus { border-color: var(--adm-accent); }
+.adm-btn {
+    border: none; cursor: pointer;
+    font-family: inherit;
+    border-radius: 13px;
+    padding: 10px 16px;
+    font-size: 12.5px; font-weight: 800;
+    color: #fff;
+    background: linear-gradient(135deg, var(--adm-accent), var(--adm-accent-2));
+    box-shadow: 0 8px 20px -8px rgba(109, 94, 240, 0.65);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+.adm-btn:hover  { transform: translateY(-2px); filter: brightness(1.06); }
+.adm-btn:active { transform: translateY(0); }
+.adm-btn.ghost {
+    background: var(--adm-softer);
+    color: var(--adm-ink-soft);
+    border: 1.5px solid var(--adm-divider);
+    box-shadow: none;
+}
+.adm-btn.ghost:hover { color: var(--adm-ink); border-color: var(--adm-accent); }
+.adm-btn.danger { background: linear-gradient(135deg, #f87171, #dc2626); box-shadow: 0 8px 20px -8px rgba(220, 38, 38, 0.6); }
+
+/* ─── جدول کاربران ────────────────────────────────────────── */
+.adm-table-wrap {
+    overflow-x: auto; border-radius: 16px;
+    border: 1px solid var(--adm-divider);
+    background: var(--adm-softer);
+}
+.adm-table { width: 100%; border-collapse: collapse; min-width: 880px; }
+.adm-table thead th {
+    position: sticky; top: 0; z-index: 2;
+    background: var(--adm-head-bg);
+    backdrop-filter: blur(8px);
+    text-align: right;
+    font-size: 11px; font-weight: 800;
+    color: var(--adm-ink-muted);
+    padding: 11px 12px;
+    border-bottom: 2px solid var(--adm-divider);
+    white-space: nowrap;
+}
+.adm-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--adm-divider);
+    font-size: 12.5px; color: var(--adm-ink);
+    vertical-align: middle;
+    white-space: nowrap;
+}
+.adm-table tbody tr:last-child td { border-bottom: none; }
+.adm-table tbody tr { transition: background 0.15s ease; }
+.adm-table tbody tr:hover { background: var(--adm-row-hover); }
+.adm-user-cell { display: flex; align-items: center; gap: 10px; }
+.adm-avatar {
+    width: 38px; height: 38px; flex: 0 0 38px;
+    border-radius: 12px;
+    display: grid; place-items: center;
+    font-weight: 900; font-size: 15px; color: #fff;
+    background: linear-gradient(135deg, var(--adm-accent), var(--adm-accent-2));
+    box-shadow: 0 6px 14px -6px rgba(109, 94, 240, 0.6);
+    overflow: hidden;
+}
+.adm-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.adm-user-cell .nm { font-weight: 800; font-size: 13px; }
+.adm-user-cell .un { font-size: 11px; color: var(--adm-ink-muted); direction: ltr; text-align: right; }
+
+.adm-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 800;
+    background: var(--adm-soft); color: var(--adm-accent);
+    border: 1px solid transparent;
+}
+.adm-badge.admin  { background: rgba(168, 85, 247, 0.14); color: #a855f7; border-color: rgba(168, 85, 247, 0.25); }
+.adm-badge.ok     { background: rgba(34, 197, 94, 0.12);  color: #16a34a; border-color: rgba(34, 197, 94, 0.22); }
+.adm-badge.warn   { background: rgba(245, 158, 11, 0.13); color: #d97706; border-color: rgba(245, 158, 11, 0.25); }
+.adm-badge.danger { background: rgba(239, 68, 68, 0.11);  color: #dc2626; border-color: rgba(239, 68, 68, 0.22); }
+.adm-badge.info   { background: rgba(56, 189, 248, 0.12); color: #0284c7; border-color: rgba(56, 189, 248, 0.25); }
+html[data-theme="dark"] .adm-badge.ok     { color: #4ade80; }
+html[data-theme="dark"] .adm-badge.warn   { color: #fbbf24; }
+html[data-theme="dark"] .adm-badge.danger { color: #f87171; }
+html[data-theme="dark"] .adm-badge.info   { color: #7dd3fc; }
+html[data-theme="dark"] .adm-badge.admin  { color: #c084fc; }
+
+.adm-online-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: #22c55e; margin-inline-end: 2px;
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+    animation: adm-pulse 2s infinite;
+}
+.adm-off-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(100, 116, 139, 0.5); margin-inline-end: 2px;
+}
+
+/* منوی اقدامات — راند ۲۳: position:fixed روی body (هرگز کلیپ/افتادگی ندارد) */
+.adm-actions { position: relative; display: inline-block; }
+.adm-kebab {
+    width: 34px; height: 34px; border-radius: 11px;
+    border: 1.5px solid var(--adm-divider);
+    background: transparent; color: var(--adm-ink-soft);
+    font-size: 16px; font-weight: 900; cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+}
+.adm-kebab:hover { background: var(--adm-row-hover); transform: scale(1.08); border-color: var(--adm-accent); color: var(--adm-accent); }
+.adm-menu {
+    position: absolute; z-index: 60;
+    inset-inline-end: 0; top: calc(100% + 6px);
+    min-width: 215px;
+    background: var(--adm-card);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--adm-card-border);
+    border-radius: 16px;
+    box-shadow: var(--adm-shadow);
+    padding: 6px;
+    animation: adm-pop 0.18s ease backwards;
+}
+.adm-menu.adm-menu--fixed {
+    position: fixed;
+    inset-inline-end: auto;
+    top: auto;
+    z-index: 9500;
+    min-width: 230px;
+}
+.adm-menu button {
+    display: flex; width: 100%; align-items: center; gap: 9px;
+    border: none; background: transparent; cursor: pointer;
+    font-family: inherit;
+    text-align: right;
+    padding: 9px 11px; border-radius: 11px;
+    font-size: 12.5px; font-weight: 700; color: var(--adm-ink);
+    transition: background 0.13s ease;
+}
+.adm-menu button:hover { background: var(--adm-row-hover); }
+.adm-menu button.danger { color: #dc2626; }
+html[data-theme="dark"] .adm-menu button.danger { color: #f87171; }
+.adm-menu hr { border: none; border-top: 1px solid var(--adm-divider); margin: 5px 8px; }
+
+/* ─── مودال جزئیات کاربر ──────────────────────────────────── */
+.adm-modal-back {
+    position: fixed; inset: 0; z-index: 8000;
+    background: rgba(10, 8, 30, 0.6);
+    backdrop-filter: blur(7px);
+    display: none; place-items: center;
+    padding: 20px;
+    animation: adm-fade 0.2s ease;
+}
+@keyframes adm-fade { from { opacity: 0; } to { opacity: 1; } }
+.adm-modal {
+    width: min(740px, 100%);
+    max-height: min(88vh, 900px);
+    overflow: auto;
+    border-radius: 24px;
+    background: var(--adm-card);
+    border: 1px solid var(--adm-card-border);
+    backdrop-filter: blur(18px);
+    box-shadow: var(--adm-shadow);
+    padding: 22px;
+    animation: adm-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.adm-modal-head {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+.adm-modal-head .adm-avatar { width: 54px; height: 54px; flex-basis: 54px; font-size: 21px; border-radius: 17px; }
+.adm-modal-head h3 { font-size: 17px; font-weight: 900; color: var(--adm-ink); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adm-modal-head .sub { font-size: 11.5px; color: var(--adm-ink-muted); direction: ltr; text-align: right; margin-top: 3px; }
+.adm-modal-close {
+    margin-inline-start: auto;
+    width: 36px; height: 36px; border-radius: 12px;
+    border: 1.5px solid var(--adm-divider);
+    background: transparent; color: var(--adm-ink-soft);
+    font-size: 15px; cursor: pointer;
+    transition: all 0.15s ease;
+}
+.adm-modal-close:hover { background: var(--adm-row-hover); color: var(--adm-danger); border-color: var(--adm-danger); }
+
+.adm-info-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    gap: 9px; margin-bottom: 16px;
+}
+.adm-info-cell {
+    background: var(--adm-softer);
+    border: 1px solid var(--adm-divider);
+    border-radius: 14px; padding: 10px 12px;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.adm-info-cell:hover { border-color: rgba(139, 125, 255, 0.45); transform: translateY(-2px); }
+.adm-info-cell .k { font-size: 10px; font-weight: 800; color: var(--adm-ink-muted); margin-bottom: 3px; }
+.adm-info-cell .v { font-size: 13px; font-weight: 800; color: var(--adm-ink); word-break: break-all; white-space: normal; }
+
+.adm-pass-row {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: linear-gradient(135deg, rgba(109, 94, 240, 0.14), rgba(236, 72, 153, 0.10));
+    border: 1px dashed rgba(139, 125, 255, 0.5);
+    border-radius: 16px; padding: 13px 15px; margin-bottom: 16px;
+}
+.adm-pass-row .pw {
+    font-size: 14.5px; font-weight: 900; letter-spacing: 1px;
+    direction: ltr; color: var(--adm-accent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    word-break: break-all;
+}
+.adm-pass-row .pw.unknown { color: var(--adm-ink-muted); letter-spacing: 0; font-weight: 700; font-size: 12px; }
+.adm-mini-btn {
+    border: 1.5px solid var(--adm-divider); background: transparent;
+    font-family: inherit;
+    border-radius: 10px; padding: 6px 12px;
+    font-size: 11.5px; font-weight: 800; cursor: pointer;
+    color: var(--adm-ink-soft);
+    transition: all 0.15s ease;
+}
+.adm-mini-btn:hover { border-color: var(--adm-accent); color: var(--adm-accent); }
+
+.adm-sub-title {
+    font-size: 13px; font-weight: 900; color: var(--adm-ink);
+    margin: 16px 0 9px; display: flex; align-items: center; gap: 7px;
+}
+
+/* نمودار حضور */
+.adm-presence { display: flex; align-items: flex-end; gap: 6px; height: 86px; padding: 4px 2px 0; }
+.adm-presence .bar {
+    flex: 1; min-width: 12px; max-width: 34px;
+    border-radius: 8px 8px 4px 4px;
+    background: linear-gradient(180deg, var(--adm-accent-2), var(--adm-accent));
+    min-height: 4px;
+    position: relative;
+    transition: transform 0.15s ease, filter 0.15s ease;
+    transform-origin: bottom;
+}
+.adm-presence .bar:hover { transform: scaleY(1.04); filter: brightness(1.12); }
+
+.adm-presence-empty { font-size: 12px; color: var(--adm-ink-muted); font-weight: 600; }
+
+/* تایم‌لاین فعالیت */
+.adm-timeline { position: relative; padding-inline-start: 18px; }
+.adm-timeline::before {
+    content: ""; position: absolute; inset-inline-start: 5px; top: 6px; bottom: 6px;
+    width: 2px; border-radius: 2px;
+    background: linear-gradient(180deg, var(--adm-accent), transparent);
+}
+.adm-tl-item { position: relative; padding: 7px 0; }
+.adm-tl-item::before {
+    content: ""; position: absolute; inset-inline-start: -18px; top: 12px;
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--adm-card);
+    border: 3px solid var(--adm-accent);
+}
+.adm-tl-item .t1 { font-size: 12.5px; font-weight: 800; color: var(--adm-ink); }
+.adm-tl-item .t1 .who { color: var(--adm-accent); }
+.adm-tl-item .t2 { font-size: 11px; color: var(--adm-ink-muted); margin-top: 2px; word-break: break-word; white-space: normal; }
+.adm-tl-list { max-height: 320px; overflow: auto; padding-inline-end: 6px; }
+.adm-tl-list::-webkit-scrollbar { width: 7px; }
+.adm-tl-list::-webkit-scrollbar-thumb { background: var(--adm-soft); border-radius: 6px; }
+
+/* دستگاه‌ها */
+.adm-device {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--adm-softer);
+    border: 1px solid var(--adm-divider);
+    border-radius: 13px; padding: 10px 13px; margin-bottom: 8px;
+    font-size: 12.5px; color: var(--adm-ink);
+}
+.adm-device .os { font-weight: 800; }
+.adm-device .meta { color: var(--adm-ink-muted); font-size: 11px; }
+
+/* ─── فید فعالیت ──────────────────────────────────────────── */
+.adm-feed-filters { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+.adm-chip {
+    border: 1.5px solid var(--adm-divider);
+    background: transparent; color: var(--adm-ink-soft);
+    font-family: inherit;
+    border-radius: 999px; padding: 7px 14px;
+    font-size: 11.5px; font-weight: 800; cursor: pointer;
+    transition: all 0.15s ease;
+}
+.adm-chip:hover { border-color: var(--adm-accent); color: var(--adm-accent); }
+.adm-chip.active {
+    background: linear-gradient(135deg, var(--adm-accent), var(--adm-accent-2));
+    color: #fff; border-color: transparent;
+    box-shadow: 0 6px 16px -6px rgba(109, 94, 240, 0.6);
+}
+
+/* ─── کارت امنیت ──────────────────────────────────────────── */
+.adm-sec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 11px; }
+.adm-sec-card {
+    border-radius: 16px; padding: 15px;
+    background: var(--adm-soft);
+    border: 1px solid var(--adm-divider);
+}
+.adm-sec-card h4 { font-size: 13px; font-weight: 900; color: var(--adm-ink); margin-bottom: 7px; display: flex; gap: 7px; align-items: center; }
+.adm-sec-card p { font-size: 11.8px; color: var(--adm-ink-soft); line-height: 2; margin: 0; }
+.adm-sec-card b { color: var(--adm-accent); }
+
+/* ─── کارت هوش مصنوعی ────────────────────────────────────── */
+.adm-ai-key-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.adm-ai-key-row input {
+    flex: 1 1 260px;
+    border: 1.5px solid var(--adm-divider);
+    border-radius: 13px; padding: 11px 14px;
+    font-size: 12.5px; font-weight: 600;
+    font-family: inherit;
+    background: var(--adm-softer); color: var(--adm-ink);
+    direction: ltr; text-align: left;
+    outline: none;
+    transition: border 0.15s ease, box-shadow 0.15s ease;
+}
+.adm-ai-key-row input:focus { border-color: var(--adm-accent); box-shadow: 0 0 0 4px rgba(109, 94, 240, 0.15); }
+.adm-ai-status { font-size: 12px; color: var(--adm-ink-soft); margin-top: 10px; line-height: 2; font-weight: 600; }
+.adm-ai-status b { color: var(--adm-accent); }
+
+/* ─── بارگذاری/خالی ───────────────────────────────────────── */
+.adm-loading { text-align: center; padding: 50px 10px; color: var(--adm-ink-muted); font-weight: 700; font-size: 13px; }
+.adm-loading .spin {
+    width: 40px; height: 40px; margin: 0 auto 12px;
+    border-radius: 50%;
+    border: 4px solid var(--adm-soft);
+    border-top-color: var(--adm-accent);
+    animation: adm-rot 0.8s linear infinite;
+}
+@keyframes adm-rot { to { transform: rotate(360deg); } }
+.adm-empty { text-align: center; padding: 34px 10px; color: var(--adm-ink-muted); font-size: 12.5px; font-weight: 700; }
+
+.adm-toast {
+    position: fixed; bottom: 24px; inset-inline-start: 50%; transform: translateX(50%);
+    z-index: 9800;
+    background: linear-gradient(135deg, var(--adm-accent), var(--adm-accent-2));
+    color: #fff; font-weight: 800; font-size: 13px;
+    padding: 13px 22px; border-radius: 15px;
+    box-shadow: 0 16px 40px -12px rgba(109, 94, 240, 0.8);
+    animation: adm-toast-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    max-width: min(90vw, 480px); text-align: center;
+}
+.adm-toast.err { background: linear-gradient(135deg, #f87171, #dc2626); }
+@keyframes adm-toast-in {
+    from { opacity: 0; transform: translateX(50%) translateY(16px); }
+    to   { opacity: 1; transform: translateX(50%) translateY(0); }
+}
+
+/* ─── نمودار ۱۴ روزه ──────────────────────────────────────── */
+.adm-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 7px;
+    height: 168px;
+    padding: 16px 10px 6px;
+    border-radius: 16px;
+    background: var(--adm-softer);
+    border: 1px solid var(--adm-divider);
+    overflow-x: auto;
+}
+.adm-chart__col {
+    flex: 1 0 34px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    min-width: 34px;
+}
+.adm-chart__bar {
+    width: 100%;
+    max-width: 40px;
+    border-radius: 8px 8px 3px 3px;
+    background: linear-gradient(180deg, #a78bfa, #6d5ef0 55%, #4f46e5);
+    box-shadow: 0 6px 16px -6px rgba(109, 94, 240, 0.55);
+    display: grid;
+    place-items: start center;
+    position: relative;
+    transition: transform .15s ease, filter .15s ease;
+    min-height: 6px;
+}
+.adm-chart__bar b {
+    position: absolute;
+    top: -17px;
+    font-size: .6rem;
+    font-weight: 800;
+    color: var(--adm-ink-muted);
+}
+.adm-chart__col:hover .adm-chart__bar {
+    transform: scaleY(1.03);
+    filter: brightness(1.18);
+}
+.adm-chart__lbl {
+    font-size: .56rem;
+    font-weight: 700;
+    opacity: .6;
+    white-space: nowrap;
+}
+
+.adm-quick {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 0 0 14px;
+}
+.adm-quick .adm-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -8px rgba(109, 94, 240, .5);
+}
+
+.adm-th-sort {
+    cursor: pointer;
+    user-select: none;
+    transition: color .14s ease;
+}
+.adm-th-sort:hover { color: var(--adm-accent); }
+
+/* ═════════ راند ۲۳: تب چالش‌ها — یکپارچه با زبان پنل ═════════ */
+/* اسکوپ #challenge-admin-panel بر قواعد قدیمی leaderboard.css غلبه می‌کند */
+#challenge-admin-panel.ch-admin {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    border-radius: 0;
+}
+
+.adm-chhead {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap;
+    border-radius: var(--adm-radius);
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    background:
+        radial-gradient(500px 200px at 92% -60%, rgba(56, 189, 248, 0.35), transparent 60%),
+        linear-gradient(130deg, #31281f 0%, #b45309 55%, #f59e0b 130%);
+    background:
+        radial-gradient(500px 200px at 92% -60%, rgba(251, 191, 36, 0.30), transparent 60%),
+        linear-gradient(130deg, #7c2d12 0%, #c2410c 50%, #f59e0b 125%);
+    color: #fff;
+    box-shadow: var(--adm-shadow-soft);
+    position: relative;
+    overflow: hidden;
+}
+.adm-chhead::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,0.14) 50%, transparent 70%);
+    background-size: 220% 100%;
+    animation: adm-shimmer 8s ease-in-out infinite;
+    pointer-events: none;
+}
+.adm-chhead__copy h2 { margin: 0; font-size: 17px; font-weight: 900; }
+.adm-chhead__copy p { margin: 4px 0 0; font-size: 12px; opacity: 0.9; }
+.adm-chhead__stats { display: flex; gap: 8px; position: relative; z-index: 1; }
+.adm-chhead__stat {
+    min-width: 84px;
+    display: grid; justify-items: center; gap: 1px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(6px);
+    border-radius: 14px;
+    padding: 9px 13px;
+}
+.adm-chhead__val { font-size: 17px; font-weight: 900; }
+.adm-chhead__lbl { font-size: 10.5px; font-weight: 700; opacity: 0.85; }
+
+/* زیرتب‌های چالش — همان زبان سگمنتی پنل */
+#challenge-admin-panel .adm-chtabs,
+#challenge-admin-panel .ch-admin__tabs {
+    display: flex; gap: 7px; flex-wrap: wrap;
+    padding: 6px;
+    margin: 0 0 14px;
+    border-radius: 16px;
+    background: var(--adm-card);
+    border: 1px solid var(--adm-card-border);
+    backdrop-filter: blur(10px);
+    box-shadow: var(--adm-shadow-soft);
+}
+#challenge-admin-panel .ch-admin__tab {
+    flex: 0 0 auto;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--adm-ink-soft);
+    font-family: inherit;
+    font-weight: 800; font-size: 12.5px;
+    padding: 9px 15px; border-radius: 11px;
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px;
+    transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+#challenge-admin-panel .ch-admin__tab:hover { transform: translateY(-1px); color: var(--adm-ink); background: var(--adm-row-hover); }
+#challenge-admin-panel .ch-admin__tab--active {
+    background: linear-gradient(135deg, #f59e0b, #ec4899);
+    color: #fff;
+    box-shadow: 0 10px 24px -10px rgba(245, 158, 11, 0.7);
+}
+#challenge-admin-panel .ch-admin__tab-badge {
+    display: inline-grid; place-items: center;
+    min-width: 20px; height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 10.5px; font-weight: 900;
+}
+
+/* پن‌ها و فرم */
+#challenge-admin-panel .ch-admin__pane {
+    display: none;
+    background: var(--adm-card);
+    border: 1px solid var(--adm-card-border);
+    backdrop-filter: blur(10px);
+    border-radius: var(--adm-radius);
+    box-shadow: var(--adm-shadow-soft);
+    padding: 18px;
+    animation: adm-enter 0.3s ease;
+}
+#challenge-admin-panel .ch-admin__pane--active { display: block; }
+#challenge-admin-panel .ch-admin__review-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+#challenge-admin-panel .ch-admin__review-head h3 { margin: 0; font-size: 14.5px; font-weight: 900; color: var(--adm-ink); }
+#challenge-admin-panel .ch-admin__refresh {
+    border: 1.5px solid var(--adm-divider);
+    background: var(--adm-softer);
+    color: var(--adm-ink-soft);
+    font-family: inherit;
+    border-radius: 11px; padding: 8px 13px;
+    font-size: 12px; font-weight: 800; cursor: pointer;
+    transition: all 0.15s ease;
+}
+#challenge-admin-panel .ch-admin__refresh:hover { border-color: var(--adm-accent); color: var(--adm-accent); }
+
+#challenge-admin-panel .ch-admin__field > span {
+    display: block;
+    font-size: 11.5px; font-weight: 800;
+    color: var(--adm-ink-muted);
+    margin-bottom: 6px;
+}
+#challenge-admin-panel .ch-admin__field input,
+#challenge-admin-panel .ch-admin__field select,
+#challenge-admin-panel .ch-admin__field textarea {
+    border: 1.5px solid var(--adm-divider);
+    background: var(--adm-softer);
+    color: var(--adm-ink);
+    font-family: inherit;
+    border-radius: 12px;
+    padding: 10px 13px;
+    font-size: 13px; font-weight: 600;
+    outline: none;
+    transition: border 0.15s ease, box-shadow 0.15s ease;
+}
+#challenge-admin-panel .ch-admin__field input:focus,
+#challenge-admin-panel .ch-admin__field select:focus,
+#challenge-admin-panel .ch-admin__field textarea:focus {
+    border-color: var(--adm-accent);
+    box-shadow: 0 0 0 4px rgba(109, 94, 240, 0.14);
+}
+
+#challenge-admin-panel .ch-admin__ai-box {
+    border-radius: 16px;
+    padding: 14px;
+    margin: 12px 0;
+    background: linear-gradient(135deg, rgba(109, 94, 240, 0.10), rgba(236, 72, 153, 0.08));
+    border: 1px dashed rgba(139, 125, 255, 0.5);
+}
+#challenge-admin-panel .ch-admin__ai-head { margin-bottom: 10px; font-size: 13px; font-weight: 900; color: var(--adm-ink); }
+#challenge-admin-panel .ch-admin__ai-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#challenge-admin-panel .ch-admin__ai-topic {
+    flex: 1 1 180px; min-width: 0;
+}
+#challenge-admin-panel .ch-admin__ai-count { width: 60px; flex: 0 0 auto; }
+#challenge-admin-panel .ch-admin__ai-btn {
+    border: none; cursor: pointer;
+    font-family: inherit;
+    border-radius: 12px;
+    padding: 10px 16px;
+    font-size: 12.5px; font-weight: 800;
+    color: #fff;
+    background: linear-gradient(135deg, #8b5cf6, #ec4899);
+    box-shadow: 0 8px 20px -8px rgba(168, 85, 247, 0.65);
+    transition: transform 0.15s ease, filter 0.15s ease;
+}
+#challenge-admin-panel .ch-admin__ai-btn:hover { transform: translateY(-2px); filter: brightness(1.07); }
+#challenge-admin-panel .ch-admin__ai-btn:disabled { opacity: 0.55; cursor: wait; transform: none; }
+#challenge-admin-panel .ch-admin__ai-hint { margin: 9px 0 0; font-size: 10.8px; font-weight: 600; color: var(--adm-ink-muted); }
+
+#challenge-admin-panel .ch-admin__submit {
+    border: none; cursor: pointer;
+    font-family: inherit;
+    border-radius: 13px;
+    padding: 12px 22px;
+    font-size: 13px; font-weight: 900;
+    color: #fff;
+    background: linear-gradient(135deg, #f59e0b, #ec4899);
+    box-shadow: 0 10px 24px -10px rgba(236, 72, 153, 0.7);
+    transition: transform 0.15s ease, filter 0.15s ease;
+}
+#challenge-admin-panel .ch-admin__submit:hover { transform: translateY(-2px); filter: brightness(1.06); }
+#challenge-admin-panel .ch-admin__cancel-edit {
+    border: 1.5px solid var(--adm-divider);
+    background: transparent;
+    color: var(--adm-ink-soft);
+    font-family: inherit;
+    border-radius: 12px; padding: 11px 16px;
+    font-size: 12px; font-weight: 800; cursor: pointer;
+}
+#challenge-admin-panel .ch-admin__cancel-edit:hover { border-color: var(--adm-danger); color: var(--adm-danger); }
+#challenge-admin-panel .ch-admin__create-hint {
+    border-radius: 13px;
+    padding: 11px 14px;
+    margin-bottom: 12px;
+    font-size: 12px; font-weight: 800;
+}
+#challenge-admin-panel .ch-admin__create-hint--ok   { background: rgba(34, 197, 94, 0.12);  color: #16a34a; border: 1px solid rgba(34, 197, 94, 0.3); }
+#challenge-admin-panel .ch-admin__create-hint--warn { background: rgba(245, 158, 11, 0.12); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.3); }
+html[data-theme="dark"] #challenge-admin-panel .ch-admin__create-hint--ok   { color: #4ade80; }
+html[data-theme="dark"] #challenge-admin-panel .ch-admin__create-hint--warn { color: #fbbf24; }
+#challenge-admin-panel .ch-admin__empty {
+    text-align: center;
+    padding: 30px 10px;
+    color: var(--adm-ink-muted);
+    font-weight: 700;
+    font-size: 13px;
+}
+
+/* ─── ریسپانسیو / حرکت ─────────────────────────────────────── */
+@media (max-width: 640px) {
+    .adm-hero { padding: 18px; }
+    .adm-hero-copy h1 { font-size: 18px; }
+    .adm-hero-copy h1 span { font-size: 14px; }
+    .adm-live-pill { margin-inline-start: 0; }
+    .adm-modal { padding: 16px; }
+    .adm-tabs { gap: 4px; padding: 4px; }
+    .adm-tab { padding: 9px 12px; font-size: 12px; }
+    .adm-chhead__stats { width: 100%; }
+    .adm-chhead__stat { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .admin-root, .adm-stat, .adm-menu, .adm-modal, .adm-toast { animation: none !important; }
+    .adm-hero::after, .adm-hero-badge, .adm-live-dot, .adm-chhead::after { animation: none !important; }
+    .adm-chart__bar, .adm-quick .adm-btn { transition: none; }
+}
+
+/* ══════════ راند ۲۴ — بج سمپاد در جدول کاربران ══════════ */
+.adm-badge.sampad {
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(245, 158, 11, 0.14));
+    border-color: rgba(250, 204, 21, 0.55);
+    color: #fbbf24;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+html[data-theme="light"] .adm-badge.sampad {
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.30), rgba(245, 158, 11, 0.18));
+    color: #92600a;
+}

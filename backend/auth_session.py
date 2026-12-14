@@ -1,0 +1,220 @@
+"""Server-side session tokens (1.3) — HttpOnly cookie auth for the API.
+
+Login/register mint a random token (secrets.token_urlsafe), persist ONLY its
+SHA-256 digest in the `auth_sessions` table and hand it to the client as an
+HttpOnly + SameSite=Strict cookie.  A before_request guard in backend/app.py
+then resolves the caller identity from that cookie instead of trusting the
+client-supplied `user_id`.
+
+Works identically in desktop/offline (SQLite) and server (PostgreSQL) modes.
+"""
+from __future__ import annotations
+
+import hashlib
+import logging
+import secrets
+from datetime import datetime, timedelta
+
+from flask import g, request
+
+logger = logging.getLogger(__name__)
+
+COOKIE_NAME = "mathapp_session"
+SESSION_TTL_DAYS = 30
+_RENEW_THROTTLE_SEC = 60
+
+
+def _token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def ensure_auth_schema() -> None:
+    from backend.database import get_db, get_serial_primary_key
+
+    conn = get_db()
+    try:
+        serial_pk = get_serial_primary_key(conn)
+        conn.execute(f"""
+        CREATE TABLE IF NOT EXISTS auth_sessions(
+            id {serial_pk},
+            token_hash TEXT UNIQUE NOT NULL,
+            user_id INTEGER NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            last_seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            expires_at TIMESTAMP NOT NULL,
+            user_agent TEXT,
+            ip_address TEXT,
+            FOREIGN KEY (user_id) REFERENCES users(id)
+        )
+        """)
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id)"
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _expiry_value() -> str:
+    return (datetime.utcnow() + timedelta(days=SESSION_TTL_DAYS)).isoformat(sep=" ")
+
+
+def create_session(user_id: int) -> str:
+    """Mint a session token for the user and persist its digest."""
+    ensure_auth_schema()
+    token = secrets.token_urlsafe(32)
+    from backend.database import get_db
+
+    conn = get_db()
+    try:
+        conn.execute(
+            "INSERT INTO auth_sessions(token_hash, user_id, expires_at, user_agent, ip_address) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (
+                _token_digest(token),
+                int(user_id),
+                _expiry_value(),
+                (request.user_agent.string or "")[:250] if request else "",
+                (request.remote_addr or "") if request else "",
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return token
+
+
+def set_session_cookie(response, token: str):
+    """Attach the session cookie (Secure only on https so http desktop works)."""
+    secure = bool(request and request.is_secure) or (
+        request and request.headers.get("X-Forwarded-Proto", "") == "https"
+    )
+    response.set_cookie(
+        COOKIE_NAME,
+        token,
+        max_age=SESSION_TTL_DAYS * 24 * 3600,
+        httponly=True,
+        samesite="Strict",
+        secure=secure,
+        path="/",
+    )
+    return response
+
+
+def clear_session_cookie(response):
+    response.delete_cookie(COOKIE_NAME, path="/")
+    return response
+
+
+def _token_from_request() -> str | None:
+    tok = request.cookies.get(COOKIE_NAME)
+    if tok:
+        return tok
+    auth = request.headers.get("Authorization", "")
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip() or None
+    return request.headers.get("X-Session-Token") or None
+
+
+def resolve_session() -> int | None:
+    """Return the logged-in user_id for the current request, or None."""
+    token = _token_from_request()
+    if not token:
+        return None
+    digest = _token_digest(token)
+    try:
+        from backend.database import get_db
+
+        conn = get_db()
+        try:
+            row = conn.execute(
+                "SELECT id, user_id, expires_at, last_seen_at FROM auth_sessions "
+                "WHERE token_hash = %s",
+                (digest,),
+            ).fetchone()
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("auth session lookup failed")
+        return None
+
+    if not row:
+        return None
+
+    expires_raw = str(row.get("expires_at") or "")
+    try:
+        expires = datetime.fromisoformat(expires_raw)
+    except ValueError:
+        try:
+            expires = datetime.strptime(expires_raw, "%Y-%m-%d %H:%M:%S.%f")
+        except ValueError:
+            expires = None
+    if expires and expires < datetime.utcnow():
+        destroy_session(token)
+        return None
+
+    _touch_last_seen(row)
+    return int(row["user_id"])
+
+
+def _touch_last_seen(row: dict) -> None:
+    try:
+        last_raw = str(row.get("last_seen_at") or "")
+        try:
+            last = datetime.fromisoformat(last_raw)
+        except ValueError:
+            last = datetime.strptime(last_raw, "%Y-%m-%d %H:%M:%S.%f")
+        if (datetime.utcnow() - last).total_seconds() < _RENEW_THROTTLE_SEC:
+            return
+        from backend.database import get_db
+
+        conn = get_db()
+        try:
+            conn.execute(
+                "UPDATE auth_sessions SET last_seen_at = CURRENT_TIMESTAMP WHERE id = %s",
+                (int(row["id"]),),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        # sliding renewal is best-effort; never break the request over it
+        pass
+
+
+def destroy_session(token: str | None = None) -> None:
+    tok = token if token is not None else _token_from_request()
+    if not tok:
+        return
+    try:
+        from backend.database import get_db
+
+        conn = get_db()
+        try:
+            conn.execute("DELETE FROM auth_sessions WHERE token_hash = %s", (_token_digest(tok),))
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("destroy_session failed")
+
+
+def current_user_id() -> int | None:
+    """user_id resolved from the session (set by the auth guard)."""
+    return getattr(g, "user_id", None)
+
+
+def purge_expired_sessions() -> None:
+    try:
+        from backend.database import get_db
+
+        conn = get_db()
+        try:
+            conn.execute(
+                "DELETE FROM auth_sessions WHERE expires_at < CURRENT_TIMESTAMP"
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("purge_expired_sessions failed")

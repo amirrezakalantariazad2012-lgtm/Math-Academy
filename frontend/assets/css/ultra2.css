@@ -1,0 +1,1340 @@
+/**
+ * ultra2.css — لایهٔ دور ۳ (نسخه ۳.۰ «دوانگوی کامل»)
+ * ماسکوت هوشا + یونیت‌های جمع‌شونده + کمبو + قلب‌های پاپ + نوار براق
+ * + کارت آمار پایان درس + انیمیشن‌های فنری — بدون شکستن ultra.css
+ */
+
+/* ═══════════════ ماسکوت «طوطیِ دانا» (راند ۷) ═══════════════ */
+.hoosha {
+    position: fixed;
+    bottom: 18px;
+    inset-inline-end: 18px;
+    z-index: 9990;
+    width: 96px;
+    height: 118px;
+    pointer-events: auto;   /* راند ۷: کلیک روی طوطی = مینی‌چت AI */
+    cursor: pointer;
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .28));
+    transition: transform .35s cubic-bezier(.34, 1.56, .64, 1);
+}
+.hoosha:hover { transform: scale(1.06) rotate(-2deg); }
+.hoosha:active { transform: scale(.96); }
+.hoosha--hidden { display: none; }
+
+/* دم و کاکل طوطی */
+.hoosha__tail { transform-origin: 60px 96px; animation: parrot-tail 3.4s ease-in-out infinite; }
+.pt-crest { transform-origin: 60px 30px; animation: parrot-crest 4.2s ease-in-out infinite; }
+.hoosha--celebrate .pt-crest { animation: parrot-crest .4s ease-in-out 6; }
+@keyframes parrot-tail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-4deg); } }
+@keyframes parrot-crest { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.12); } }
+
+/* راند ۱۱-ب (درخواست کاربر): طوطی در «همهٔ» صفحه‌ها و همهٔ اندازه‌های پنجره
+   باید دیده شود — قواعد مخفی‌سازی قدیمی (اثبات‌ها/چالش‌ها/پنجرهٔ باریک) حذف شد.
+   طوطی حالا قابلِ کشیدن است؛ کاربر خودش هر جا مزاحم بود، جابه‌جایش می‌کند و
+   مکان جدید به‌خاطر سپرده می‌شود. */
+
+/* راند ۱۰: .hoosha-close حذف شد — طوطی دیگر قابل بسته‌شدن نیست (به دستور کاربر) */
+.hoosha svg { width: 100%; height: 100%; overflow: visible; }
+
+/* ═════════ راند ۱۳: زرق‌وبرق طوطیِ بازطراحی‌شده ═════════ */
+/* هالهٔ نور ملایم پشت طوطی */
+.hoosha::before {
+    content: '';
+    position: absolute;
+    inset: 4% 0% 6%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 42%, rgba(158, 222, 58, .32), rgba(126, 192, 238, .12) 55%, transparent 74%);
+    z-index: -1;
+    animation: hoosha-halo 3.2s ease-in-out infinite;
+}
+@keyframes hoosha-halo {
+    0%, 100% { opacity: .7; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.06); }
+}
+/* بال‌ها لولا حولِ شانهٔ خودشان — بال زدن طبیعی */
+.hoosha__wing-l, .hoosha__wing-r { transform-box: fill-box; transform-origin: 50% 14%; }
+/* ستاره‌های چشمک‌زن */
+.pt-spark { fill: #ffd678; opacity: .9; transform-box: fill-box; transform-origin: center; animation: pt-twinkle 2.8s ease-in-out infinite; }
+.pt-spark2 { animation-delay: 1.2s; fill: #7ec0ee; }
+.pt-spark3 { animation-delay: 2s; fill: #ff9fbe; }
+@keyframes pt-twinkle {
+    0%, 100% { opacity: .2; transform: scale(.65) rotate(0deg); }
+    50% { opacity: 1; transform: scale(1.12) rotate(20deg); }
+}
+/* خطوط پرهای شکم */
+.pt-scallop { stroke: rgba(214, 158, 74, .40); }
+/* آواتار مینیِ چت */
+.parrot-chat__avatar svg { width: 30px; height: 33px; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
+
+.hoosha--idle .hoosha__wing-l { animation: hoosha-wing 2.6s ease-in-out infinite; }
+.hoosha--idle .hoosha__wing-r { animation: hoosha-wing 2.6s ease-in-out infinite reverse; }
+.hoosha--idle { animation: hoosha-breathe 3.2s ease-in-out infinite; }
+
+.hoosha--happy { animation: hoosha-jump .62s cubic-bezier(.34, 1.56, .64, 1) 2; }
+.hoosha--sad .hoosha__eyes { transform: translateY(3px); }
+.hoosha--sad { animation: hoosha-shake .5s ease-in-out 1; }
+.hoosha--celebrate { animation: hoosha-dance .55s ease-in-out 4; }
+.hoosha--think .hoosha__brow { opacity: 1; }
+
+.hoosha__brow { opacity: 0; transition: opacity .25s; }
+.hoosha__eyes { transform-origin: center; }
+.hoosha--idle .hoosha__eyeball { animation: hoosha-blink 4.6s infinite; transform-origin: center; transform-box: fill-box; }
+
+@keyframes hoosha-wing { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(11deg); } }
+@keyframes hoosha-breathe { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-3px) scale(1.02); } }
+@keyframes hoosha-jump { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-26px) rotate(-4deg); } 60% { transform: translateY(-22px) rotate(4deg); } }
+@keyframes hoosha-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px) rotate(-3deg); } 75% { transform: translateX(6px) rotate(3deg); } }
+@keyframes hoosha-dance { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-14px) rotate(-9deg); } 75% { transform: translateY(-8px) rotate(9deg); } }
+@keyframes hoosha-blink { 0%, 91%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.08); } }
+
+.hoosha-bubble {
+    position: fixed;
+    z-index: 9991;
+    max-width: 250px;
+    background: rgb(var(--w));
+    color: #3c3c3c;
+    border: 2px solid #e5e5e5;
+    border-radius: 16px 16px 16px 4px;
+    padding: 11px 14px;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.7;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .14);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(8px) scale(.94);
+    transition: opacity .28s ease, transform .28s cubic-bezier(.34, 1.56, .64, 1);
+}
+.hoosha-bubble--show { opacity: 1; transform: translateY(0) scale(1); }
+.hoosha-bubble b { color: #7ab648; }
+html[data-theme="dark"] .hoosha-bubble { background: #1f2632; border-color: #37465c; color: #f1f7ff; }
+
+/* ═══════════════ یونیت‌های جمع‌شونده (Lazy path) ═══════════════ */
+.duo-unit__toggle { cursor: pointer; }
+.duo-unit--collapsed .duo-path { display: none; }
+.duo-unit--collapsed { padding-bottom: 4px; }
+
+.duo-unit-banner { position: relative; overflow: visible; }
+.duo-unit-banner__chev {
+    font-size: 15px;
+    opacity: .9;
+    margin-inline-start: 8px;
+    transition: transform .3s cubic-bezier(.34, 1.56, .64, 1);
+}
+.duo-unit--collapsed .duo-unit-banner__chev { transform: rotate(-90deg); }
+
+.duo-unit-banner__progress {
+    position: absolute;
+    inset-inline: 14px;
+    bottom: -7px;
+    height: 7px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, .22);
+    overflow: hidden;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .25);
+}
+.duo-unit-banner__progress > i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #ffd900, #ffe962, #ffd900);
+    background-size: 200% 100%;
+    animation: duo-shimmer 2.2s linear infinite;
+    border-radius: 6px;
+    transition: width .5s ease;
+}
+@keyframes duo-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+.duo-unit-banner--done { filter: saturate(.75) brightness(.94); }
+.duo-unit-banner--done::after {
+    content: '👑';
+    position: absolute;
+    top: -14px;
+    inset-inline-start: 12px;
+    font-size: 22px;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,.3));
+    animation: duo-crown-pop .6s cubic-bezier(.34, 1.56, .64, 1);
+}
+@keyframes duo-crown-pop { 0% { transform: scale(0) rotate(-30deg); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+/* نود فعال: هالهٔ نورانی + پرش */
+.duo-node--active .duo-node__orb {
+    animation: duo-node-pulse 1.9s ease-in-out infinite;
+    box-shadow: 0 0 0 4px rgba(122, 182, 72, .28), 0 0 22px 6px rgba(122, 182, 72, .35), 0 5px 0 var(--duo-green-dark, #69a63e);
+}
+@keyframes duo-node-pulse {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-5px) scale(1.05); }
+}
+.duo-node--done .duo-node__stars { animation: duo-star-spin .8s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes duo-star-spin { 0% { transform: scale(0) rotate(-90deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+
+/* ═══════════════ کمبو ═══════════════ */
+.duo-combo {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: linear-gradient(135deg, #d99a4a, #ff6b00);
+    color: rgb(var(--w));
+    font-weight: 800;
+    font-size: 13px;
+    border-radius: 999px;
+    padding: 3px 11px;
+    box-shadow: 0 3px 0 #cc6f00, 0 0 16px rgba(217, 154, 74, .5);
+    animation: duo-combo-pop .45s cubic-bezier(.34, 1.56, .64, 1);
+}
+.duo-combo--hot {
+    background: linear-gradient(135deg, #e07a6a, #ff2d55);
+    box-shadow: 0 3px 0 #b8143a, 0 0 22px rgba(255, 45, 85, .65);
+}
+@keyframes duo-combo-pop { 0% { transform: scale(.4); } 65% { transform: scale(1.28); } 100% { transform: scale(1); } }
+
+/* ═══════════════ قلب‌ها — پاپ از دست رفتن ═══════════════ */
+.duo-heart--beat { animation: duo-heart-break .65s ease forwards; display: inline-block; }
+@keyframes duo-heart-break {
+    0% { transform: scale(1.35) rotate(0); filter: brightness(1.6); }
+    40% { transform: scale(.9) rotate(-14deg); }
+    70% { transform: scale(1.12) rotate(10deg); }
+    100% { transform: scale(.55) rotate(0); opacity: .25; filter: grayscale(1); }
+}
+.duo-player__hearts { display: inline-flex; gap: 2px; font-size: 19px; }
+
+/* نوار پیشرفت براق */
+.duo-progress {
+    position: relative;
+    overflow: hidden;
+    height: 16px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, .16);
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, .22);
+}
+.duo-progress__fill {
+    position: relative;
+    height: 100%;
+    background: linear-gradient(90deg, #7ab648, #92c767 55%, #7ab648);
+    border-radius: 999px;
+    transition: width .45s cubic-bezier(.34, 1.56, .64, 1);
+}
+.duo-progress__fill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 25%, rgba(var(--w), .55) 48%, transparent 62%);
+    background-size: 220% 100%;
+    animation: duo-shimmer 1.6s linear infinite;
+    border-radius: 999px;
+}
+
+/* ═══════════════ کارت آمار پایان درس ═══════════════ */
+.duo-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 9px;
+    margin: 14px 0 6px;
+}
+.duo-stat-card {
+    background: #f7f7f7;
+    border: 2px solid #e5e5e5;
+    border-bottom-width: 4px;
+    border-radius: 14px;
+    padding: 9px 6px 7px;
+    text-align: center;
+    animation: duo-stat-in .5s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+.duo-stat-card:nth-child(2) { animation-delay: .08s; }
+.duo-stat-card:nth-child(3) { animation-delay: .16s; }
+.duo-stat-card:nth-child(4) { animation-delay: .24s; }
+.duo-stat-card:nth-child(5) { animation-delay: .32s; }
+.duo-stat-card:nth-child(6) { animation-delay: .40s; }
+.duo-stat-card b { display: block; font-size: 19px; color: #3c3c3c; }
+.duo-stat-card span { font-size: 11.5px; color: #777; font-weight: 700; }
+html[data-theme="dark"] .duo-stat-card { background: #1f2632; border-color: #37465c; }
+html[data-theme="dark"] .duo-stat-card b { color: #f1f7ff; }
+html[data-theme="dark"] .duo-stat-card span { color: #93a6c2; }
+@keyframes duo-stat-in { 0% { transform: translateY(16px) scale(.85); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+
+.duo-complete__card { animation: duo-spring-in .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes duo-spring-in { 0% { transform: scale(.6) translateY(40px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+
+/* ═══════════════ دکمه‌های چانکی همه‌جای اپ ═══════════════ */
+.hoosha-chunky,
+.app-page .btn:not(.btn-link),
+.duo-btn {
+    transition: transform .16s cubic-bezier(.34, 1.56, .64, 1), box-shadow .16s ease, filter .2s ease;
+}
+.duo-btn:active { transform: translateY(4px); box-shadow: none !important; }
+
+/* فنر عمومی برای پنل‌ها */
+.spring-in { animation: duo-spring-in .55s cubic-bezier(.34, 1.56, .64, 1) both; }
+
+/* کاهش حرکت برای دسترس‌پذیری */
+@media (prefers-reduced-motion: reduce) {
+    .hoosha, .hoosha * , .duo-combo, .duo-stat-card, .duo-progress__fill::after,
+    .duo-node--active .duo-node__orb { animation: none !important; }
+    .hoosha::before, .pt-spark { animation: none !important; }
+}
+
+/* ═══════════════ مینی‌چت «طوطیِ دانا» — راند ۷ ═══════════════ */
+.parrot-chat {
+    position: fixed;
+    bottom: 148px;
+    inset-inline-end: 18px;
+    z-index: 9992;
+    width: min(360px, calc(100vw - 36px));
+    max-height: min(520px, calc(100vh - 200px));
+    display: flex;
+    flex-direction: column;
+    background: var(--app-card, rgb(var(--w)));
+    color: var(--duo-text, #3c3c3c);
+    border: 2.5px solid rgba(122, 182, 72, .45);
+    border-radius: 20px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .22);
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(14px) scale(.92);
+    transform-origin: bottom right;
+    pointer-events: none;
+    transition: opacity .26s ease, transform .3s cubic-bezier(.34, 1.56, .64, 1);
+}
+.parrot-chat--open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+html[data-theme="dark"] .parrot-chat {
+    background: var(--app-card, #232b38);
+    border-color: rgba(122, 182, 72, .5);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .5);
+}
+
+.parrot-chat__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    background: linear-gradient(135deg, rgba(122, 182, 72, .18), rgba(47, 164, 168, .14));
+    border-bottom: 2px solid rgba(122, 182, 72, .28);
+}
+.parrot-chat__avatar {
+    width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    background: rgba(122, 182, 72, .2);
+    border-radius: 50%;
+    animation: parrot-crest 3.6s ease-in-out infinite;
+}
+.parrot-chat__meta { flex: 1; display: flex; flex-direction: column; line-height: 1.4; }
+.parrot-chat__meta b { font-size: 14px; }
+.parrot-chat__meta span { font-size: 11.5px; opacity: .68; font-weight: 700; }
+.parrot-chat__close, .parrot-chat__full {
+    border: none; background: rgba(127,127,127,.14);
+    width: 30px; height: 30px; border-radius: 50%;
+    font-size: 13px; cursor: pointer; color: inherit;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .18s ease, background .18s ease;
+}
+.parrot-chat__close:hover { background: rgba(220,60,60,.85); color:rgb(var(--w)); transform: scale(1.1); }
+.parrot-chat__full:hover { background: rgba(122,182,72,.4); transform: scale(1.1); }
+
+.parrot-chat__msgs {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    scroll-behavior: smooth;
+}
+.parrot-msg { display: flex; }
+.parrot-msg--user { justify-content: flex-start; flex-direction: row-reverse; }
+.parrot-msg__bubble {
+    max-width: 84%;
+    padding: 9px 12px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.8;
+    font-weight: 600;
+    word-break: break-word;
+}
+.parrot-msg--user .parrot-msg__bubble {
+    background: linear-gradient(135deg, #6fbe2c, #58a422);
+    color: rgb(var(--w));
+    border-bottom-left-radius: 4px;
+}
+.parrot-msg--assistant .parrot-msg__bubble {
+    background: rgba(127, 127, 127, .1);
+    color: inherit;
+    border: 1.5px solid rgba(127,127,127,.16);
+    border-bottom-right-radius: 4px;
+}
+.parrot-msg--err .parrot-msg__bubble { background: rgba(232, 85, 109, .12); border-color: rgba(232,85,109,.4); }
+.parrot-msg__bubble .katex { font-size: 1em; }
+
+.parrot-msg--typing .parrot-msg__bubble { display: flex; gap: 5px; align-items: center; padding: 12px 14px; }
+.parrot-typing i {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: rgba(122, 182, 72, .85);
+    display: inline-block;
+    animation: parrot-dot 1s ease-in-out infinite;
+}
+.parrot-typing i:nth-child(2) { animation-delay: .16s; }
+.parrot-typing i:nth-child(3) { animation-delay: .32s; }
+@keyframes parrot-dot { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(-5px); opacity: 1; } }
+
+.parrot-chat__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 12px 10px;
+}
+.parrot-chip {
+    border: 1.5px solid rgba(122, 182, 72, .5);
+    background: rgba(122, 182, 72, .1);
+    color: inherit;
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background .18s ease, transform .18s ease;
+}
+.parrot-chip:hover { background: rgba(122, 182, 72, .28); transform: translateY(-1px); }
+.parrot-chip:active { transform: scale(.95); }
+
+.parrot-chat__inputrow {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 2px solid rgba(127,127,127,.14);
+    background: rgba(127,127,127,.05);
+}
+.parrot-chat__inputrow input {
+    flex: 1;
+    border: 2px solid rgba(127,127,127,.22);
+    background: transparent;
+    color: inherit;
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+.parrot-chat__inputrow input:focus {
+    border-color: rgba(122, 182, 72, .75);
+    box-shadow: 0 0 0 3px rgba(122, 182, 72, .18);
+}
+.parrot-chat__send {
+    border: none;
+    background: linear-gradient(135deg, #6fbe2c, #58a422);
+    color: rgb(var(--w));
+    width: 42px;
+    border-radius: 12px;
+    font-size: 15px;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(0,0,0,.18);
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+.parrot-chat__send:hover { transform: translateY(-1px); }
+.parrot-chat__send:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(0,0,0,.18); }
+
+@media (prefers-reduced-motion: reduce) {
+    .parrot-chat, .parrot-chat__avatar, .hoosha__tail, .pt-crest { transition: none; animation: none; }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   راند ۱۱ — ارتقای پنل طوطی (mini chat)
+   ═══════════════════════════════════════════════════════════════ */
+
+/* سربرگ با گرادیان زندهٔ سبز→فیروزه‌ای */
+.parrot-chat__head {
+    background: linear-gradient(120deg, rgba(122,182,72,.26), rgba(47,164,168,.20), rgba(126,192,238,.20));
+    background-size: 200% 100%;
+    animation: parrot-head-flow 8s linear infinite;
+}
+@keyframes parrot-head-flow { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* آواتار با حلقهٔ نورانی */
+.parrot-chat__avatar {
+    box-shadow: 0 0 0 2.5px rgba(122, 182, 72, .55), 0 0 16px rgba(122, 182, 72, .35);
+}
+
+/* ورود فنری پیام‌ها */
+.parrot-msg {
+    animation: parrot-msg-in 0.42s cubic-bezier(.2, 1.3, .4, 1) both;
+}
+@keyframes parrot-msg-in {
+    from { opacity: 0; transform: translateY(10px) scale(.96); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* حباب کاربر — گرادیان تازه + سایهٔ رنگی */
+.parrot-msg--user .parrot-msg__bubble {
+    background: linear-gradient(135deg, #7ed63c, #58a422);
+    box-shadow: 0 5px 14px rgba(88, 164, 34, .35);
+}
+
+/* برچسب موقعیت (📍) — قرص شیشه‌ای ظریف */
+.parrot-msg__loc {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(126, 192, 238, .16);
+    border: 1px solid rgba(126, 192, 238, .35);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.7;
+}
+
+/* چیپ‌ها — ورود پله‌ای */
+.parrot-chip { animation: parrot-chip-in .45s cubic-bezier(.2,1.3,.4,1) both; }
+.parrot-chip:nth-child(1) { animation-delay: .04s; }
+.parrot-chip:nth-child(2) { animation-delay: .10s; }
+.parrot-chip:nth-child(3) { animation-delay: .16s; }
+.parrot-chip:nth-child(4) { animation-delay: .22s; }
+@keyframes parrot-chip-in {
+    from { opacity: 0; transform: translateY(8px) scale(.9); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* اسکرول‌بار نرم */
+.parrot-chat__msgs::-webkit-scrollbar { width: 6px; }
+.parrot-chat__msgs::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, rgba(122,182,72,.55), rgba(47,164,168,.55));
+    border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .parrot-msg, .parrot-chip, .parrot-chat__head, .parrot-chat__avatar { animation: none !important; }
+}
+
+/* ═══════════════════════ راند ۱۵ — رفع ایرادات داوران ═══════════════════════ */
+
+/* ─── ۱) حالت معلم سقراطی در حل‌کننده ─── */
+.solver-teacher-btn {
+    background: linear-gradient(135deg, #7c3aed, #4f46e5) !important;
+    color: #fff !important;
+    border: none;
+    box-shadow: 0 3px 12px rgba(124, 58, 237, .35);
+}
+.solver-teacher-btn:hover { filter: brightness(1.12); }
+.tmode {
+    background: linear-gradient(160deg, rgba(124, 58, 237, .10), rgba(59, 130, 246, .06));
+    border: 1px solid rgba(124, 58, 237, .35);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-top: 4px;
+}
+.tmode__head {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-weight: 800; font-size: 1.02em; color: #a78bfa;
+}
+.tmode__icon { font-size: 1.25em; }
+.tmode__strategy {
+    font-size: .78em; font-weight: 600; color: #c4b5fd;
+    background: rgba(124, 58, 237, .18); border: 1px solid rgba(124, 58, 237, .3);
+    padding: 2px 10px; border-radius: 999px;
+}
+.tmode__goal {
+    margin: 8px 0 4px; font-size: .9em; color: var(--text-dim, #94a3b8);
+    background: rgba(59, 130, 246, .08); border-radius: 8px; padding: 6px 10px;
+}
+.tmode__stage, .tmode__step, .tmode__answer {
+    background: rgba(15, 23, 42, .35); border: 1px solid rgba(148, 163, 184, .18);
+    border-radius: 12px; padding: 12px 14px; margin-top: 10px;
+}
+.tmode__q { font-weight: 700; margin-bottom: 10px; color: var(--text, #e2e8f0); }
+.tmode__opts { display: grid; gap: 8px; }
+.tmode__opt {
+    text-align: right; padding: 10px 14px; border-radius: 10px; cursor: pointer;
+    background: rgba(30, 41, 59, .6); border: 1.5px solid rgba(148, 163, 184, .25);
+    color: var(--text, #e2e8f0); font: inherit; transition: border-color .15s, background .15s, transform .1s;
+}
+.tmode__opt:hover:not(:disabled) { border-color: #7c3aed; background: rgba(124, 58, 237, .12); transform: translateY(-1px); }
+.tmode__opt:disabled { cursor: default; opacity: .85; }
+.tmode__opt--correct { border-color: #22c55e !important; background: rgba(34, 197, 94, .15) !important; }
+.tmode__opt--wrong { border-color: #ef4444 !important; background: rgba(239, 68, 68, .12) !important; }
+.tmode__why { margin-top: 10px; font-size: .92em; border-radius: 8px; padding: 8px 12px; }
+.tmode__why--ok { background: rgba(34, 197, 94, .12); border: 1px solid rgba(34, 197, 94, .35); }
+.tmode__why--no { background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .35); }
+.tmode__think { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tmode__think-q { font-weight: 700; flex: 1 1 200px; }
+.tmode__think--done { opacity: .55; }
+.tmode__reveal {
+    border: none; border-radius: 999px; padding: 7px 18px; cursor: pointer; font: inherit; font-weight: 700;
+    background: linear-gradient(135deg, #7c3aed, #6366f1); color: #fff;
+}
+.tmode__reveal:disabled { opacity: .55; cursor: default; }
+.tmode__step-h { font-weight: 800; color: #a78bfa; margin-bottom: 6px; }
+.tmode__step-t { line-height: 1.9; }
+.tmode__answer--win { border-color: rgba(34, 197, 94, .5); box-shadow: 0 0 0 3px rgba(34, 197, 94, .12); }
+.tmode__answer-head { font-weight: 800; color: #4ade80; }
+.tmode__answer-value { font-size: 1.3em; font-weight: 900; margin: 6px 0; }
+.tmode__quickbox { margin-top: 8px; }
+
+/* ─── ۲) برچسب «پیوند با پایهٔ دیگر» روی کارت‌های مشترک ─── */
+.proof-card-badge--link {
+    background: rgba(59, 130, 246, .15);
+    color: #93c5fd;
+    border: 1px solid rgba(59, 130, 246, .35);
+    font-size: .72em;
+    padding: 1px 8px;
+    border-radius: 999px;
+    margin-inline-start: 6px;
+    white-space: nowrap;
+}
+
+/* ─── ۳) چیپ‌های فیلتر نوع سوال در آزمون ─── */
+.quiz-type-filter {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin: 4px 0 10px;
+}
+.quiz-type-filter__label { font-size: .85em; font-weight: 700; color: var(--text-dim, #94a3b8); }
+.quiz-type-chip {
+    border: 1.5px solid rgba(148, 163, 184, .3); background: rgba(30, 41, 59, .4);
+    color: var(--text, #e2e8f0); border-radius: 999px; padding: 5px 14px;
+    cursor: pointer; font: inherit; font-size: .82em; font-weight: 600;
+    transition: all .15s;
+}
+.quiz-type-chip:hover { border-color: #22c55e; }
+.quiz-type-chip.is-on {
+    background: rgba(34, 197, 94, .16); border-color: #22c55e; color: #4ade80;
+}
+.quiz-type-chip[data-t="محاسباتی"].is-on { background: rgba(59, 130, 246, .16); border-color: #3b82f6; color: #93c5fd; }
+.quiz-type-chip[data-t="کلامی"].is-on { background: rgba(251, 191, 36, .14); border-color: #fbbf24; color: #fcd34d; }
+.quiz-type-chip[data-t="مفهومی"].is-on { background: rgba(168, 85, 247, .14); border-color: #a855f7; color: #d8b4fe; }
+.quiz-type-chip[data-t="استدلالی"].is-on { background: rgba(34, 197, 94, .14); border-color: #22c55e; color: #86efac; }
+
+/* ─── ۴) تحلیل خطا — چیپ شدت + مثال ─── */
+.quiz-diagnosis__severity {
+    display: inline-block; font-size: .75em; font-weight: 800;
+    border-radius: 999px; padding: 2px 12px; margin-inline-start: 8px; vertical-align: middle;
+}
+.quiz-diagnosis__severity--high { background: rgba(239, 68, 68, .18); color: #f87171; border: 1px solid rgba(239, 68, 68, .4); }
+.quiz-diagnosis__severity--medium { background: rgba(251, 191, 36, .15); color: #fbbf24; border: 1px solid rgba(251, 191, 36, .4); }
+.quiz-diagnosis__severity--low { background: rgba(34, 197, 94, .15); color: #4ade80; border: 1px solid rgba(34, 197, 94, .4); }
+.quiz-diagnosis__example {
+    font-size: .82em; opacity: .8; margin-top: 6px;
+    border-inline-start: 3px solid rgba(148, 163, 184, .35);
+    padding-inline-start: 8px;
+}
+.quiz-diagnosis__advice {
+    background: rgba(59, 130, 246, .08); border: 1px solid rgba(59, 130, 246, .25);
+    border-radius: 10px; padding: 8px 12px; margin: 10px 0; font-size: .9em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tmode__step, .tmode__stage, .tmode__answer { animation: none !important; transition: none !important; }
+}
+
+/* ─── ۵) کاوشگرهای فعال هندسی ─── */
+.proof-card--explore {
+    border: 1.5px solid rgba(250, 204, 21, .4);
+    background: linear-gradient(150deg, rgba(250, 204, 21, .07), rgba(59, 130, 246, .05));
+}
+.proof-card--explore:hover { border-color: rgba(250, 204, 21, .8); }
+.proof-card-badge--live {
+    background: rgba(250, 204, 21, .18); color: #fde047;
+    border: 1px solid rgba(250, 204, 21, .45);
+    font-size: .72em; padding: 1px 8px; border-radius: 999px;
+    margin-inline-start: 10px; margin-inline-end: 4px; white-space: nowrap;
+    animation: mexpPulse 2.2s ease-in-out infinite;
+}
+@keyframes mexpPulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.mexp { display: flex; flex-direction: column; gap: 10px; }
+.mexp__head {
+    font-weight: 800; font-size: 1.05em; color: #fde047;
+    padding: 10px 14px; border-radius: 12px;
+    background: rgba(250, 204, 21, .08); border: 1px solid rgba(250, 204, 21, .3);
+}
+.mexp__canvas {
+    border-radius: 14px; border: 1px solid rgba(148, 163, 184, .25);
+    touch-action: none; cursor: grab; display: block; margin: 0 auto;
+}
+.mexp__canvas:active { cursor: grabbing; }
+.mexp__readouts { display: flex; flex-wrap: wrap; gap: 8px; }
+.mexp__chip {
+    background: rgba(30, 41, 59, .65); border: 1px solid rgba(148, 163, 184, .3);
+    border-radius: 999px; padding: 5px 14px; font-size: .9em; color: var(--text, #e2e8f0);
+}
+.mexp__chip b { color: #fde047; }
+.mexp__controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.mexp__controls--col { flex-direction: column; }
+.mexp__btn {
+    border: none; border-radius: 999px; padding: 8px 16px; cursor: pointer; font: inherit; font-weight: 700;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff;
+}
+.mexp__btn:hover { filter: brightness(1.12); }
+.mexp__slider { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.mexp__slider b { color: #fde047; min-width: 2ch; }
+.mexp__slider input[type="range"] { width: 220px; accent-color: #facc15; }
+.mexp__hint {
+    font-size: .92em; line-height: 1.9; color: var(--text, #e2e8f0);
+    background: rgba(34, 197, 94, .08); border: 1px dashed rgba(34, 197, 94, .4);
+    border-radius: 12px; padding: 10px 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .proof-card-badge--live { animation: none !important; }
+}
+
+/* ═══════════════════ راند ۱۶: حالت معلم در بخش‌های اثبات‌ها ═══════════════════ */
+/* دکمهٔ کوچک کنار عنوان هر بخش توضیحی */
+.pt-sec-btn {
+    border: 1.5px solid rgba(124, 58, 237, .45);
+    background: rgba(124, 58, 237, .12);
+    color: #a78bfa;
+    border-radius: 999px;
+    padding: 3px 12px;
+    margin-inline-start: 10px;
+    font: inherit;
+    font-size: .62em;
+    font-weight: 800;
+    cursor: pointer;
+    vertical-align: middle;
+    white-space: nowrap;
+    transition: background .18s ease, transform .18s ease, color .18s ease;
+}
+.pt-sec-btn:hover { background: rgba(124, 58, 237, .28); transform: translateY(-1px); }
+.pt-sec-btn.is-on { background: linear-gradient(135deg, #7c3aed, #6366f1); color: #fff; border-color: transparent; }
+
+/* دکمهٔ بالای اثبات‌های اعلامی (MathLab) */
+.pt-entry-row { margin: 10px 0 4px; display: flex; }
+.pt-entry-btn {
+    flex: 1;
+    border: 1.5px solid rgba(124, 58, 237, .5);
+    background: linear-gradient(135deg, rgba(124, 58, 237, .16), rgba(99, 102, 241, .12));
+    color: #a78bfa;
+    border-radius: 12px;
+    padding: 10px 16px;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+    transition: filter .18s ease, transform .12s ease;
+}
+.pt-entry-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+.pt-entry-btn.is-on { background: linear-gradient(135deg, #7c3aed, #6366f1); color: #fff; border-color: transparent; }
+
+/* میزبان جلسهٔ حالت معلم */
+.pt-host { width: 100%; }
+.pt-host--entry { margin: 8px 0 14px; }
+.pt-teacher { position: relative; }
+.pt-teacher__close {
+    position: absolute;
+    top: 10px;
+    inset-inline-end: 12px;
+    border: none;
+    background: rgba(127, 127, 127, .16);
+    color: inherit;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    font-size: 12px;
+    cursor: pointer;
+    transition: transform .15s ease, background .15s ease;
+}
+.pt-teacher__close:hover { background: rgba(220, 60, 60, .8); color: #fff; transform: scale(1.1); }
+.pt-end-row { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+.pt-retry-note {
+    margin-top: 8px;
+    font-size: .85em;
+    font-weight: 700;
+    color: #fbbf24;
+    background: rgba(251, 191, 36, .1);
+    border: 1px dashed rgba(251, 191, 36, .4);
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+/* جای خالی سقراطی */
+.pt-blank {
+    display: inline-block;
+    min-width: 58px;
+    text-align: center;
+    color: #a78bfa;
+    font-weight: 900;
+    border-bottom: 2.5px dashed rgba(167, 139, 250, .8);
+    padding: 0 10px;
+    letter-spacing: 2px;
+}
+
+/* هم‌ارزی تم روشن برای کلاس‌های tmode که با تم تاریک متولد شدند */
+html:not([data-theme="dark"]) .tmode {
+    background: linear-gradient(160deg, rgba(124, 58, 237, .06), rgba(59, 130, 246, .04));
+    border-color: rgba(124, 58, 237, .35);
+}
+html:not([data-theme="dark"]) .tmode__stage,
+html:not([data-theme="dark"]) .tmode__step,
+html:not([data-theme="dark"]) .tmode__answer {
+    background: rgba(255, 255, 255, .78);
+    border-color: rgba(100, 116, 139, .22);
+}
+html:not([data-theme="dark"]) .tmode__q,
+html:not([data-theme="dark"]) .tmode__think-q { color: #1e293b; }
+html:not([data-theme="dark"]) .tmode__opt {
+    background: #fff;
+    border-color: rgba(100, 116, 139, .3);
+    color: #1e293b;
+}
+html:not([data-theme="dark"]) .tmode__opt:hover:not(:disabled) { border-color: #7c3aed; background: rgba(124, 58, 237, .07); }
+html:not([data-theme="dark"]) .tmode__goal { color: #475569; background: rgba(59, 130, 246, .06); }
+html:not([data-theme="dark"]) .tmode__step-t { color: #334155; }
+html:not([data-theme="dark"]) .pt-retry-note { color: #b45309; }
+html:not([data-theme="dark"]) .pt-teacher__close { background: rgba(100, 116, 139, .14); color: #334155; }
+
+/* ═══════════ راند ۱۸: پنل «حالت معلم — گام‌به‌گام یاد بگیر» سطح مبحث ═══════════ */
+.tt-panel {
+    margin: 0 0 18px;
+    border-radius: 20px;
+    border: 1.5px solid rgba(122, 182, 72, .35);
+    background:
+        radial-gradient(500px 200px at 90% -10%, rgba(122, 182, 72, .12), transparent 60%),
+        linear-gradient(165deg, rgba(122, 182, 72, .07), rgba(47, 164, 168, .05));
+    box-shadow: 0 14px 38px rgba(0, 0, 0, .18);
+    padding: 14px 16px 16px;
+    animation: tt-in .34s cubic-bezier(.3, 1.2, .5, 1) both;
+}
+@keyframes tt-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+.tt-panel__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.tt-panel__orb {
+    width: 44px; height: 44px;
+    flex: 0 0 44px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+    background: linear-gradient(135deg, #6fbe2c, #2fa4a8);
+    box-shadow: 0 8px 22px rgba(122, 182, 72, .4);
+}
+.tt-panel__titles { flex: 1; min-width: 180px; }
+.tt-panel__titles b { display: block; font-size: 15px; font-weight: 900; color: rgb(var(--w)); }
+.tt-panel__titles small { display: block; font-size: 11px; font-weight: 700; color: rgba(var(--w), .6); margin-top: 2px; }
+.tt-panel__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.tt-btn {
+    border-radius: 12px !important;
+    font-weight: 800;
+    font-size: 12px !important;
+}
+.tt-btn--overview {
+    background: linear-gradient(135deg, #6fbe2c, #4ea84f) !important;
+    color: #fff !important;
+    border: none !important;
+    box-shadow: 0 6px 18px rgba(122, 182, 72, .35);
+}
+.tt-btn--quiz { background: rgba(var(--w), .1) !important; color: rgb(var(--w)) !important; }
+.tt-btn--lesson { background: rgba(47, 164, 168, .18) !important; color: rgb(var(--w)) !important; }
+.tt-btn--next { background: rgba(122, 182, 72, .2) !important; color: rgb(var(--w)) !important; }
+
+.tt-units { display: grid; gap: 8px; }
+.tt-units--empty { padding: 10px; text-align: center; font-size: 12px; color: rgba(var(--w), .55); font-weight: 700; }
+.tt-unit {
+    border: 1px solid rgba(var(--w), .1);
+    border-radius: 14px;
+    background: rgba(var(--w), .035);
+    overflow: hidden;
+}
+.tt-unit[open] { border-color: rgba(122, 182, 72, .4); }
+.tt-unit summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 13px;
+    cursor: pointer;
+    list-style: none;
+    transition: background .16s;
+}
+.tt-unit summary::-webkit-details-marker { display: none; }
+.tt-unit summary:hover { background: rgba(var(--w), .05); }
+.tt-unit__icon { font-size: 19px; }
+.tt-unit__body { flex: 1; min-width: 0; }
+.tt-unit__body b { display: block; font-size: 13px; font-weight: 800; color: rgb(var(--w)); }
+.tt-unit__body small { display: block; font-size: 10.5px; color: rgba(var(--w), .55); font-weight: 600; }
+.tt-unit__count {
+    flex: 0 0 auto;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #8fd14f;
+    background: rgba(122, 182, 72, .14);
+    border: 1px solid rgba(122, 182, 72, .3);
+    border-radius: 999px;
+    padding: 3px 10px;
+}
+.tt-lessons {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 7px;
+    padding: 10px 12px 12px;
+    border-top: 1px dashed rgba(var(--w), .1);
+}
+.tt-lesson {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: start;
+    padding: 8px 11px;
+    border-radius: 11px;
+    border: 1px solid rgba(var(--w), .1);
+    background: rgba(var(--w), .045);
+    color: rgba(var(--w), .85);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .15s ease;
+    font-family: inherit;
+}
+.tt-lesson:hover {
+    background: linear-gradient(135deg, rgba(122, 182, 72, .2), rgba(47, 164, 168, .12));
+    border-color: rgba(122, 182, 72, .45);
+    transform: translateY(-1px);
+}
+.tt-lesson__icon { flex: 0 0 auto; }
+.tt-lesson__title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tt-lesson__go { flex: 0 0 auto; font-size: 10px; color: #8fd14f; font-weight: 800; }
+.tt-more {
+    grid-column: 1 / -1;
+    text-align: center;
+    font-size: 10.5px;
+    color: rgba(var(--w), .45);
+    font-weight: 700;
+    padding: 4px;
+}
+.tt-sessionbox:empty { display: none; }
+.tt-sessionbox .tmode { margin-top: 14px; }
+.tt-pos {
+    font-size: 10px;
+    font-weight: 800;
+    color: rgba(var(--w), .6);
+    background: rgba(var(--w), .07);
+    border-radius: 999px;
+    padding: 2px 9px;
+}
+.tt-close {
+    margin-inline-start: auto;
+    border: none;
+    background: rgba(var(--w), .08);
+    color: rgba(var(--w), .7);
+    width: 26px; height: 26px;
+    border-radius: 9px;
+    cursor: pointer;
+    font-size: 11px;
+    transition: background .15s, color .15s;
+}
+.tt-close:hover { background: rgba(232, 85, 109, .3); color: #fff; }
+.tt-session__err { padding: 12px; text-align: center; font-size: 12px; font-weight: 700; color: rgba(232, 85, 109, .9); }
+.tt-foot { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+
+html[data-theme="light"] .tt-panel {
+    background:
+        radial-gradient(500px 200px at 90% -10%, rgba(122, 182, 72, .1), transparent 60%),
+        linear-gradient(165deg, #ffffff, #f6faf4);
+    border-color: rgba(122, 182, 72, .45);
+    box-shadow: 0 14px 34px rgba(70, 90, 60, .1);
+}
+html[data-theme="light"] .tt-panel__titles b { color: #23264a; }
+html[data-theme="light"] .tt-panel__titles small { color: rgba(35, 38, 74, .55); }
+html[data-theme="light"] .tt-unit { border-color: rgba(35, 38, 74, .1); background: rgba(35, 38, 74, .02); }
+html[data-theme="light"] .tt-unit__body b { color: #23264a; }
+html[data-theme="light"] .tt-unit__body small { color: rgba(35, 38, 74, .5); }
+html[data-theme="light"] .tt-unit summary:hover { background: rgba(35, 38, 74, .04); }
+html[data-theme="light"] .tt-lesson {
+    background: #fff;
+    border-color: rgba(35, 38, 74, .1);
+    color: #23264a;
+}
+html[data-theme="light"] .tt-lesson:hover {
+    background: linear-gradient(135deg, rgba(122, 182, 72, .14), rgba(47, 164, 168, .08));
+    border-color: rgba(122, 182, 72, .5);
+}
+html[data-theme="light"] .tt-btn--quiz,
+html[data-theme="light"] .tt-btn--lesson,
+html[data-theme="light"] .tt-btn--next { color: #23264a !important; }
+html[data-theme="light"] .tt-more { color: rgba(35, 38, 74, .45); }
+html[data-theme="light"] .tt-pos { color: rgba(35, 38, 74, .6); background: rgba(35, 38, 74, .06); }
+html[data-theme="light"] .tt-close { background: rgba(35, 38, 74, .07); color: rgba(35, 38, 74, .6); }
+html[data-theme="light"] .tt-units--empty { color: rgba(35, 38, 74, .5); }
+
+/* ═══════════════════ راند ۲۰: اثبات‌های پایهٔ هشتم + تکمیل/پخش خودکار ═══════════════════ */
+/* نشان «کامل شد» روی کارت‌های اثبات */
+.proof-card-badge--done {
+    background: rgba(34, 197, 94, .16); color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, .5);
+    font-size: .72em; padding: 1px 8px; border-radius: 999px;
+    margin-inline-start: 10px; margin-inline-end: 4px; white-space: nowrap;
+}
+html[data-theme="light"] .proof-card-badge--done {
+    background: rgba(18, 138, 82, .12); color: #0f7a48;
+    border-color: rgba(18, 138, 82, .45);
+}
+/* نوار پیشرفت اثبات‌های پایه */
+.proofs-progress { margin: 4px 0 16px; }
+.proofs-progress__bar {
+    height: 12px; border-radius: 999px; overflow: hidden;
+    background: rgba(148, 163, 184, .22);
+    border: 1px solid rgba(148, 163, 184, .3);
+}
+.proofs-progress__fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #22c55e, #84cc16, #facc15);
+    border-radius: 999px;
+    transition: width .8s cubic-bezier(.22, 1, .36, 1);
+}
+.proofs-progress__label {
+    margin-top: 7px; font-size: .92em; font-weight: 700;
+    color: var(--text, #e2e8f0); opacity: .92;
+}
+html[data-theme="light"] .proofs-progress__label { color: #23264a; }
+html[data-theme="light"] .proofs-progress__bar { background: rgba(35, 38, 74, .1); border-color: rgba(35, 38, 74, .16); }
+@media (prefers-reduced-motion: reduce) {
+    .proofs-progress__fill { transition: none; }
+}
+/* راهنمای کیبورد پخش‌کنندهٔ اثبات */
+.ml-kbd-hint {
+    text-align: center; font-size: .82em; opacity: .62;
+    margin-top: 4px; color: var(--text, #e2e8f0);
+}
+.ml-kbd-hint b { opacity: 1; }
+html[data-theme="light"] .ml-kbd-hint { color: #23264a; }
+/* چیپ «ثبت شد + XP» بعد از آزمونک اثبات */
+.ml-done-chip {
+    margin-top: 10px; padding: 9px 14px; border-radius: 12px;
+    font-size: .95em; font-weight: 700; text-align: center;
+    background: rgba(34, 197, 94, .12);
+    border: 1px solid rgba(34, 197, 94, .45);
+    color: #4ade80;
+    animation: mlDonePop .5s ease;
+}
+.ml-done-chip b { color: #fde047; }
+html[data-theme="light"] .ml-done-chip {
+    background: rgba(18, 138, 82, .08); border-color: rgba(18, 138, 82, .4);
+    color: #0f7a48;
+}
+@keyframes mlDonePop { 0% { transform: scale(.94); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ml-done-chip { animation: none; } }
+/* دکمهٔ پخش خودکار در حالت در حال پخش */
+.ml-btn--playing {
+    background: linear-gradient(135deg, rgba(34, 197, 94, .25), rgba(132, 204, 22, .2)) !important;
+    border-color: rgba(34, 197, 94, .6) !important;
+}
+
+/* ═══════ راند ۲۸: شکل صحنه + بوم نقاشی در حالت معلم ═══════ */
+.pt-scene-wrap {
+    margin: 12px 16px 4px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1.5px solid rgba(126, 192, 238, 0.4);
+    box-shadow: 0 8px 26px rgba(31, 111, 178, 0.16);
+    display: flex;
+    justify-content: center;
+    animation: ptSceneIn 0.35s ease;
+}
+@keyframes ptSceneIn { from { opacity: 0; transform: translateY(-8px) scale(0.985); } to { opacity: 1; transform: none; } }
+.pt-draw {
+    margin: 14px 16px;
+    border-radius: 16px;
+    padding: 13px 15px;
+    background: linear-gradient(135deg, rgba(255, 214, 120, 0.12), rgba(124, 232, 181, 0.10));
+    border: 1.5px dashed rgba(201, 130, 30, 0.5);
+}
+.pt-draw__head { font-weight: 800; font-size: 14px; margin-bottom: 10px; }
+.pt-draw__canvas {
+    border-radius: 12px;
+    cursor: crosshair;
+    touch-action: none;
+    display: block;
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.08);
+    background: #fffdf6;
+}
+.pt-draw__tools {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px;
+}
+.pt-draw__btn {
+    width: 30px; height: 30px; border-radius: 10px; border: 2px solid rgba(23, 48, 73, 0.25);
+    cursor: pointer; padding: 0; font: inherit; font-size: 13px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.pt-draw__btn:hover { transform: translateY(-2px); }
+.pt-draw__btn.is-on { box-shadow: 0 0 0 3px rgba(31, 111, 178, 0.35); border-color: #173049; }
+.pt-draw__erase, .pt-draw__clear { width: auto; padding: 0 12px; background: rgba(148, 163, 184, 0.16); font-weight: 700; }
+.pt-draw__praise { font-weight: 800; color: #128a52; font-size: 13px; }
+
+/* ═══════ راند ۲۸: لایهٔ AI جلسهٔ معلم ═══════ */
+.pt-ai-layer {
+    margin: 10px 16px 0;
+    border-radius: 14px;
+    padding: 11px 14px;
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.13), rgba(59, 130, 246, 0.10));
+    border: 1.5px solid rgba(139, 92, 246, 0.4);
+    animation: ptSceneIn 0.4s ease;
+}
+.pt-ai-layer__badge {
+    font-weight: 800; font-size: 12.5px; color: #7c3aed; margin-bottom: 7px;
+}
+.pt-ai-layer__row { font-size: 13.5px; line-height: 2; }
+.pt-ai-layer__enc { margin-top: 6px; font-weight: 700; font-size: 12.5px; color: #128a52; }
+
+/* ═══════════════════════════════════════════════════════════════
+   راند ۳۳ — ارتقای بصری کاوشگرها + کارت‌های اثبات تعاملی
+   ═══════════════════════════════════════════════════════════════ */
+
+/* کارت کاوشگر — حاشیهٔ گرادیانی متحرک */
+.proof-card--explore {
+    position: relative;
+    border: 1.5px solid transparent;
+    background:
+        linear-gradient(150deg, rgba(250, 204, 21, .08), rgba(99, 102, 241, .06)) padding-box,
+        linear-gradient(120deg, rgba(250, 204, 21, .5), rgba(99, 102, 241, .5), rgba(236, 72, 153, .45)) border-box;
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+.proof-card--explore:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 44px -18px rgba(250, 204, 21, .45);
+}
+.proof-card--explore .proof-card-icon {
+    filter: drop-shadow(0 6px 12px rgba(250, 204, 21, .5));
+    animation: mexpIconFloat 3s ease-in-out infinite;
+}
+@keyframes mexpIconFloat {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50%      { transform: translateY(-4px) rotate(3deg); }
+}
+
+/* بوم کاوشگر — هالهٔ نئونی */
+.mexp__canvas {
+    border: 1px solid rgba(125, 211, 252, .35);
+    box-shadow:
+        0 18px 44px -18px rgba(2, 6, 23, .8),
+        0 0 0 4px rgba(125, 211, 252, .05),
+        inset 0 0 60px rgba(59, 130, 246, .05);
+}
+.mexp__head {
+    background: linear-gradient(120deg, rgba(250, 204, 21, .12), rgba(99, 102, 241, .08));
+    border: 1px solid rgba(250, 204, 21, .35);
+    box-shadow: 0 10px 24px -14px rgba(250, 204, 21, .5);
+}
+.mexp__chip {
+    background: linear-gradient(150deg, rgba(30, 41, 59, .8), rgba(15, 23, 42, .9));
+    border: 1px solid rgba(148, 163, 184, .35);
+    box-shadow: 0 6px 16px -10px rgba(0, 0, 0, .6);
+    animation: mexpChipIn .3s ease backwards;
+}
+@keyframes mexpChipIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.mexp__btn {
+    background: linear-gradient(120deg, #0ea5e9, #6366f1 60%, #a855f7);
+    background-size: 170% 100%;
+    box-shadow: 0 10px 24px -10px rgba(99, 102, 241, .8);
+    transition: transform .15s ease, filter .15s ease;
+    animation: mexpBtnShine 3.2s ease infinite;
+}
+@keyframes mexpBtnShine {
+    0%, 100% { background-position: 0% 0; }
+    50%      { background-position: 100% 0; }
+}
+.mexp__btn:hover { transform: translateY(-2px); filter: brightness(1.15); }
+.mexp__btn:active { transform: translateY(0) scale(.97); }
+
+/* کارت «چرا؟» طلایی — پاسخ چالش کاوشگر */
+.mexp__why {
+    margin-top: 10px;
+    font-size: .95em; line-height: 2.15;
+    color: #fef3c7;
+    background: linear-gradient(150deg, rgba(250, 204, 21, .14), rgba(245, 158, 11, .08));
+    border: 1px solid rgba(250, 204, 21, .45);
+    border-radius: 14px;
+    padding: 14px 18px;
+    box-shadow: 0 16px 36px -20px rgba(250, 204, 21, .55);
+    animation: mexpWhyIn .45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes mexpWhyIn {
+    from { opacity: 0; transform: translateY(-8px) scale(.97); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* دستگیرهٔ کاوشگر — وقتی کاربر می‌کشد حس بهتر */
+.mexp__canvas:active { cursor: grabbing; }
+
+/* ═══════════════════════════════════════════════════════════════
+   راند ۳۵ — کاوشگرهای فعال در صدر فهرست اثبات‌ها (به درخواست کاربر)
+   گروه قهرمان (proofs-group--hero) + کارت ویژهٔ فیثاغورس (pythfeat)
+   نکتهٔ تم: تم روشنِ این اپ «بدون» data-theme است (theme.js اتریبیوت را
+   برمی‌دارد) ⇒ قانون پیش‌فرض = روشن، override فقط با html[data-theme="dark"]
+   ═══════════════════════════════════════════════════════════════ */
+
+/* گروه قهرمان: اولین گروه فهرست — پنلِ نیمه‌کدرِ خوانا + هالهٔ گرم.
+   پنل تضمین می‌کند متنِ کارت‌ها در «هر دو تم» زمینهٔ ثابت و AA داشته باشد
+   (قبلاً کارت‌های شیشه‌ای مستقیم روی پس‌زمینهٔ شفق می‌نشستند). */
+.proofs-group--hero {
+    position: relative;
+    padding: 16px 16px 14px;
+    border-radius: 18px;
+    border: 1.5px solid rgba(250, 204, 21, .55);
+    background-color: rgba(var(--w), .88); /* تم روشن: پنل روشن */
+    box-shadow:
+        0 26px 54px -30px rgba(250, 204, 21, .5),
+        inset 0 1px 0 rgba(255, 255, 255, .55);
+    margin-bottom: 26px;
+}
+html[data-theme="dark"] .proofs-group--hero {
+    background-color: rgba(15, 23, 42, .82); /* تم تیره: پنل سرمه‌ای شیشه‌ای */
+    border-color: rgba(250, 204, 21, .4);
+}
+.proofs-group--hero .proofs-group__title {
+    font-size: 16.5px;
+    letter-spacing: .2px;
+    color: var(--ink); /* روشن: مرکب تیره روی پنل روشن — AA */
+}
+html[data-theme="dark"] .proofs-group--hero .proofs-group__title {
+    color: #fde047; /* تم تیره: طلایی درخشان روی سرمه‌ای */
+}
+.proofs-group--hero .proofs-group__title::after {
+    height: 2px;
+    background: linear-gradient(90deg, rgba(250, 204, 21, .7), rgba(99, 102, 241, .45));
+}
+.proofs-group__sub {
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.9;
+    color: var(--ink-soft);
+    margin: -4px 0 12px;
+}
+
+/* متن کارت‌های داخل پنل قهرمان — تم‌آگاه (روشن: مرکب تیره، تیره: روشن)
+   رفع مشکل تاریخی: .proof-card خارج از پنل، در تم روشن متنِ سفید روی شیشهٔ
+   روشن بود؛ داخل پنل قهرمان همیشه زمینهٔ ثابت داریم. */
+.proofs-group--hero .proof-card-title { color: var(--ink); }
+.proofs-group--hero .proof-card-desc { color: var(--ink-soft); }
+
+/* کارت ویژهٔ فیثاغورس — بخش تعاملی محبوب، صدر گروه کاوشگرها.
+   استاپ‌های حاشیه عمداً نیمه‌کدرند (<‎.۸۵) تا پس‌زمینهٔ مؤثر، همان پنل
+   قهرمان بماند و کنتراست واقعی/اندازه‌گیری‌شده یکسان باشد. */
+.proof-card--pythfeat {
+    background:
+        linear-gradient(150deg, rgba(250, 204, 21, .22), rgba(245, 158, 11, .12)) padding-box,
+        linear-gradient(120deg, rgba(250, 204, 21, .8), rgba(249, 115, 22, .72), rgba(236, 72, 153, .62)) border-box;
+    box-shadow: 0 22px 46px -22px rgba(250, 204, 21, .55);
+}
+.proof-card--pythfeat:hover {
+    transform: translateY(-5px) scale(1.015);
+    box-shadow: 0 28px 58px -22px rgba(250, 204, 21, .7);
+}
+.proof-card--pythfeat .proof-card-icon {
+    animation: mexpIconFloat 3s ease-in-out infinite, mexpPythGlow 2.6s ease-in-out infinite;
+}
+@keyframes mexpPythGlow {
+    0%, 100% { filter: drop-shadow(0 6px 12px rgba(250, 204, 21, .55)); }
+    50%      { filter: drop-shadow(0 10px 22px rgba(249, 115, 22, .75)); }
+}
+
+/* نشان‌ها — با !important و اختصاصِ بالاتر (سه کلاس)، چون readability.css
+   (که «بعد از» این فایل لود می‌شود) برای همهٔ نشان‌ها «آبی + سفید»
+   تحمیل کرده بود (در هر دو تم) */
+.proofs-group--hero .proof-card .proof-card-badge--pyth {
+    background: linear-gradient(120deg, #facc15, #f59e0b) !important;
+    color: #431407 !important;
+    border: none !important;
+    text-shadow: none !important;
+    font-weight: 800;
+    animation: mexpPulse 2.2s ease-in-out infinite;
+}
+.proofs-group--hero .proof-card .proof-card-badge--live {
+    background: #fde047 !important;
+    color: #431407 !important;
+    border: none !important;
+    text-shadow: none !important;
+}
+
+/* حرکت‌ها در حالت کاهش‌حرکت خاموش */
+@media (prefers-reduced-motion: reduce) {
+    .proof-card--pythfeat .proof-card-icon,
+    .proofs-group--hero .proof-card .proof-card-badge--pyth { animation: none !important; }
+}
+
+/* ═══ راند ۳۶ — مرحلهٔ «حدس بزن» کاوشگرها (الگوی کشف) ═══ */
+.mexp-predict {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 26px 14px;
+    min-height: 340px;
+}
+.mexp-predict__card {
+    max-width: 560px;
+    width: 100%;
+    background: rgba(15, 23, 42, .92);
+    border: 1.5px solid rgba(125, 211, 252, .35);
+    border-radius: 22px;
+    padding: 26px 24px;
+    text-align: center;
+    box-shadow: 0 18px 50px rgba(2, 6, 23, .55);
+}
+.mexp-predict__icon { font-size: 44px; margin-bottom: 6px; }
+.mexp-predict__kicker {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #7dd3fc;
+    letter-spacing: .3px;
+    margin-bottom: 10px;
+}
+.mexp-predict__q {
+    font-size: 16.5px;
+    line-height: 2;
+    color: #e2e8f0;
+    margin: 0 0 18px 0;
+}
+.mexp-predict__opts { display: grid; gap: 10px; }
+.mexp-predict__opt {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: #e2e8f0;
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: 1.5px solid rgba(148, 163, 184, .35);
+    background: rgba(30, 41, 59, .7);
+    cursor: pointer;
+    transition: transform .12s ease, border-color .12s ease, background .12s ease;
+}
+.mexp-predict__opt:hover:not(:disabled) { transform: translateY(-1px); border-color: #7dd3fc; background: rgba(51, 65, 85, .8); }
+.mexp-predict__opt:disabled { cursor: default; opacity: .75; }
+.mexp-predict__opt--ok { border-color: #4ade80 !important; background: rgba(74, 222, 128, .18) !important; opacity: 1 !important; }
+.mexp-predict__opt--no { border-color: #f87171 !important; background: rgba(248, 113, 113, .16) !important; opacity: 1 !important; }
+.mexp-predict__why {
+    margin-top: 14px;
+    font-size: 13.5px;
+    line-height: 2.1;
+    padding: 12px 14px;
+    border-radius: 14px;
+    text-align: right;
+}
+.mexp-predict__why--ok { background: rgba(74, 222, 128, .1); border: 1px solid rgba(74, 222, 128, .4); color: #bbf7d0; }
+.mexp-predict__why--no { background: rgba(250, 204, 21, .08); border: 1px solid rgba(250, 204, 21, .4); color: #fde68a; }
+.mexp-predict__go {
+    margin-top: 16px;
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 800;
+    color: #0b1222;
+    padding: 12px 26px;
+    border-radius: 14px;
+    border: 0;
+    cursor: pointer;
+    background: linear-gradient(135deg, #7dd3fc, #4ade80);
+    box-shadow: 0 8px 22px rgba(125, 211, 252, .35);
+    transition: transform .15s ease;
+}
+.mexp-predict__go:hover { transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) {
+    .mexp-predict__opt, .mexp-predict__go { transition: none; }
+}

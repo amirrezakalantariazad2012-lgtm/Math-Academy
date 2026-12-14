@@ -1,0 +1,566 @@
+/* ═══ راند ۴۶ — المپیاد ریاضی (صفحهٔ المپیاد + تب ناوبری) ═══
+ * الگوی تزریق همان quiz_history/quiz_redesign: هیچ تغییری در app.js نیست؛
+ * دکمهٔ ناوبری بعد از رندر سایدبار به DOM اضافه می‌شود.
+ */
+
+/* ── دکمهٔ ناوبری سایدبار (تزریقی) ── */
+#olympiad-nav-btn {
+    display: none; /* فقط وقتی enabled=true نمایش داده می‌شود (app.js gating با کلاس) */
+}
+#olympiad-nav-btn.is-visible {
+    display: block;
+}
+
+/* ── صفحهٔ المپیاد ── */
+.olympiad-module {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.olympiad-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    padding: 26px 24px;
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.16), rgba(245, 158, 11, 0.10) 55%, rgba(239, 68, 68, 0.10));
+    border: 1px solid rgba(250, 204, 21, 0.35);
+}
+.olympiad-hero__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(250, 204, 21, 0.18);
+    border: 1px solid rgba(250, 204, 21, 0.4);
+    margin-bottom: 10px;
+}
+.olympiad-hero h2 {
+    margin: 0 0 6px;
+    font-size: clamp(1.2rem, 3vw, 1.6rem);
+}
+.olympiad-hero p {
+    margin: 0;
+    opacity: 0.8;
+    font-size: 0.92rem;
+}
+.olympiad-hero__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+}
+.olympiad-hero__stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: rgba(var(--w, 255 255 255), 0.07);
+    border: 1px solid rgba(var(--w, 255 255 255), 0.1);
+    min-width: 110px;
+}
+.olympiad-hero__stat b {
+    font-size: 1.35rem;
+}
+.olympiad-hero__stat small {
+    opacity: 0.7;
+    font-size: 0.75rem;
+}
+
+/* ── کارت‌های هفته ── */
+.olympiad-section-title {
+    margin: 6px 0 0;
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+.olympiad-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+}
+.olympiad-week-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: right;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--card-bg, rgba(var(--w, 255 255 255), 0.05));
+    border: 1px solid var(--border-color, rgba(var(--w, 255 255 255), 0.1));
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+    font: inherit;
+    color: inherit;
+}
+.olympiad-week-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(250, 204, 21, 0.5);
+}
+.olympiad-week-card__num {
+    font-size: 0.72rem;
+    font-weight: 700;
+    opacity: 0.65;
+}
+.olympiad-week-card__title {
+    font-weight: 800;
+    font-size: 1rem;
+    line-height: 1.5;
+}
+.olympiad-week-card__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.olympiad-chip {
+    font-size: 0.7rem;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(var(--w, 255 255 255), 0.08);
+    border: 1px solid rgba(var(--w, 255 255 255), 0.12);
+    white-space: nowrap;
+}
+.olympiad-week-card__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px dashed rgba(var(--w, 255 255 255), 0.14);
+}
+.olympiad-stars {
+    letter-spacing: 2px;
+    font-size: 0.95rem;
+}
+.olympiad-stars .on {
+    opacity: 1;
+}
+.olympiad-stars .off {
+    opacity: 0.28;
+}
+.olympiad-week-card__cta {
+    font-size: 0.8rem;
+    font-weight: 800;
+    padding: 7px 14px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #f59e0b, #f97316);
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.olympiad-week-card__cta--retry {
+    background: rgba(var(--w, 255 255 255), 0.12);
+    color: inherit;
+}
+.olympiad-week-card__score {
+    font-size: 0.75rem;
+    opacity: 0.75;
+}
+
+/* ── آزمون داخل صفحهٔ المپیاد (پنل داخلی سبک qrs) ── */
+.oly-exam {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.oly-exam-hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(var(--w, 255 255 255), 0.05);
+    border: 1px solid rgba(var(--w, 255 255 255), 0.1);
+}
+.oly-exam-hud__stat {
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+.oly-exam-hud__progress {
+    flex: 1;
+    min-width: 100px;
+    height: 8px;
+    border-radius: 99px;
+    background: rgba(var(--w, 255 255 255), 0.12);
+    overflow: hidden;
+}
+.oly-exam-hud__progress i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, #f59e0b, #facc15);
+    transition: width 0.25s ease;
+}
+.oly-palette {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.oly-chip-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    background: rgba(var(--w, 255 255 255), 0.07);
+    border: 1px solid rgba(var(--w, 255 255 255), 0.14);
+    color: inherit;
+    cursor: pointer;
+}
+.oly-chip-btn.is-answered {
+    background: rgba(16, 185, 129, 0.25);
+    border-color: rgba(16, 185, 129, 0.55);
+}
+.oly-chip-btn.is-current {
+    outline: 2px solid #facc15;
+}
+.oly-qcard {
+    padding: 20px;
+    border-radius: 14px;
+    background: var(--card-bg, rgba(var(--w, 255 255 255), 0.05));
+    border: 1px solid var(--border-color, rgba(var(--w, 255 255 255), 0.1));
+}
+.oly-qmeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 0.74rem;
+}
+.oly-qmeta span {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(var(--w, 255 255 255), 0.08);
+}
+.oly-qtext {
+    font-size: 1.05rem;
+    line-height: 2;
+    margin-bottom: 14px;
+}
+.oly-options {
+    display: grid;
+    gap: 8px;
+}
+.oly-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: right;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(var(--w, 255 255 255), 0.05);
+    border: 2px solid rgba(var(--w, 255 255 255), 0.12);
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+    transition: border-color 0.12s ease, background 0.12s ease;
+}
+.oly-option:hover {
+    border-color: rgba(250, 204, 21, 0.5);
+}
+.oly-option.is-selected {
+    border-color: #facc15;
+    background: rgba(250, 204, 21, 0.12);
+}
+.oly-option__letter {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: rgba(var(--w, 255 255 255), 0.1);
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+.oly-exam-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.oly-btn {
+    padding: 10px 18px;
+    border-radius: 12px;
+    font-weight: 800;
+    font-size: 0.88rem;
+    border: none;
+    cursor: pointer;
+    background: rgba(var(--w, 255 255 255), 0.1);
+    color: inherit;
+}
+.oly-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+.oly-btn--primary {
+    background: linear-gradient(135deg, #f59e0b, #f97316);
+    color: #fff;
+}
+.oly-btn--ghost {
+    background: transparent;
+    border: 1px solid rgba(var(--w, 255 255 255), 0.2);
+}
+
+/* ── نتایج ── */
+.oly-results {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.oly-results__hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 18px;
+    padding: 20px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.12), rgba(245, 158, 11, 0.07));
+    border: 1px solid rgba(250, 204, 21, 0.3);
+}
+.oly-stars-big {
+    font-size: 2rem;
+    letter-spacing: 4px;
+}
+.oly-stars-big .off {
+    opacity: 0.25;
+}
+.oly-results__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.85rem;
+}
+.oly-results__stats span {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(var(--w, 255 255 255), 0.08);
+}
+.oly-topic-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.85rem;
+    padding: 6px 0;
+}
+.oly-topic-bar-row__name {
+    min-width: 140px;
+    flex-shrink: 0;
+}
+.oly-topic-bar-row__bar {
+    flex: 1;
+    height: 10px;
+    border-radius: 99px;
+    background: rgba(var(--w, 255 255 255), 0.1);
+    overflow: hidden;
+}
+.oly-topic-bar-row__bar i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #f59e0b, #facc15);
+}
+.oly-topic-bar-row__val {
+    flex-shrink: 0;
+    opacity: 0.8;
+    font-size: 0.78rem;
+}
+
+/* ── لیدربورد المپیاد (هم‌سبک چالش) ── */
+.oly-lb-wrap {
+    border-radius: 14px;
+    border: 1px solid var(--border-color, rgba(var(--w, 255 255 255), 0.1));
+    background: var(--card-bg, rgba(var(--w, 255 255 255), 0.05));
+    overflow-x: auto;
+}
+.oly-lb-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+    min-width: 480px;
+}
+.oly-lb-table th,
+.oly-lb-table td {
+    padding: 10px 14px;
+    text-align: right;
+    border-bottom: 1px solid rgba(var(--w, 255 255 255), 0.07);
+    white-space: nowrap;
+}
+.oly-lb-table th {
+    font-size: 0.75rem;
+    opacity: 0.65;
+    font-weight: 700;
+}
+.oly-lb-table tr:last-child td {
+    border-bottom: none;
+}
+.oly-lb-name {
+    font-weight: 700;
+}
+.oly-lb-name small {
+    display: block;
+    font-weight: 400;
+    opacity: 0.6;
+    font-size: 0.72rem;
+}
+.oly-lb-stars {
+    color: #facc15;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+.oly-empty {
+    padding: 26px;
+    text-align: center;
+    opacity: 0.75;
+    font-size: 0.9rem;
+}
+.oly-lb-empty {
+    padding: 18px;
+    text-align: center;
+    opacity: 0.7;
+    font-size: 0.88rem;
+}
+
+@media (max-width: 640px) {
+    .olympiad-grid {
+        grid-template-columns: 1fr;
+    }
+    .oly-topic-bar-row__name {
+        min-width: 96px;
+        font-size: 0.78rem;
+    }
+    .olympiad-hero {
+        padding: 18px 16px;
+    }
+}
+
+/* ═══ کارت المپیاد در پنل مدیریت (admin_olympiad.js) ═══ */
+.oly-admin-card {
+    margin: 16px 0;
+    padding: 18px;
+    border-radius: 14px;
+    background: var(--card-bg, rgba(255, 255, 255, 0.05));
+    border: 1px solid rgba(250, 204, 21, 0.35);
+}
+.oly-admin-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.oly-admin-card__head h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+.oly-admin-card__desc {
+    margin: 8px 0 14px;
+    font-size: 0.85rem;
+    opacity: 0.75;
+}
+.oly-admin-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+.oly-admin-switch input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.oly-admin-switch__track {
+    width: 44px;
+    height: 24px;
+    border-radius: 999px;
+    background: rgba(128, 128, 128, 0.35);
+    position: relative;
+    transition: background 0.15s ease;
+    flex-shrink: 0;
+}
+.oly-admin-switch__knob {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s ease;
+}
+.oly-admin-switch input:checked + .oly-admin-switch__track {
+    background: #f59e0b;
+}
+.oly-admin-switch input:checked + .oly-admin-switch__track .oly-admin-switch__knob {
+    transform: translateX(-20px);
+}
+.oly-admin-switch input:focus-visible + .oly-admin-switch__track {
+    outline: 2px solid #facc15;
+}
+.oly-admin-switch__state {
+    font-weight: 700;
+    min-width: 40px;
+}
+.oly-admin-card__weeks-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.9rem;
+}
+.oly-admin-card__hint {
+    font-size: 0.75rem;
+    opacity: 0.65;
+    margin: 6px 0 8px;
+}
+.oly-admin-card textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font-family: monospace;
+    font-size: 0.78rem;
+    line-height: 1.6;
+    padding: 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(128, 128, 128, 0.4);
+    color: inherit;
+    resize: vertical;
+}
+.oly-admin-card__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+.oly-admin-btn {
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 0.82rem;
+    border: 1px solid rgba(128, 128, 128, 0.4);
+    background: rgba(128, 128, 128, 0.15);
+    color: inherit;
+    cursor: pointer;
+}
+.oly-admin-btn--primary {
+    background: linear-gradient(135deg, #f59e0b, #f97316);
+    color: #fff;
+    border: none;
+}
+.oly-admin-msg {
+    font-size: 0.8rem;
+    opacity: 0.85;
+}
+.oly-admin-msg.is-err {
+    color: #f87171;
+    opacity: 1;
+}
+

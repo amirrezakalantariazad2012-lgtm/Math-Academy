@@ -1,0 +1,961 @@
+/* ═══════════════════════════════════════════════════════════════════
+   duo.css — نسخه ۳.۲ «دوئولینگوی خیلی خفن‌تر»
+   لایهٔ طراحی روی main.css/ultra.css — فقط افزودنی، چیزی را حذف نمی‌کند.
+   ① فونت وزیرمتن (باندل‌شدهٔ محلی — آفلاین کامل)  ② ۶ تم رنگی زنده
+   ③ بازتعریف گرادیان‌ها بر پایهٔ متغیرها  ④ گالری تم + جلوه‌های پوسته
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── ① فونت وزیرمتن — ۴ وزن، کاملاً محلی ─────────────────────────── */
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('/assets/fonts/Vazirmatn-Regular.woff2') format('woff2');
+    font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('/assets/fonts/Vazirmatn-Medium.woff2') format('woff2');
+    font-weight: 500; font-style: normal; font-display: swap;
+}
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('/assets/fonts/Vazirmatn-Bold.woff2') format('woff2');
+    font-weight: 700; font-style: normal; font-display: swap;
+}
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('/assets/fonts/Vazirmatn-Black.woff2') format('woff2');
+    font-weight: 900; font-style: normal; font-display: swap;
+}
+
+:root {
+    --font-fa: 'Vazirmatn', 'B Nazanin', Tahoma, sans-serif;
+    --font-en: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif;
+
+    /* ابعاد و لنگه‌های دوئولینگویی */
+    --duo-radius: 18px;
+    --duo-3d: 0 4px 0 rgba(9, 42, 6, 0.22);
+    --duo-3d-hover: 0 6px 0 rgba(9, 42, 6, 0.24);
+    --duo-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --sky-symbol: rgba(var(--w), 0.55);
+}
+
+/* ── ② تم پیش‌فرض: سبز ملایم دوئولینگو (حتی بدون data-accent) ────── */
+:root {
+    /* پالت ملایم — اشباع پایین، حس پاستلی آرام */
+    --palette-15:        #7ab648;
+    --palette-15-rgb:    122, 182, 72;
+    --palette-light:     #92c767;
+    --palette-lighter:   #aed98a;
+    --palette-deep:      #69a63e;
+    --palette-deeper:    #5b9635;
+    --palette-dark:      #4c812c;
+    --palette-navy:      #3f6b25;
+
+    /* پس‌زمینهٔ بدنه: خاکستری‌سبز دودی و آرام (نه نئون) */
+    --app-bg-top:        #85ad6d;
+    --app-bg-mid:        #749c5c;
+    --app-bg-deep:       #648a4d;
+    --app-bg-bottom:     #557840;
+
+    /* راند ۱۱: دکمهٔ اصلی عمیق — متن سفید همیشه خوانا */
+    --gradient-btn: linear-gradient(135deg, var(--palette-deep) 0%, var(--palette-dark) 55%, var(--palette-navy) 100%);
+    --gradient-btn-hover: linear-gradient(135deg, var(--palette-dark) 0%, var(--palette-navy) 100%);
+    --gradient-btn-deep: linear-gradient(135deg, var(--palette-deep) 0%, var(--palette-deeper) 100%);
+    --gradient-btn-vertical: linear-gradient(180deg, var(--palette-deep), var(--palette-dark), var(--palette-navy));
+    --gradient-avatar: linear-gradient(135deg, rgba(var(--palette-15-rgb), 0.45), rgba(var(--palette-15-rgb), 0.28));
+    --gradient-panel: linear-gradient(135deg, rgba(var(--palette-15-rgb), 0.22), rgba(var(--palette-15-rgb), 0.15));
+
+    --glass-border:     rgba(var(--palette-15-rgb), 0.20);
+    --shadow-accent:    rgba(var(--palette-15-rgb), 0.26);
+    --shadow-accent-lg: rgba(var(--palette-15-rgb), 0.36);
+    --glow-primary:     rgba(var(--palette-15-rgb), 0.30);
+    --glow-intense: 0 0 14px rgba(var(--palette-15-rgb), 0.28), 0 0 28px rgba(var(--palette-15-rgb), 0.14);
+    --badge-bg:         rgba(var(--palette-15-rgb), 0.22);
+
+    --aurora-body-1: rgba(85, 120, 64, 0.40);
+    --aurora-body-2: rgba(116, 156, 92, 0.34);
+    --aurora-float-1: rgba(var(--palette-15-rgb), 0.18);
+    --aurora-float-2: rgba(var(--palette-15-rgb), 0.14);
+    --aurora-float-3: rgba(var(--palette-15-rgb), 0.11);
+
+    --glow-breathe-min: 0 0 10px rgba(var(--palette-15-rgb), 0.16), 0 4px 14px rgba(0,0,0,0.10);
+    --glow-breathe-max: 0 0 20px rgba(var(--palette-15-rgb), 0.30), 0 6px 20px rgba(0,0,0,0.13);
+
+    /* توکن‌های ultra روی پالت سوار می‌شوند */
+    --ultra-primary: var(--palette-15);
+    --ultra-primary-deep: var(--palette-deep);
+    --ultra-bg-1: var(--app-bg-mid);
+    --ultra-bg-2: var(--app-bg-deep);
+    --ultra-bg-3: var(--app-bg-bottom);
+    --ultra-blue: #6fb1e0;
+    --ultra-purple: #b98ae6;
+    --ultra-gold: #e8c35a;
+    --ultra-orange: #e8a355;
+    --ultra-red: #e07a6a;
+    --ultra-teal: #58b7bc;
+}
+
+/* حالت تیره بدون تم انتخابی → سبز دودیِ آرام */
+[data-theme="dark"] {
+    --palette-15:        #7faf6a;
+    --palette-15-rgb:    127, 175, 106;
+    --palette-light:     #97c283;
+    --palette-lighter:   #aed49c;
+    --palette-deep:      #6f9d5b;
+    --palette-deeper:    #5f8a4d;
+    --palette-dark:      #4f763f;
+    --palette-navy:      #416034;
+
+    --app-bg-top:        #37493a;
+    --app-bg-mid:        #2d3d30;
+    --app-bg-deep:       #243126;
+    --app-bg-bottom:     #1c261e;
+
+    --aurora-body-1: rgba(28, 38, 30, 0.55);
+    --aurora-body-2: rgba(45, 61, 48, 0.48);
+}
+
+/* ── ③ شش تم رنگی زنده — روشن (همه ملایم‌شده) ────────────────────── */
+html[data-accent="azure"] {
+    --palette-15: #6d9bc9;  --palette-15-rgb: 109, 155, 201;
+    --palette-light: #8db6db;  --palette-lighter: #aed0ea;
+    --palette-deep: #5c8ab9;   --palette-deeper: #4c7aa9;
+    --palette-dark: #3f6b99;   --palette-navy: #335c85;
+    --app-bg-top: #8bb1d4; --app-bg-mid: #799fc6; --app-bg-deep: #678db7; --app-bg-bottom: #587ca7;
+    --aurora-body-1: rgba(88, 124, 167, 0.42);
+    --aurora-body-2: rgba(121, 159, 198, 0.36);
+}
+html[data-accent="macaw"] {
+    --palette-15: #5aa8d6;  --palette-15-rgb: 90, 168, 214;
+    --palette-light: #7bbde0;  --palette-lighter: #9fd2ea;
+    --palette-deep: #4b97c4;   --palette-deeper: #3e83ad;
+    --palette-dark: #337095;   --palette-navy: #295d7c;
+    --app-bg-top: #79aecb; --app-bg-mid: #669cba; --app-bg-deep: #5589a6; --app-bg-bottom: #477591;
+    --aurora-body-1: rgba(71, 117, 145, 0.42);
+    --aurora-body-2: rgba(85, 137, 166, 0.36);
+}
+html[data-accent="violet"] {
+    --palette-15: #a678cf;  --palette-15-rgb: 166, 120, 207;
+    --palette-light: #bb94db;  --palette-lighter: #d2b3e8;
+    --palette-deep: #9365bd;   --palette-deeper: #8256aa;
+    --palette-dark: #6f4894;   --palette-navy: #5c3b7c;
+    --app-bg-top: #9c7fbe; --app-bg-mid: #876ea9; --app-bg-deep: #745d94; --app-bg-bottom: #624e7e;
+    --aurora-body-1: rgba(98, 78, 126, 0.42);
+    --aurora-body-2: rgba(116, 93, 148, 0.36);
+}
+html[data-accent="sunset"] {
+    --palette-15: #d99a4a;  --palette-15-rgb: 217, 154, 74;
+    --palette-light: #e5b071;  --palette-lighter: #f0c799;
+    --palette-deep: #c88a3e;   --palette-deeper: #b27936;
+    --palette-dark: #99672e;   --palette-navy: #7f5426;
+    --app-bg-top: #c39768; --app-bg-mid: #ae8559; --app-bg-deep: #99724b; --app-bg-bottom: #845f3e;
+    --aurora-body-1: rgba(132, 95, 62, 0.42);
+    --aurora-body-2: rgba(153, 114, 75, 0.36);
+}
+html[data-accent="rose"] {
+    --palette-15: #d97387;  --palette-15-rgb: 217, 115, 135;
+    --palette-light: #e38fa0;  --palette-lighter: #efb0bd;
+    --palette-deep: #c46377;   --palette-deeper: #b05568;
+    --palette-dark: #984859;   --palette-navy: #7f3b4a;
+    --app-bg-top: #c28090; --app-bg-mid: #ad6f7e; --app-bg-deep: #975d6c; --app-bg-bottom: #814d5a;
+    --aurora-body-1: rgba(129, 77, 90, 0.42);
+    --aurora-body-2: rgba(151, 93, 108, 0.36);
+}
+html[data-accent="teal"] {
+    --palette-15: #56a8ad;  --palette-15-rgb: 86, 168, 173;
+    --palette-light: #74bcc0;  --palette-lighter: #96d0d3;
+    --palette-deep: #4a969b;   --palette-deeper: #3f8489;
+    --palette-dark: #347175;   --palette-navy: #295d60;
+    --app-bg-top: #6fa0a4; --app-bg-mid: #5f8d91; --app-bg-deep: #50797d; --app-bg-bottom: #436669;
+    --aurora-body-1: rgba(67, 102, 105, 0.42);
+    --aurora-body-2: rgba(80, 121, 125, 0.36);
+}
+
+/* ── ③شش تم رنگی — حالت تیره (دودی و کم‌اشباع) ──────────────────── */
+html[data-accent="duo"][data-theme="dark"] {
+    --palette-15: #7faf6a;  --palette-15-rgb: 127, 175, 106;
+    --palette-light: #97c283;  --palette-lighter: #aed49c;
+    --palette-deep: #6f9d5b;   --palette-deeper: #5f8a4d;
+    --palette-dark: #4f763f;   --palette-navy: #416034;
+    --app-bg-top: #37493a; --app-bg-mid: #2d3d30; --app-bg-deep: #243126; --app-bg-bottom: #1c261e;
+    --aurora-body-1: rgba(28, 38, 30, 0.55);
+    --aurora-body-2: rgba(45, 61, 48, 0.48);
+}
+html[data-accent="azure"][data-theme="dark"] {
+    --palette-15: #7fa3c9;  --palette-15-rgb: 127, 163, 201;
+    --palette-light: #97b7d7;  --palette-lighter: #b0cadf;
+    --palette-deep: #6c92b8;   --palette-deeper: #5c80a6;
+    --palette-dark: #4d6e91;   --palette-navy: #3f5b78;
+    --app-bg-top: #33465c; --app-bg-mid: #293a4c; --app-bg-deep: #202f3d; --app-bg-bottom: #182430;
+}
+html[data-accent="macaw"][data-theme="dark"] {
+    --palette-15: #6da9cc;  --palette-15-rgb: 109, 169, 204;
+    --palette-light: #88bcd8;  --palette-lighter: #a3cde2;
+    --palette-deep: #5b97b9;   --palette-deeper: #4d83a5;
+    --palette-dark: #3f6f8b;   --palette-navy: #335b72;
+    --app-bg-top: #2b4456; --app-bg-mid: #233847; --app-bg-deep: #1b2c38; --app-bg-bottom: #14222b;
+}
+html[data-accent="violet"][data-theme="dark"] {
+    --palette-15: #a488c4;  --palette-15-rgb: 164, 136, 196;
+    --palette-light: #b8a1d4;  --palette-lighter: #cdbae3;
+    --palette-deep: #8f74ae;   --palette-deeper: #7b6299;
+    --palette-dark: #685184;   --palette-navy: #55426e;
+    --app-bg-top: #41395a; --app-bg-mid: #352e4a; --app-bg-deep: #2a243b; --app-bg-bottom: #201b2d;
+}
+html[data-accent="sunset"][data-theme="dark"] {
+    --palette-15: #c9a06a;  --palette-15-rgb: 201, 160, 106;
+    --palette-light: #d6b385;  --palette-lighter: #e2c5a0;
+    --palette-deep: #b78e59;   --palette-deeper: #a37c4d;
+    --palette-dark: #8d6a42;   --palette-navy: #765736;
+    --app-bg-top: #4c3f2c; --app-bg-mid: #3e3323; --app-bg-deep: #31281c; --app-bg-bottom: #241d15;
+}
+html[data-accent="rose"][data-theme="dark"] {
+    --palette-15: #c98494;  --palette-15-rgb: 201, 132, 148;
+    --palette-light: #d69cab;  --palette-lighter: #e2b6c1;
+    --palette-deep: #b37181;   --palette-deeper: #9d6170;
+    --palette-dark: #85505d;   --palette-navy: #6d404b;
+    --app-bg-top: #4a2f38; --app-bg-mid: #3c262e; --app-bg-deep: #2f1e24; --app-bg-bottom: #23161b;
+}
+html[data-accent="teal"][data-theme="dark"] {
+    --palette-15: #6ba3a8;  --palette-15-rgb: 107, 163, 168;
+    --palette-light: #85b7bb;  --palette-lighter: #a0cbd0;
+    --palette-deep: #5a9095;   --palette-deeper: #4d7e83;
+    --palette-dark: #406b6f;   --palette-navy: #34595c;
+    --app-bg-top: #2b4448; --app-bg-mid: #23383b; --app-bg-deep: #1b2c2f; --app-bg-bottom: #142123;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ④ پوستهٔ اپ — تایپوگرافی و اجزای دوئولینگویی
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* فونت وزیرمتن روی همه‌چیز — حتی صفحه‌هایی (auth) که هاردکد B Nazanin دارند */
+body,
+button,
+input,
+textarea,
+select {
+    font-family: var(--font-fa);
+}
+
+/* تایپوگرافی: سرتیترهای سنگین وزیرمتن‌بلک */
+h1, h2, h3 { font-weight: 800; letter-spacing: -0.2px; }
+h1 { font-weight: 900; }
+
+/* لوگو + شعار جدید سایدبار */
+.sidebar .logo {
+    font-weight: 900;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    line-height: 1.4;
+}
+.sidebar .logo .logo-tag {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--palette-lighter);
+    opacity: 0.95;
+    letter-spacing: 0.2px;
+}
+
+/* دکمه‌های منو: قرص‌های فنری دوئولینگویی */
+.app .sidebar button {
+    border-radius: 16px;
+    font-weight: 700;
+    transition: transform 0.22s var(--duo-spring), background 0.22s ease,
+                box-shadow 0.22s ease, color 0.22s ease;
+}
+.app .sidebar button:hover { transform: translateX(-5px) scale(1.015); }
+.app .sidebar button:active { transform: scale(0.96); }
+
+.app .sidebar button.active {
+    background: rgb(var(--w)) !important;
+    color: var(--palette-deep) !important;
+    box-shadow: 0 4px 0 rgba(9, 42, 6, 0.18), inset 0 0 0 2px var(--palette-lighter) !important;
+    animation: none;
+}
+[data-theme="dark"] .app .sidebar button.active {
+    background: rgba(var(--w), 0.14) !important;
+    color: rgb(var(--w)) !important;
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.30), inset 0 0 0 2px var(--palette-light) !important;
+}
+.app .sidebar button.active::before { display: none; }
+
+/* دکمه‌های شیشه‌ای نوار بالا: سه‌بعدی دوئولینگو */
+.icon-btn {
+    border-radius: 14px;
+    font-weight: 800;
+    box-shadow: var(--duo-3d);
+    border: 1px solid rgba(var(--w), 0.22);
+    transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.2s ease;
+}
+.icon-btn:hover { transform: translateY(-2px); box-shadow: var(--duo-3d-hover); }
+.icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(9, 42, 6, 0.2); }
+.icon-btn.active { animation: none; }
+
+/* کارت‌ها: پرش فنری + سایهٔ سه‌بعدی زیر کارت */
+.app .card {
+    border-radius: 22px;
+    border: 2px solid rgba(var(--w), 0.35);
+    box-shadow: 0 6px 0 rgba(9, 42, 6, 0.14), 0 12px 30px rgba(0, 0, 0, 0.12);
+    text-shadow: 0 1px 3px rgba(9, 42, 6, 0.35);
+    transition: transform 0.3s var(--duo-spring), box-shadow 0.3s ease,
+                background 0.3s ease, border-color 0.3s ease;
+}
+.app .card:hover {
+    transform: translateY(-6px) scale(1.02);
+    border-color: rgba(var(--w), 0.65);
+    box-shadow: 0 10px 0 rgba(9, 42, 6, 0.16), 0 22px 44px rgba(0, 0, 0, 0.18);
+    animation: none;
+}
+.app .card:active { transform: translateY(-1px) scale(0.99); }
+[data-theme="dark"] .app .card {
+    border-color: rgba(var(--palette-15-rgb), 0.35);
+}
+[data-theme="dark"] .app .card:hover {
+    border-color: rgba(var(--palette-15-rgb), 0.65);
+}
+
+/* دکمه‌های دسترسی سریع خانه: قرص‌های سه‌بعدی */
+.home-quick-btn {
+    border-radius: 16px;
+    font-weight: 800;
+    transition: transform 0.22s var(--duo-spring), box-shadow 0.2s ease, background 0.2s ease;
+}
+.home-quick-btn:hover { transform: translateY(-4px) scale(1.03); }
+.home-quick-btn:active { transform: translateY(1px) scale(0.98); }
+
+/* گزینه‌های آزمون: سه‌بعدی + لرزش اشتباه + پاپ درست */
+.quiz-option-btn {
+    border-radius: 16px !important;
+    font-weight: 700;
+    transition: transform 0.2s var(--duo-spring), box-shadow 0.18s ease,
+                background 0.18s ease, border-color 0.18s ease;
+}
+.quiz-option-btn:not(:disabled):hover { transform: translateY(-3px) scale(1.01); }
+.quiz-option-btn:not(:disabled):active { transform: translateY(1px) scale(0.98); }
+.quiz-option-correct { animation: duoPop 0.45s var(--duo-spring); }
+.quiz-option-wrong   { animation: duoShake 0.42s ease; }
+
+/* نوار XP هود: درخشش عبوری */
+.hud-xpbar { overflow: hidden; border-radius: 999px; }
+.hud-xpbar__fill { position: relative; overflow: hidden; }
+.hud-xpbar__fill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(var(--w),0.55) 50%, transparent 75%);
+    transform: translateX(130%);
+    animation: duoShine 2.8s ease-in-out infinite;
+}
+
+/* عنوان صفحه: بج رنگی زنده */
+.page-badge {
+    background: linear-gradient(120deg, var(--palette-15), var(--palette-deep));
+    box-shadow: 0 3px 0 rgba(9, 42, 6, 0.2);
+    border-radius: 999px;
+    font-weight: 800;
+}
+
+/* ورود/ثبت‌نام: فونت + فوکوس سبز دوئولینگو */
+.auth-card input:focus,
+.auth-card select:focus,
+.auth-card textarea:focus {
+    outline: none;
+    border-color: var(--palette-15) !important;
+    box-shadow: 0 0 0 3px rgba(var(--palette-15-rgb), 0.30);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ⑤ گالری تم — «نمایش تم‌ها» به سبک دوئولینگو
+   ═══════════════════════════════════════════════════════════════════ */
+
+.duo-tgal {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal, 4000);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(10, 20, 30, 0.55);
+    backdrop-filter: blur(6px);
+    animation: duoFade 0.2s ease;
+}
+.duo-tgal[hidden] { display: none; }
+
+.duo-tgal__card {
+    width: 640px;
+    max-width: 96vw;
+    max-height: 90vh;
+    overflow-y: auto;
+    border-radius: 24px;
+    padding: 26px 26px 22px;
+    background: rgb(var(--w));
+    color: #3c3c3c;
+    border: 2px solid #e5e5e5;
+    box-shadow: 0 10px 0 rgba(9, 42, 6, 0.15), 0 30px 70px rgba(0, 0, 0, 0.35);
+    animation: duoRise 0.35s var(--duo-spring);
+}
+[data-theme="dark"] .duo-tgal__card {
+    background: #1b2b32;
+    color: #f1f7fb;
+    border-color: rgba(var(--w), 0.14);
+}
+
+.duo-tgal__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+.duo-tgal__head h2 { font-size: 22px; font-weight: 900; margin: 0; }
+.duo-tgal__close {
+    border: 0;
+    width: 36px; height: 36px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 900;
+    background: #f1f4f7;
+    color: #4b5563;
+    box-shadow: 0 3px 0 #d9dee3;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.duo-tgal__close:hover { transform: translateY(-2px); }
+.duo-tgal__close:active { transform: translateY(1px); box-shadow: 0 1px 0 #d9dee3; }
+[data-theme="dark"] .duo-tgal__close { background: #2a3d45; color: #dbe7ec; box-shadow: 0 3px 0 #10181c; }
+
+.duo-tgal__sub { font-size: 13.5px; opacity: 0.75; margin: 0 0 16px; font-weight: 500; }
+
+.duo-tgal__modes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+}
+.duo-tgal__mode {
+    border: 2px solid #e5e5e5;
+    border-radius: 16px;
+    background: #fafbfc;
+    padding: 12px 10px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    color: inherit;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(9, 42, 6, 0.10);
+    transition: transform 0.18s var(--duo-spring), border-color 0.18s ease, background 0.18s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+}
+.duo-tgal__mode:hover { transform: translateY(-3px); }
+.duo-tgal__mode.is-active {
+    border-color: var(--palette-15, #7ab648);
+    background: rgba(var(--palette-15-rgb, 88, 204, 2), 0.10);
+    color: var(--palette-deep, #69a63e);
+}
+[data-theme="dark"] .duo-tgal__mode { background: #22343c; border-color: rgba(var(--w),0.12); box-shadow: 0 3px 0 rgba(0,0,0,0.35); }
+[data-theme="dark"] .duo-tgal__mode.is-active { background: rgba(var(--palette-15-rgb, 111, 191, 46), 0.16); color: var(--palette-light, #97c283); }
+
+.duo-tgal__grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+.duo-tgal__theme {
+    border: 2px solid #e5e5e5;
+    border-radius: 18px;
+    background: #fafbfc;
+    padding: 10px;
+    cursor: pointer;
+    font-family: inherit;
+    color: inherit;
+    text-align: center;
+    box-shadow: 0 4px 0 rgba(9, 42, 6, 0.10);
+    transition: transform 0.22s var(--duo-spring), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.duo-tgal__theme:hover { transform: translateY(-4px) scale(1.02); }
+.duo-tgal__theme:active { transform: translateY(-1px); }
+.duo-tgal__theme.is-active {
+    border-color: var(--palette-15, #7ab648);
+    box-shadow: 0 4px 0 rgba(var(--palette-15-rgb, 88, 204, 2), 0.35);
+}
+[data-theme="dark"] .duo-tgal__theme { background: #22343c; border-color: rgba(var(--w),0.12); box-shadow: 0 4px 0 rgba(0,0,0,0.35); }
+
+/* پیش‌نمایش زندهٔ هر تم — مینیاپ ساخته می‌شود */
+.duo-prev {
+    border-radius: 12px;
+    overflow: hidden;
+    height: 74px;
+    display: flex;
+    margin-bottom: 8px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+}
+.duo-prev__side { width: 26%; padding: 6px 5px; display: flex; flex-direction: column; gap: 4px; }
+.duo-prev__side i { display: block; height: 6px; border-radius: 99px; background: rgba(var(--w),0.45); }
+.duo-prev__side i.on { background: rgb(var(--w)); }
+.duo-prev__main { flex: 1; padding: 8px 9px; background: #f4f6f8; display: flex; flex-direction: column; gap: 6px; }
+.duo-prev__main .bar { height: 7px; border-radius: 99px; background: #dfe4e8; width: 78%; }
+.duo-prev__main .bar.short { width: 52%; }
+.duo-prev__btn {
+    margin-top: auto;
+    height: 16px;
+    border-radius: 8px;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18);
+}
+.duo-tgal__name { font-size: 13.5px; font-weight: 800; }
+.duo-tgal__hint {
+    margin-top: 16px;
+    font-size: 12.5px;
+    font-weight: 500;
+    opacity: 0.7;
+    text-align: center;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ⑥ کی‌فریم‌های مشترک
+   ═══════════════════════════════════════════════════════════════════ */
+@keyframes duoRise {
+    from { opacity: 0; transform: translateY(18px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes duoFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes duoPop {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.06); }
+    100% { transform: scale(1); }
+}
+@keyframes duoShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-7px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(3px); }
+}
+@keyframes duoShine {
+    0% { transform: translateX(130%); }
+    55%, 100% { transform: translateX(-130%); }
+}
+
+/* ورود پله‌ای محتوای صفحه (از duo-ui.js با --i کنترل می‌شود) */
+.duo-in { animation: duoRise 0.5s var(--duo-spring) both; animation-delay: calc(var(--i, 0) * 55ms); }
+
+/* احترام به کاهش‌حرکت سیستم */
+@media (prefers-reduced-motion: reduce) {
+    .duo-in { animation: none !important; }
+    .hud-xpbar__fill::after { animation: none !important; display: none; }
+    .quiz-option-correct, .quiz-option-wrong { animation: none !important; }
+}
+
+/* ═══════════ راند ۳۲ — معلم AI + مرور هوشمند ═══════════ */
+
+/* نوار دکمه‌های معلم AI داخل پخش‌کننده‌ی درس */
+.duo-tutor-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 14px 0 4px;
+    padding: 12px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.10), rgba(168, 85, 247, 0.08));
+    border: 1px dashed rgba(99, 102, 241, 0.35);
+}
+.duo-tutor-btn {
+    flex: 1 1 auto;
+    min-width: 130px;
+    padding: 9px 14px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    box-shadow: 0 3px 0 #4f46e5;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+.duo-tutor-btn:hover { filter: brightness(1.08); }
+.duo-tutor-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #4f46e5; }
+.duo-tutor-btn:disabled { opacity: 0.6; cursor: wait; transform: none; }
+.duo-tutor-btn--mistake {
+    background: linear-gradient(135deg, #f59e0b, #f97316);
+    box-shadow: 0 3px 0 #d97706;
+    width: 100%;
+    margin-top: 10px;
+}
+.duo-tutor-btn--mistake:active { box-shadow: 0 1px 0 #d97706; }
+
+/* خروجی معلم (درس/تحلیل) */
+.duo-tutor-out { margin: 12px 0; }
+.duo-tutor-card {
+    border-radius: 14px;
+    padding: 14px 16px;
+    background: rgba(99, 102, 241, 0.07);
+    border: 1px solid rgba(99, 102, 241, 0.25);
+    animation: duoRise 0.4s var(--duo-spring) both;
+}
+.duo-tutor-card__head {
+    font-weight: 900;
+    font-size: 14px;
+    margin-bottom: 8px;
+    color: #6d5bd0;
+}
+.duo-tutor-card__body {
+    font-size: 13.5px;
+    line-height: 2;
+    white-space: pre-wrap;
+    word-break: break-word;
+    text-align: right;
+}
+[data-theme="dark"] .duo-tutor-card__head { color: #b3a7ff; }
+[data-theme="dark"] .duo-tutor-card { background: rgba(99, 102, 241, 0.12); }
+.duo-tutor-close {
+    margin-top: 10px;
+    padding: 6px 16px;
+    border: none;
+    border-radius: 8px;
+    background: rgba(99, 102, 241, 0.15);
+    color: inherit;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.duo-tutor-close:hover { background: rgba(99, 102, 241, 0.3); }
+
+/* دکمه‌ی «چرا اشتباه کردم؟» زیر تمرین */
+.duo-mistake-help { margin-top: 12px; }
+
+/* برچسب دلیل مرور روی هر سؤال جلسه‌ی مرور */
+.duo-review-reason {
+    display: inline-block;
+    margin: 6px 0 2px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(5, 150, 105, 0.1));
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #059669;
+}
+[data-theme="dark"] .duo-review-reason { color: #6ee7b7; }
+
+/* ═══════════════════════════════════════════════════════════════
+   راند ۳۳ — نوار معلم AI در حل سوال هوشمند (sv-tutor)
+   ═══════════════════════════════════════════════════════════════ */
+.sv-tutor {
+    margin: 10px 0 4px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: linear-gradient(150deg, rgba(139, 92, 246, 0.09), rgba(20, 184, 166, 0.07));
+    border: 1px solid rgba(139, 92, 246, 0.22);
+}
+.sv-tutor__bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.sv-tutor__label {
+    font-size: 12.5px; font-weight: 900;
+    color: #7c3aed;
+}
+[data-theme="dark"] .sv-tutor__label { color: #c4b5fd; }
+.sv-tutor__btn {
+    font-family: inherit;
+    font-size: 12.2px; font-weight: 800;
+    color: #5b21b6;
+    background: rgba(139, 92, 246, 0.12);
+    border: 1px solid rgba(139, 92, 246, 0.32);
+    border-radius: 999px;
+    padding: 8px 14px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+[data-theme="dark"] .sv-tutor__btn {
+    color: #ddd6fe;
+    background: rgba(139, 92, 246, 0.16);
+}
+.sv-tutor__btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: rgba(139, 92, 246, 0.7);
+    box-shadow: 0 10px 22px -10px rgba(139, 92, 246, 0.7);
+}
+.sv-tutor__btn:disabled { opacity: 0.65; cursor: wait; }
+.sv-tutor__out { margin-top: 12px; }
+.sv-tutor__card {
+    border-radius: 16px;
+    padding: 16px 18px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    box-shadow: 0 16px 36px -20px rgba(76, 29, 149, 0.4);
+    animation: sv-tutor-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-theme="dark"] .sv-tutor__card {
+    background: rgba(30, 27, 50, 0.85);
+}
+@keyframes sv-tutor-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: none; }
+}
+.sv-tutor__head {
+    font-size: 14.5px; font-weight: 900;
+    color: #6d28d9; margin-bottom: 10px;
+}
+[data-theme="dark"] .sv-tutor__head { color: #c4b5fd; }
+.sv-tutor__body {
+    font-size: 13.8px; line-height: 2.2;
+    color: rgb(var(--w, 30, 30, 40));
+}
+[data-theme="dark"] .sv-tutor__body { color: #e7e5f4; }
+.sv-tutor__body p { margin: 0 0 8px; }
+.sv-tutor__q {
+    font-size: 14.5px; font-weight: 800;
+    background: rgba(139, 92, 246, 0.1);
+    border-inline-start: 4px solid #8b5cf6;
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+}
+.sv-tutor__steps { margin: 8px 0; padding-inline-start: 22px; }
+.sv-tutor__steps li { margin: 6px 0; line-height: 2.1; }
+.sv-tutor__ans {
+    font-weight: 900; color: #059669;
+    background: rgba(16, 185, 129, 0.1);
+    border-radius: 10px;
+    padding: 8px 14px;
+    margin-top: 8px;
+}
+[data-theme="dark"] .sv-tutor__ans { color: #6ee7b7; }
+.sv-tutor__why {
+    margin-top: 10px;
+    font-size: 12.8px; font-weight: 700;
+    color: #92400e;
+    background: rgba(245, 158, 11, 0.1);
+    border-radius: 10px;
+    padding: 8px 14px;
+}
+[data-theme="dark"] .sv-tutor__why { color: #fcd34d; }
+.sv-tutor__close {
+    margin-top: 10px;
+    font-family: inherit;
+    font-size: 12px; font-weight: 800;
+    border: 1px solid rgba(139, 92, 246, 0.35);
+    background: transparent;
+    color: inherit;
+    border-radius: 10px;
+    padding: 7px 16px;
+    cursor: pointer;
+}
+.sv-tutor__close:hover { background: rgba(139, 92, 246, 0.12); }
+.sv-tutor__card--err {
+    border-color: rgba(239, 68, 68, 0.4);
+    color: #b91c1c;
+    font-weight: 700;
+}
+[data-theme="dark"] .sv-tutor__card--err { color: #fca5a5; }
+
+/* ═══════════════════════════════════════════════════════════════
+   راند ۳۴ — داک «معلم context-aware» زیر هر ابزار حل‌گر (sv-ask)
+   قانون کاربر: معلم باید در همهٔ مراحل ابزار در دسترس باشد، نه فقط
+   یک طوطی در گوشهٔ صفحه. ظاهر: گرم، صمیمی، دعوت‌کننده به پرسش.
+   ═══════════════════════════════════════════════════════════════ */
+.sv-ask {
+    margin: 14px 0 6px;
+    border-radius: 18px;
+    background: linear-gradient(150deg, rgba(139, 92, 246, 0.08), rgba(20, 184, 166, 0.06));
+    border: 1px solid rgba(139, 92, 246, 0.25);
+    overflow: hidden;
+    animation: sv-ask-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes sv-ask-in {
+    from { opacity: 0; transform: translateY(12px) scale(0.99); }
+    to   { opacity: 1; transform: none; }
+}
+
+.sv-ask__head {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 12px 14px;
+    border-bottom: 1px solid rgba(139, 92, 246, 0.18);
+}
+.sv-ask__avatar {
+    width: 40px; height: 40px;
+    border-radius: 14px;
+    display: grid; place-items: center;
+    font-size: 20px;
+    background: linear-gradient(135deg, #8b5cf6, #14b8a6);
+    box-shadow: 0 10px 22px -8px rgba(139, 92, 246, 0.65), inset 0 2px 6px rgba(255,255,255,0.25);
+    flex-shrink: 0;
+    animation: sv-ask-orb 4.5s ease-in-out infinite;
+}
+@keyframes sv-ask-orb {
+    0%, 100% { transform: rotate(-3deg) translateY(0); }
+    50%      { transform: rotate(3deg) translateY(-2px); }
+}
+.sv-ask__intro {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.sv-ask__intro b {
+    font-size: 13px;
+    font-weight: 900;
+    color: #6d28d9;
+}
+[data-theme="dark"] .sv-ask__intro b { color: #c4b5fd; }
+.sv-ask__intro span {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(34, 29, 82, 0.62);
+}
+[data-theme="dark"] .sv-ask__intro span { color: rgba(226, 232, 240, 0.62); }
+.sv-ask__toggle {
+    width: 30px; height: 30px;
+    border-radius: 10px;
+    border: 1px solid rgba(139, 92, 246, 0.28);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.15s ease;
+}
+.sv-ask__toggle:hover { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); color: #ef4444; }
+
+.sv-ask__body { padding: 12px 14px 14px; }
+
+.sv-ask__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 11px;
+}
+.sv-ask__chip {
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #5b21b6;
+    background: rgba(139, 92, 246, 0.10);
+    border: 1px solid rgba(139, 92, 246, 0.30);
+    border-radius: 999px;
+    padding: 7px 13px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+[data-theme="dark"] .sv-ask__chip {
+    color: #ddd6fe;
+    background: rgba(139, 92, 246, 0.15);
+}
+.sv-ask__chip:hover {
+    transform: translateY(-2px);
+    border-color: rgba(139, 92, 246, 0.65);
+    box-shadow: 0 10px 20px -10px rgba(139, 92, 246, 0.7);
+    background: rgba(139, 92, 246, 0.18);
+}
+
+.sv-ask__row {
+    display: flex;
+    gap: 8px;
+}
+.sv-ask__input {
+    flex: 1;
+    min-width: 0;
+    font-family: inherit;
+    font-size: 13px;
+    color: inherit;
+    background: rgba(255, 255, 255, 0.75);
+    border: 1.5px solid rgba(139, 92, 246, 0.28);
+    border-radius: 13px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+[data-theme="dark"] .sv-ask__input {
+    background: rgba(20, 18, 36, 0.75);
+    color: #e2e8f0;
+}
+.sv-ask__input:focus {
+    border-color: rgba(139, 92, 246, 0.7);
+    box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.14);
+}
+.sv-ask__input::placeholder { color: rgba(120, 113, 148, 0.8); }
+
+.sv-ask__send {
+    width: 44px;
+    border: none;
+    border-radius: 13px;
+    cursor: pointer;
+    font-size: 16px;
+    color: #fff;
+    background: linear-gradient(135deg, #7c3aed, #8b5cf6 55%, #14b8a6);
+    box-shadow: 0 10px 22px -8px rgba(124, 58, 237, 0.65);
+    transition: transform 0.15s ease, filter 0.15s ease;
+}
+.sv-ask__send:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.sv-ask__send:active { transform: translateY(0); }
+
+.sv-ask__out { margin-top: 12px; }
+.sv-ask__loading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: rgba(124, 58, 237, 0.85);
+    padding: 12px 14px;
+    border-radius: 13px;
+    background: rgba(139, 92, 246, 0.08);
+}
+[data-theme="dark"] .sv-ask__loading { color: #c4b5fd; }
+.sv-ask__spin {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    border: 2.5px solid rgba(139, 92, 246, 0.25);
+    border-top-color: #8b5cf6;
+    animation: sv-ask-spin 0.8s linear infinite;
+}
+@keyframes sv-ask-spin { to { transform: rotate(360deg); } }
+
+.sv-ask__answer {
+    border-radius: 14px;
+    padding: 15px 17px;
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(139, 92, 246, 0.28);
+    box-shadow: 0 14px 30px -18px rgba(76, 29, 149, 0.4);
+    font-size: 13px;
+    line-height: 2;
+    animation: sv-ask-in 0.3s ease;
+}
+[data-theme="dark"] .sv-ask__answer {
+    background: rgba(30, 27, 50, 0.88);
+    color: #e2e8f0;
+}
+.sv-ask__answer .chat-md-list { padding-inline-start: 20px; margin: 8px 0; }
+.sv-ask__answer .chat-md-heading { margin: 10px 0 6px; font-weight: 900; }
+.sv-ask__answer strong { font-weight: 900; }
+.sv-ask__answer .katex { font-size: 1.08em; }
+
+.sv-ask__err {
+    border-radius: 13px;
+    padding: 12px 14px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #b91c1c;
+    background: rgba(254, 226, 226, 0.7);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+}
+[data-theme="dark"] .sv-ask__err {
+    color: #fca5a5;
+    background: rgba(60, 20, 20, 0.6);
+}
+
+@media (max-width: 560px) {
+    .sv-ask__head { padding: 10px 11px; }
+    .sv-ask__body { padding: 10px 11px 12px; }
+    .sv-ask__intro b { font-size: 12px; }
+    .sv-ask__intro span { font-size: 10px; }
+    .sv-ask__chip { font-size: 10.5px; padding: 6px 11px; }
+}

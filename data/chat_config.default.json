@@ -1,0 +1,5 @@
+{
+  "api_key": "rp_h5raa_placeholder_key_here",
+  "api_base": "https://api.runinfra.ai/v1",
+  "model": "glm-5-3-flash"
+}

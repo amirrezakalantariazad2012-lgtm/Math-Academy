@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "math-desktop-app"
+version = "3.1.0"
+description = "Math desktop and backend application"
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[project.scripts]
+math-app = "main:main"
+math-desktop = "desktop.main:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["backend*", "desktop*", "smart_math_dashboard*"]
+
+# 5.7: محتوای تولیدی درسنامه‌ها باید داخل نصب بسته هم حضور داشته باشد.
+# توجه: frontend/ و data/ به‌صورت runtime-asset از ریشهٔ مخزن خوانده می‌شوند
+# (FRONTEND_DIR و data/PDF در کد به مسیر نسبیِ ریشه اشاره می‌کنند)؛ بنابراین
+# اجرای رسمی برنامه از checkout مخزن (python main.py) پشتیبانی می‌شود و نصب
+# pip به‌عنوان روش توزیع اصلی در نظر گرفته نشده است.
+[tool.setuptools.package-data]
+"backend.learning_content" = ["generated/*.json"]
+"backend" = ["learning_content/*.py"]

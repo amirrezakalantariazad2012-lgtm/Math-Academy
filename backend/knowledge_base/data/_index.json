@@ -1,0 +1,68 @@
+{
+  "version": "2.0",
+  "generated_at": "/home/mp/math-desktop-app",
+  "total_pdfs": 6,
+  "total_chapters": 53,
+  "files": [
+    {
+      "grade": "7",
+      "kind": "official",
+      "title": "ریاضی پایهٔ هفتم (وزارتی)",
+      "source_file": "math_g7_official.pdf",
+      "pdf_path": "data/textbooks/math_g7_official.pdf",
+      "total_pages": 135,
+      "chapters_count": 9,
+      "json_file": "g7_official.json"
+    },
+    {
+      "grade": "8",
+      "kind": "official",
+      "title": "ریاضی پایهٔ هشتم (وزارتی)",
+      "source_file": "math_g8_official.pdf",
+      "pdf_path": "data/textbooks/math_g8_official.pdf",
+      "total_pages": 160,
+      "chapters_count": 9,
+      "json_file": "g8_official.json"
+    },
+    {
+      "grade": "9",
+      "kind": "official",
+      "title": "ریاضی پایهٔ نهم (وزارتی)",
+      "source_file": "math_g9_official.pdf",
+      "pdf_path": "data/textbooks/math_g9_official.pdf",
+      "total_pages": 152,
+      "chapters_count": 8,
+      "json_file": "g9_official.json"
+    },
+    {
+      "grade": "7",
+      "kind": "sampad",
+      "title": "ریاضیات تکمیلی پایهٔ هفتم (سمپاد — کد ۷۲۳)",
+      "source_file": "math_g7_sampad.pdf",
+      "pdf_path": "data/textbooks/math_g7_sampad.pdf",
+      "total_pages": 160,
+      "chapters_count": 10,
+      "json_file": "g7_sampad.json"
+    },
+    {
+      "grade": "8",
+      "kind": "sampad",
+      "title": "ریاضیات تکمیلی پایهٔ هشتم (سمپاد — کد ۸۲۳)",
+      "source_file": "math_g8_sampad.pdf",
+      "pdf_path": "data/textbooks/math_g8_sampad.pdf",
+      "total_pages": 160,
+      "chapters_count": 9,
+      "json_file": "g8_sampad.json"
+    },
+    {
+      "grade": "9",
+      "kind": "sampad",
+      "title": "ریاضیات تکمیلی پایهٔ نهم (سمپاد — کد ۹۲۳)",
+      "source_file": "math_g9_sampad.pdf",
+      "pdf_path": "data/textbooks/math_g9_sampad.pdf",
+      "total_pages": 160,
+      "chapters_count": 8,
+      "json_file": "g9_sampad.json"
+    }
+  ]
+}

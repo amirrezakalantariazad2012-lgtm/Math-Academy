@@ -1,0 +1,888 @@
+/* ═══════════════════════════════════════════════════════════════
+   ultra.css — لایه‌ی طراحی نسل جدید (Upgrade Round 2)
+   گرادیان آورورا + گلس‌مورفیسم + میکرو-انیمیشن‌ها + HUD + لیگ
+   این فایل فقط «اضافه و ارتقا» است — main.css دست‌نخورده باقی می‌ماند.
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+    --ultra-primary: #7ab648;
+    --ultra-primary-deep: #69a63e;
+    --ultra-blue: #6fb1e0;
+    --ultra-purple: #b98ae6;
+    --ultra-gold: #e8c35a;
+    --ultra-orange: #d99a4a;
+    --ultra-red: #e07a6a;
+    --ultra-teal: #58b7bc;
+    --ultra-ink: #131f24;
+    --ultra-glass: rgba(var(--w), 0.62);
+    --ultra-glass-brd: rgba(var(--w), 0.75);
+    --ultra-shadow-sm: 0 2px 10px rgba(19, 31, 36, 0.07);
+    --ultra-shadow-md: 0 10px 30px rgba(19, 31, 36, 0.12);
+    --ultra-shadow-lg: 0 18px 50px rgba(19, 31, 36, 0.18);
+    --ultra-glow-green: 0 0 0 3px rgba(122, 182, 72, 0.18), 0 8px 24px rgba(122, 182, 72, 0.22);
+    --ultra-glow-blue: 0 0 0 3px rgba(111, 177, 224, 0.18), 0 8px 24px rgba(111, 177, 224, 0.25);
+    --ultra-radius: 18px;
+    --ultra-bg-1: #eef6ff;
+    --ultra-bg-2: #f6fbf4;
+    --ultra-bg-3: #fdf7ef;
+}
+
+html[data-theme="dark"] {
+    --ultra-glass: rgba(24, 32, 38, 0.66);
+    --ultra-glass-brd: rgba(var(--w), 0.09);
+    --ultra-bg-1: #0c1418;
+    --ultra-bg-2: #0e1713;
+    --ultra-bg-3: #141018;
+    --ultra-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.4);
+    --ultra-shadow-md: 0 10px 30px rgba(0, 0, 0, 0.5);
+    --ultra-shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.6);
+}
+
+/* ─────────────────────────── پس‌زمینه‌ی آورورا ─────────────────────────── */
+.app {
+    position: relative;
+    isolation: isolate;
+}
+
+.app::before {
+    content: "";
+    position: fixed;
+    inset: -20%;
+    z-index: -2;
+    background:
+        radial-gradient(42% 42% at 12% 18%, rgba(122, 182, 72, 0.16) 0%, transparent 60%),
+        radial-gradient(38% 38% at 86% 22%, rgba(111, 177, 224, 0.15) 0%, transparent 60%),
+        radial-gradient(42% 42% at 78% 84%, rgba(185, 138, 230, 0.13) 0%, transparent 60%),
+        radial-gradient(36% 36% at 18% 82%, rgba(232, 195, 90, 0.11) 0%, transparent 60%),
+        linear-gradient(160deg, var(--ultra-bg-1), var(--ultra-bg-2) 45%, var(--ultra-bg-3));
+    animation: ultraDrift 26s ease-in-out infinite alternate;
+    pointer-events: none;
+}
+
+.app::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: radial-gradient(rgba(19, 31, 36, 0.045) 1px, transparent 1.4px);
+    background-size: 26px 26px;
+    mask-image: radial-gradient(70% 60% at 50% 40%, #000 0%, transparent 100%);
+    opacity: 0.55;
+}
+
+html[data-theme="dark"] .app::after { opacity: 0.18; }
+
+@keyframes ultraDrift {
+    0%   { transform: translate3d(0, 0, 0) scale(1); }
+    50%  { transform: translate3d(2.5%, -2%, 0) scale(1.06); }
+    100% { transform: translate3d(-2%, 2.5%, 0) scale(1.03); }
+}
+
+/* ─────────────────────────── کارت شیشه‌ای جهانی ─────────────────────────── */
+.app .card,
+.app .home-chapter-card,
+.app .home-quick-btn,
+.app .stat-card {
+    border-radius: var(--ultra-radius) !important;
+    background: var(--ultra-glass) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(1.35);
+    backdrop-filter: blur(16px) saturate(1.35);
+    border: 1px solid var(--ultra-glass-brd) !important;
+    box-shadow: var(--ultra-shadow-sm);
+    transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.3), box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+.app .card:hover,
+.app .home-chapter-card:hover {
+    transform: translateY(-5px) scale(1.015);
+    box-shadow: var(--ultra-shadow-md);
+    border-color: rgba(122, 182, 72, 0.5) !important;
+}
+
+/* ورود پله‌ای کارت‌ها */
+.home-chapters-grid .card,
+.home-quick-grid .home-quick-btn {
+    animation: ultraRise 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+    animation-delay: calc(var(--i, 0) * 55ms);
+}
+
+@keyframes ultraRise {
+    from { opacity: 0; transform: translateY(22px) scale(0.96); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ─────────────────────────── کارت فصل‌ها ─────────────────────────── */
+.app .home-chapter-card {
+    overflow: hidden;
+}
+
+.app .home-chapter-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(122, 182, 72, 0.14), rgba(111, 177, 224, 0.1) 45%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.app .home-chapter-card:hover::before { opacity: 1; }
+
+.app .home-chapter-card .card-emoji {
+    font-size: 2rem;
+    filter: drop-shadow(0 6px 10px rgba(19, 31, 36, 0.25));
+    transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.6);
+}
+
+.app .home-chapter-card:hover .card-emoji {
+    transform: scale(1.25) rotate(-8deg);
+}
+
+.app .home-chapter-card .card-chapter {
+    background: linear-gradient(135deg, var(--ultra-primary), var(--ultra-teal)) !important;
+    color: rgb(var(--w));
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-weight: 800;
+    box-shadow: 0 4px 12px rgba(122, 182, 72, 0.35);
+}
+
+/* ─────────────────────────── سایدبار ─────────────────────────── */
+.app .sidebar {
+    background: var(--ultra-glass) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    backdrop-filter: blur(20px) saturate(1.4);
+    border-left: 1px solid var(--ultra-glass-brd) !important;
+}
+
+.app .logo {
+    position: relative;
+    font-size: 1.15rem !important;
+    font-weight: 900 !important;
+    background: linear-gradient(120deg, var(--ultra-primary), var(--ultra-blue) 45%, var(--ultra-purple));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+    letter-spacing: -0.5px;
+}
+
+.app .logo::after {
+    content: "";
+    position: absolute;
+    inset: -6px -10px;
+    border-radius: 14px;
+    background: linear-gradient(120deg, rgba(122, 182, 72, 0.14), rgba(111, 177, 224, 0.12), rgba(185, 138, 230, 0.12));
+    z-index: -1;
+    filter: blur(6px);
+    animation: logoPulse 4s ease-in-out infinite;
+}
+
+@keyframes logoPulse {
+    0%, 100% { opacity: 0.65; transform: scale(1); }
+    50%      { opacity: 1;    transform: scale(1.05); }
+}
+
+.app .menu-btn {
+    position: relative;
+    border-radius: 14px !important;
+    font-weight: 700 !important;
+    transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.4), background 0.22s ease, box-shadow 0.22s ease, color 0.22s ease;
+    overflow: hidden;
+}
+
+.app .menu-btn::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    top: 18%;
+    bottom: 18%;
+    width: 4px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, var(--ultra-primary), var(--ultra-teal));
+    opacity: 0;
+    transform: scaleY(0.2);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.app .menu-btn:hover { transform: translateX(-4px); box-shadow: var(--ultra-shadow-sm); }
+
+.app .menu-btn:hover::before,
+.app .menu-btn.active::before { opacity: 1; transform: scaleY(1); }
+
+.app .menu-btn.active {
+    background: linear-gradient(120deg, rgba(122, 182, 72, 0.16), rgba(111, 177, 224, 0.12)) !important;
+    color: var(--ultra-primary-deep);
+    font-weight: 900 !important;
+    box-shadow: inset 0 0 0 1.5px rgba(122, 182, 72, 0.35);
+}
+
+.app .menu-btn:active { transform: scale(0.97); }
+
+/* آواتار با هاله */
+.app .user-avatar {
+    box-shadow: 0 0 0 3px rgba(122, 182, 72, 0.35), 0 6px 16px rgba(19, 31, 36, 0.15);
+    transition: box-shadow 0.3s ease, transform 0.3s ease;
+}
+
+.app .user-info:hover .user-avatar {
+    box-shadow: 0 0 0 4px rgba(111, 177, 224, 0.45), 0 8px 20px rgba(19, 31, 36, 0.2);
+    transform: rotate(-3deg) scale(1.04);
+}
+
+.app .user-gam-badge {
+    border-radius: 999px !important;
+    font-weight: 800 !important;
+    padding: 3px 10px !important;
+    background: var(--ultra-glass) !important;
+    border: 1px solid var(--ultra-glass-brd) !important;
+    box-shadow: var(--ultra-shadow-sm);
+}
+
+.app .user-gam-badge--level  { color: #b06b00 !important; }
+.app .user-gam-badge--streak { color: var(--ultra-orange) !important; }
+.app .user-gam-badge--gems   { color: var(--ultra-blue) !important; }
+
+/* ─────────────────────────── Topbar + HUD ─────────────────────────── */
+/* راند ۲۴: position+z-index — backdrop-filter یک stacking context می‌سازد که
+   دراپ‌دامن سرچ (z:1600) را در ساب‌تریک topbar زندانی می‌کرد و page-header/کارت‌ها
+   رویش می‌افتند. حالا کل ساب‌تریک topbar بالاتر از محتوای صفحه نقاشی می‌شود. */
+.app .topbar {
+    position: relative;
+    z-index: 75;
+    background: var(--ultra-glass) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    backdrop-filter: blur(18px) saturate(1.35);
+    border-bottom: 1px solid var(--ultra-glass-brd) !important;
+}
+
+.hud-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--ultra-glass);
+    border: 1px solid var(--ultra-glass-brd);
+    box-shadow: var(--ultra-shadow-sm);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+.hud-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 900;
+    font-size: 0.92rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+    transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.5), background 0.2s ease;
+    cursor: default;
+    white-space: nowrap;
+}
+
+.hud-chip:hover { transform: translateY(-2px) scale(1.05); }
+.hud-chip__icon { font-size: 1.05rem; line-height: 1; }
+.hud-chip--streak { color: var(--ultra-orange); }
+.hud-chip--streak .hud-chip__icon { animation: flameFlicker 1.6s ease-in-out infinite; }
+.hud-chip--gems   { color: var(--ultra-blue); }
+.hud-chip--xp     { color: var(--ultra-primary-deep); }
+
+@keyframes flameFlicker {
+    0%, 100% { transform: scale(1) rotate(-3deg); }
+    30%      { transform: scale(1.14) rotate(4deg); }
+    60%      { transform: scale(0.96) rotate(-2deg); }
+}
+
+.hud-chip.bump { animation: hudBump 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.6); }
+
+@keyframes hudBump {
+    0%   { transform: scale(1); }
+    35%  { transform: scale(1.35); }
+    65%  { transform: scale(0.92); }
+    100% { transform: scale(1); }
+}
+
+.hud-xpwrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.hud-xpbar {
+    position: relative;
+    width: 110px;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(19, 31, 36, 0.12);
+    overflow: hidden;
+}
+
+html[data-theme="dark"] .hud-xpbar { background: rgba(var(--w), 0.14); }
+
+.hud-xpbar__fill {
+    position: absolute;
+    inset: 0;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--ultra-primary), #7ee01e);
+    box-shadow: 0 0 10px rgba(122, 182, 72, 0.6);
+    transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hud-xpbar__fill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgba(var(--w), 0.55) 50%, transparent 70%);
+    transform: translateX(-120%);
+    animation: xpShine 2.6s ease-in-out infinite;
+}
+
+@keyframes xpShine {
+    0%, 55%  { transform: translateX(-120%); }
+    85%, 100% { transform: translateX(140%); }
+}
+
+.hud-level {
+    font-weight: 900;
+    font-size: 0.82rem;
+    color: var(--ultra-primary-deep);
+    background: rgba(122, 182, 72, 0.14);
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+
+/* ─────────────────────────── دکمه‌ها ─────────────────────────── */
+.app .btn,
+.app .challenge-form__btn,
+.app .quiz-btn {
+    border-radius: 14px !important;
+    font-weight: 800 !important;
+    transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.4), box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.app .btn:active,
+.app .challenge-form__btn:active,
+.app .quiz-btn:active {
+    transform: translateY(2px) scale(0.98);
+}
+
+.app .btn-primary,
+.app .challenge-form__btn {
+    background: linear-gradient(135deg, var(--ultra-primary), var(--ultra-primary-deep)) !important;
+    box-shadow: 0 4px 0 var(--ultra-primary-deep), var(--ultra-shadow-sm);
+}
+
+.app .btn-primary:hover,
+.app .challenge-form__btn:hover {
+    filter: brightness(1.06);
+    box-shadow: 0 4px 0 var(--ultra-primary-deep), var(--ultra-glow-green);
+}
+
+/* راند ۱۱: بخش جزوات حذف شد — استایل قبلی دکمهٔ سریع بی‌استفاده شد */
+.app .home-quick-btn {
+    font-weight: 800 !important;
+    overflow: hidden;
+    position: relative;
+}
+
+.app .home-quick-btn::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 40%;
+    inset-inline-start: -60%;
+    background: linear-gradient(100deg, transparent, rgba(var(--w), 0.5), transparent);
+    transform: skewX(-18deg);
+    transition: inset-inline-start 0.55s ease;
+}
+
+.app .home-quick-btn:hover::after { inset-inline-start: 120%; }
+
+.app .home-quick-btn:hover { transform: translateY(-4px); box-shadow: var(--ultra-glow-blue) !important; }
+
+/* ─────────────────────────── هدر صفحه ─────────────────────────── */
+.app .page-header .page-badge {
+    background: linear-gradient(120deg, var(--ultra-primary), var(--ultra-teal)) !important;
+    color: rgb(var(--w)) !important;
+    border-radius: 999px !important;
+    box-shadow: 0 4px 14px rgba(122, 182, 72, 0.35);
+    font-weight: 900;
+}
+
+.app .page-header h1 {
+    background: linear-gradient(120deg, var(--ultra-ink) 30%, var(--ultra-blue));
+    -webkit-background-clip: text;
+    background-clip: text;
+}
+
+html[data-theme="dark"] .app .page-header h1 {
+    background: linear-gradient(120deg, #e8f4ff 30%, var(--ultra-blue));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+/* ─────────────────────────── اسکرول‌بار و انتخاب ─────────────────────────── */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, rgba(122, 182, 72, 0.55), rgba(111, 177, 224, 0.55));
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, rgba(122, 182, 72, 0.85), rgba(111, 177, 224, 0.85)); background-clip: padding-box; }
+
+::selection { background: rgba(122, 182, 72, 0.35); }
+
+/* ─────────────────────────── حالت تیره‌ی نئون ─────────────────────────── */
+html[data-theme="dark"] .app::before {
+    background:
+        radial-gradient(42% 42% at 12% 18%, rgba(122, 182, 72, 0.10) 0%, transparent 60%),
+        radial-gradient(38% 38% at 86% 22%, rgba(111, 177, 224, 0.12) 0%, transparent 60%),
+        radial-gradient(42% 42% at 78% 84%, rgba(185, 138, 230, 0.10) 0%, transparent 60%),
+        radial-gradient(36% 36% at 18% 82%, rgba(217, 154, 74, 0.07) 0%, transparent 60%),
+        linear-gradient(160deg, var(--ultra-bg-1), var(--ultra-bg-2) 45%, var(--ultra-bg-3));
+}
+
+html[data-theme="dark"] .app .menu-btn.active {
+    color: var(--ultra-primary);
+}
+
+/* ─────────────────────────── لیگ هفتگی (Leaderboard Ultra) ─────────────────────────── */
+.league-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 24px;
+    padding: 26px 28px;
+    background: linear-gradient(130deg, #2b3a42 0%, #37474f 55%, #455a64 100%);
+    color: rgb(var(--w));
+    box-shadow: var(--ultra-shadow-lg);
+    margin-bottom: 18px;
+}
+
+.league-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(60% 90% at 85% 10%, rgba(232, 195, 90, 0.28), transparent 55%),
+        radial-gradient(50% 80% at 10% 90%, rgba(111, 177, 224, 0.25), transparent 55%);
+    pointer-events: none;
+}
+
+.league-hero__row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.league-emblem {
+    width: 84px;
+    height: 84px;
+    border-radius: 26px;
+    display: grid;
+    place-items: center;
+    font-size: 2.4rem;
+    background: rgba(var(--w), 0.12);
+    border: 2px solid rgba(var(--w), 0.25);
+    box-shadow: inset 0 0 24px rgba(232, 195, 90, 0.25), 0 10px 26px rgba(0, 0, 0, 0.35);
+    animation: emblemFloat 3.4s ease-in-out infinite;
+}
+
+@keyframes emblemFloat {
+    0%, 100% { transform: translateY(0) rotate(-2deg); }
+    50%      { transform: translateY(-7px) rotate(3deg); }
+}
+
+.league-hero__info h3 {
+    margin: 0 0 4px;
+    font-size: 1.35rem;
+    font-weight: 900;
+}
+
+.league-hero__info p {
+    margin: 0;
+    opacity: 0.85;
+    font-size: 0.92rem;
+}
+
+.league-hero__stats {
+    position: relative;
+    margin-inline-start: auto;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.league-stat {
+    background: rgba(var(--w), 0.1);
+    border: 1px solid rgba(var(--w), 0.18);
+    border-radius: 16px;
+    padding: 8px 16px;
+    text-align: center;
+    min-width: 88px;
+}
+
+.league-stat b { display: block; font-size: 1.15rem; }
+.league-stat span { font-size: 0.76rem; opacity: 0.8; }
+
+.league-countdown {
+    position: relative;
+    margin-top: 14px;
+    font-weight: 800;
+    font-size: 0.9rem;
+    opacity: 0.92;
+}
+
+.league-track {
+    margin-top: 12px;
+    position: relative;
+}
+
+.league-ladder {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.league-step {
+    flex: 1;
+    text-align: center;
+    font-size: 0.68rem;
+    opacity: 0.55;
+    padding-bottom: 2px;
+}
+
+.league-step--current { opacity: 1; transform: scale(1.12); }
+.league-step--passed  { opacity: 0.85; }
+
+/* سکوی قهرمانی */
+.podium {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 14px;
+    padding: 26px 10px 8px;
+    margin-bottom: 14px;
+}
+
+.podium__slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    animation: podiumRise 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.35) both;
+}
+
+.podium__slot:nth-child(1) { animation-delay: 0.28s; }
+.podium__slot:nth-child(2) { animation-delay: 0.05s; }
+.podium__slot:nth-child(3) { animation-delay: 0.16s; }
+
+@keyframes podiumRise {
+    from { opacity: 0; transform: translateY(34px) scale(0.85); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.podium__avatar {
+    width: 74px;
+    height: 74px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 1.7rem;
+    font-weight: 900;
+    color: rgb(var(--w));
+    background: linear-gradient(135deg, var(--ultra-blue), var(--ultra-purple));
+    box-shadow: 0 10px 24px rgba(111, 177, 224, 0.4);
+    position: relative;
+}
+
+.podium__slot--1 .podium__avatar {
+    width: 96px;
+    height: 96px;
+    font-size: 2.2rem;
+    background: linear-gradient(135deg, #ffd54f, #d99a4a);
+    box-shadow: 0 14px 30px rgba(217, 154, 74, 0.45);
+}
+
+.podium__slot--1 .podium__avatar::before {
+    content: "👑";
+    position: absolute;
+    top: -26px;
+    font-size: 1.6rem;
+    animation: crownBob 2.2s ease-in-out infinite;
+}
+
+@keyframes crownBob {
+    0%, 100% { transform: translateY(0) rotate(-6deg); }
+    50%      { transform: translateY(-5px) rotate(6deg); }
+}
+
+.podium__slot--2 .podium__avatar { background: linear-gradient(135deg, #b0bec5, #78909c); }
+.podium__slot--3 .podium__avatar { background: linear-gradient(135deg, #ffab73, #d97b29); }
+
+.podium__name {
+    font-weight: 900;
+    font-size: 0.92rem;
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.podium__xp {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--ultra-orange);
+}
+
+.podium__block {
+    width: 108px;
+    border-radius: 16px 16px 0 0;
+    display: grid;
+    place-items: center;
+    font-size: 1.6rem;
+    font-weight: 900;
+    color: rgb(var(--w));
+    background: linear-gradient(180deg, rgba(var(--w), 0.25), rgba(var(--w), 0.06)), linear-gradient(180deg, #78909c, #546e7a);
+    box-shadow: var(--ultra-shadow-md);
+}
+
+/* راند ۴۱ — رتبهٔ ۱: متن تیره روی طلایی روشن (سفید روی #ffb300 فقط ۱.۷ بود) */
+.podium__slot--1 .podium__block { height: 92px; color: #4a3200; text-shadow: 0 1px 0 rgba(255,255,255,.35); background: linear-gradient(180deg, rgba(var(--w),0.3), rgba(var(--w),0.06)), linear-gradient(180deg, #ffb300, #ff8f00); }
+.podium__slot--2 .podium__block { height: 64px; }
+/* راند ۴۱ — رتبهٔ ۳: متن تیره روی نارنجی روشن */
+.podium__slot--3 .podium__block { height: 44px; color: #47200a; text-shadow: 0 1px 0 rgba(255,255,255,.3); background: linear-gradient(180deg, rgba(var(--w),0.25), rgba(var(--w),0.06)), linear-gradient(180deg, #ff9e80, #e64a19); }
+
+/* جدول لیگ — منطقه‌ی صعود/سقوط */
+.ch-lb-league-row { transition: background 0.25s ease, transform 0.25s ease; }
+
+.ch-lb-league-row--promo { background: rgba(122, 182, 72, 0.08); }
+.ch-lb-league-row--demo { background: rgba(255, 75, 75, 0.06); }
+
+.ch-lb-league-row--me {
+    outline: 2px solid rgba(122, 182, 72, 0.55);
+    outline-offset: -2px;
+    border-radius: 12px;
+}
+
+.league-rank-chip {
+    display: inline-grid;
+    place-items: center;
+    min-width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-weight: 900;
+    background: rgba(19, 31, 36, 0.06);
+    font-size: 0.92rem;
+}
+
+html[data-theme="dark"] .league-rank-chip { background: rgba(var(--w), 0.08); }
+
+.league-rank-chip--promo { background: rgba(122, 182, 72, 0.18); color: var(--ultra-primary-deep); }
+.league-rank-chip--demo  { background: rgba(255, 75, 75, 0.15); color: var(--ultra-red); }
+
+.league-weekly-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.league-weekly-bar__track {
+    width: 84px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(19, 31, 36, 0.1);
+    overflow: hidden;
+}
+
+html[data-theme="dark"] .league-weekly-bar__track { background: rgba(var(--w), 0.12); }
+
+.league-weekly-bar__fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--ultra-blue), var(--ultra-purple));
+    transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* زون‌ها */
+.zone-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    font-weight: 900;
+    margin: 10px 4px 4px;
+    opacity: 0.85;
+}
+
+.zone-label--promo { color: var(--ultra-primary-deep); }
+.zone-label--demo  { color: var(--ultra-red); }
+
+.zone-label::after {
+    content: "";
+    flex: 1;
+    height: 1.5px;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: 0.25;
+}
+
+/* تب‌های بخش چالش */
+.ch-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.ch-tab {
+    border: 1.5px solid var(--ultra-glass-brd);
+    background: var(--ultra-glass);
+    border-radius: 999px;
+    padding: 8px 18px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.22s ease;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+.ch-tab:hover { transform: translateY(-2px); box-shadow: var(--ultra-shadow-sm); }
+
+.ch-tab--active {
+    background: linear-gradient(120deg, var(--ultra-primary), var(--ultra-primary-deep));
+    color: rgb(var(--w));
+    border-color: transparent;
+    box-shadow: 0 6px 16px rgba(122, 182, 72, 0.35);
+}
+
+/* نشان‌ها و دستاورد */
+.ach-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+}
+
+.ach-card {
+    position: relative;
+    border-radius: 18px;
+    padding: 16px 12px;
+    text-align: center;
+    background: var(--ultra-glass);
+    border: 1px solid var(--ultra-glass-brd);
+    box-shadow: var(--ultra-shadow-sm);
+    transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4), box-shadow 0.25s ease;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+.ach-card:hover { transform: translateY(-4px) scale(1.03); box-shadow: var(--ultra-shadow-md); }
+
+.ach-card__icon {
+    font-size: 2.1rem;
+    display: block;
+    margin-bottom: 6px;
+    filter: drop-shadow(0 4px 8px rgba(19, 31, 36, 0.2));
+}
+
+.ach-card--locked { filter: grayscale(0.9); }
+.ach-card--locked .ach-card__icon { opacity: 0.55; }
+/* 2.12: WCAG AA — locked cards keep readable text (was opacity .45 on the
+   whole card → dark-on-dark); dim only the icon, keep text contrast */
+.ach-card--locked .ach-card__title,
+.ach-card--locked .ach-card__desc { opacity: 0.92; }
+html[data-theme="dark"] .ach-card--locked .ach-card__title { color: #e8eef7; }
+html[data-theme="dark"] .ach-card--locked .ach-card__desc { color: rgba(232, 238, 247, 0.82); }
+html[data-theme="dark"] .ach-card__title { color: #f2f7ff; }
+html[data-theme="dark"] .ach-card__desc { color: rgba(242, 247, 255, 0.85); }
+.ach-card--unlocked .ach-card__icon { animation: achPop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.6) both; }
+
+@keyframes achPop {
+    0%   { transform: scale(0.4) rotate(-20deg); }
+    70%  { transform: scale(1.18) rotate(6deg); }
+    100% { transform: scale(1) rotate(0); }
+}
+
+.ach-card__title { font-weight: 900; font-size: 0.88rem; margin-bottom: 3px; }
+.ach-card__desc  { font-size: 0.74rem; opacity: 0.75; line-height: 1.5; }
+
+.ach-card__progress {
+    margin-top: 8px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(19, 31, 36, 0.1);
+    overflow: hidden;
+}
+
+html[data-theme="dark"] .ach-card__progress { background: rgba(var(--w), 0.12); }
+
+.ach-card__progress i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--ultra-gold), var(--ultra-orange));
+    transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* کارت چالش ارتقایافته */
+.challenge-card {
+    border-radius: 20px !important;
+    overflow: hidden;
+    position: relative;
+}
+
+.challenge-card::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    background: linear-gradient(180deg, var(--ultra-gold), var(--ultra-orange));
+}
+
+.challenge-card[data-kind="weekly"]::before {
+    background: linear-gradient(180deg, var(--ultra-blue), var(--ultra-purple));
+}
+
+/* ─────────────────────────── انیمیشن صفحه ─────────────────────────── */
+#page-content > * {
+    /* راند ۴۹: fill=both بعد از پایان انیمیشن transform:translateY(0) را
+       روی بخش باقی می‌گذاشت؛ این transform مشخص‌کنندهٔ containing block برای
+       position:fixed است و مودال‌های آزمون (مشاهده/حذف سوال) به‌جای وسط
+       صفحه، وسط بخشِ ۴۷۵۶pxی می‌افتادند. backwards ⟵ پس از پایان، بدون transform. */
+    animation: ultraPageIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+}
+
+@keyframes ultraPageIn {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* کاهش حرکت */
+@media (prefers-reduced-motion: reduce) {
+    .app::before { animation: none; }
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* موبایل */
+@media (max-width: 720px) {
+    .hud-xpbar { width: 64px; }
+    .league-hero { padding: 18px; }
+    .league-hero__stats { margin-inline-start: 0; }
+    .podium__block { width: 84px; }
+    .podium__slot--1 .podium__avatar { width: 80px; height: 80px; }
+}

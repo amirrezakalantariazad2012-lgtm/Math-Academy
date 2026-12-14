@@ -1,0 +1,327 @@
+/* ═══ راند ۳۶ — GeoFigure: شکل هندسی data-driven + پنل آزمون بازطراحی‌شده ═══ */
+/* ═══ راند ۳۷ — پولیش گرافیکی پنل آزمون: شیشه‌ای، درخشان، سه‌بعدی ═══ */
+
+/* ── شکل هندسی ── */
+.geo-fig {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 14px;
+    border-radius: 20px;
+    background:
+        radial-gradient(120% 90% at 50% 0%, rgba(99, 102, 241, .14), transparent 60%),
+        var(--geo-bg, rgba(148, 163, 184, .08));
+    border: 1px solid var(--geo-border, rgba(148, 163, 184, .25));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 10px 28px rgba(15, 23, 42, .10);
+}
+html[data-theme="dark"] .geo-fig {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 28px rgba(0, 0, 0, .35);
+}
+.geo-fig svg { width: 100%; max-width: 460px; height: auto; display: block; filter: drop-shadow(0 4px 10px rgba(99, 102, 241, .12)); }
+.geo-fig__caption {
+    font-size: 12px;
+    color: var(--geo-caption, #64748b);
+    text-align: center;
+}
+.geo-pick-zone { transition: filter .15s ease; }
+.geo-pick-zone:hover { filter: drop-shadow(0 0 6px var(--geo-accent, #6366f1)) brightness(1.15); cursor: pointer; }
+.geo-pick-zone--sel { filter: drop-shadow(0 0 8px var(--geo-accent, #6366f1)); }
+.quiz-geo-box { margin: 10px 0 4px 0; }
+.quiz-reveal-fig { margin: 10px 0; }
+.quiz-geo-hint {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-soft, #475569);
+    text-align: center;
+    margin-bottom: 6px;
+}
+html[data-theme="dark"] .quiz-geo-hint { color: #94a3b8; }
+
+/* متغیرهای تم برای شکل‌ها */
+:root {
+    --geo-bg: rgba(99, 102, 241, .05);
+    --geo-border: rgba(99, 102, 241, .3);
+    --geo-stroke: #334155;
+    --geo-soft: #94a3b8;
+    --geo-fill: rgba(99, 102, 241, .10);
+    --geo-text: #1e293b;
+    --geo-accent: #6366f1;
+    --geo-caption: #64748b;
+}
+html[data-theme="dark"] {
+    --geo-bg: rgba(148, 163, 184, .06);
+    --geo-border: rgba(148, 163, 184, .22);
+    --geo-stroke: #cbd5e1;
+    --geo-soft: #94a3b8;
+    --geo-fill: rgba(129, 140, 248, .14);
+    --geo-text: #e2e8f0;
+    --geo-accent: #a5b4fc;
+    --geo-caption: #94a3b8;
+}
+
+/* ── پنل آزمون بازطراحی‌شده (راند ۳۶) ──
+   gaming-inspired: نوار وضعیت زنده + پالت سؤال + نشان‌گذاری */
+
+.exam-hud {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    border-radius: 20px;
+    margin-bottom: 14px;
+    background:
+        radial-gradient(130% 120% at 0% 0%, rgba(99, 102, 241, .22), transparent 55%),
+        radial-gradient(130% 120% at 100% 100%, rgba(16, 185, 129, .18), transparent 55%),
+        linear-gradient(135deg, rgba(99, 102, 241, .10), rgba(16, 185, 129, .08));
+    border: 1.5px solid rgba(99, 102, 241, .30);
+    box-shadow: 0 10px 26px rgba(99, 102, 241, .14), inset 0 1px 0 rgba(255, 255, 255, .4);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    position: relative;
+    overflow: hidden;
+}
+.exam-hud::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .28) 48%, transparent 62%);
+    transform: translateX(-110%);
+    animation: examSheen 5.2s ease-in-out infinite;
+    pointer-events: none;
+}
+@keyframes examSheen {
+    0%, 55% { transform: translateX(-110%); }
+    85%, 100% { transform: translateX(110%); }
+}
+html[data-theme="dark"] .exam-hud {
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+.exam-hud__stat {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 7px 13px;
+    border-radius: 12px;
+    background: var(--w, #fff);
+    border: 1px solid rgba(99, 102, 241, .22);
+    box-shadow: 0 3px 8px rgba(15, 23, 42, .06);
+    white-space: nowrap;
+}
+html[data-theme="dark"] .exam-hud__stat {
+    background: rgba(30, 41, 59, .85);
+    border-color: rgba(148, 163, 184, .25);
+    box-shadow: none;
+}
+.exam-hud__stat b { font-size: 14.5px; }
+.exam-hud__spacer { flex: 1; }
+.exam-hud__progress {
+    flex: 2 1 180px;
+    height: 12px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, .25);
+    overflow: hidden;
+    min-width: 120px;
+}
+.exam-hud__progress i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #6366f1, #10b981);
+    transition: width .35s ease;
+}
+.exam-hud__timer--warn { color: #d97706; animation: examPulse 1s ease infinite; }
+.exam-hud__timer--danger { color: #dc2626; animation: examPulse .6s ease infinite; }
+@keyframes examPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+/* پالت سؤال */
+.exam-palette {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 14px;
+    border-radius: 18px;
+    margin-bottom: 14px;
+    background:
+        radial-gradient(120% 100% at 100% 0%, rgba(139, 92, 246, .10), transparent 55%),
+        var(--w, #fff);
+    border: 1px solid rgba(148, 163, 184, .3);
+    box-shadow: 0 8px 22px rgba(15, 23, 42, .08), inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+html[data-theme="dark"] .exam-palette {
+    background: rgba(30, 41, 59, .8);
+    border-color: rgba(148, 163, 184, .2);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .35);
+}
+.exam-palette__dot {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(148, 163, 184, .45);
+    background: transparent;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink, #1e293b);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    position: relative;
+    transition: transform .12s ease, border-color .12s ease, background .12s ease;
+}
+html[data-theme="dark"] .exam-palette__dot { color: #e2e8f0; }
+.exam-palette__dot:hover { transform: translateY(-2px); border-color: #6366f1; }
+.exam-palette__dot--answered {
+    background: linear-gradient(135deg, rgba(16, 185, 129, .28), rgba(16, 185, 129, .12));
+    border-color: rgba(16, 185, 129, .6);
+    color: #047857;
+    box-shadow: 0 3px 0 rgba(4, 120, 87, .35), 0 6px 14px rgba(16, 185, 129, .2);
+    transform: translateY(-1px);
+}
+html[data-theme="dark"] .exam-palette__dot--answered { color: #6ee7b7; }
+.exam-palette__dot--flagged::after {
+    content: '⚑';
+    position: absolute;
+    top: -7px;
+    left: -5px;
+    font-size: 13px;
+    color: #f59e0b;
+}
+.exam-palette__dot--current {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, .3), 0 0 18px rgba(99, 102, 241, .45);
+    transform: translateY(-2px);
+}
+.exam-palette__dot--flagged { border-color: rgba(245, 158, 11, .65); }
+.exam-palette__legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--ink-soft, #64748b);
+    margin-top: 4px;
+    width: 100%;
+}
+.exam-palette__legend i { font-style: normal; display: inline-flex; align-items: center; gap: 5px; }
+.exam-palette__legend .sw {
+    width: 12px; height: 12px; border-radius: 4px; display: inline-block;
+    border: 1.5px solid rgba(148, 163, 184, .45);
+}
+.exam-palette__legend .sw--a { background: rgba(16, 185, 129, .2); border-color: rgba(16, 185, 129, .55); }
+.exam-palette__legend .sw--f { background: transparent; position: relative; }
+
+/* دکمهٔ نشان‌گذاری روی کارت سؤال */
+.quiz-flag-btn {
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 7px 14px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(245, 158, 11, .5);
+    background: rgba(245, 158, 11, .08);
+    color: #b45309;
+    cursor: pointer;
+    transition: background .15s ease, transform .12s ease;
+}
+html[data-theme="dark"] .quiz-flag-btn { color: #fcd34d; }
+.quiz-flag-btn:hover { transform: translateY(-1px); background: rgba(245, 158, 11, .16); }
+.quiz-flag-btn--on { background: rgba(245, 158, 11, .22); }
+
+@media (prefers-reduced-motion: reduce) {
+    .exam-palette__dot, .exam-hud__timer--warn, .exam-hud__timer--danger, .quiz-flag-btn { animation: none; transition: none; }
+    .exam-hud__progress i { transition: none; }
+    .exam-hud::before { animation: none; display: none; }
+    .duo-unit--start { animation: none; }
+}
+@media (max-width: 560px) {
+    .exam-hud { gap: 7px; padding: 10px 12px; }
+    .exam-hud__stat { font-size: 12px; padding: 6px 10px; }
+    .exam-palette__dot { width: 34px; height: 34px; }
+}
+
+/* ── کارت سؤال آزمون (راند ۳۷): برجسته + ورود نرم هر سؤال ── */
+#quiz-exam .quiz-question-box {
+    border-radius: 22px;
+    background:
+        radial-gradient(110% 80% at 50% 0%, rgba(99, 102, 241, .10), transparent 55%),
+        var(--w, #fff);
+    border: 1.5px solid rgba(99, 102, 241, .28);
+    box-shadow: 0 14px 34px rgba(15, 23, 42, .10), inset 0 1px 0 rgba(255, 255, 255, .5);
+    padding: 20px 22px;
+    animation: examQIn .28s ease;
+}
+html[data-theme="dark"] #quiz-exam .quiz-question-box {
+    background: linear-gradient(180deg, rgba(30, 41, 59, .92), rgba(15, 23, 42, .92));
+    border-color: rgba(148, 163, 184, .22);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, .4);
+}
+@keyframes examQIn {
+    from { opacity: 0; transform: translateY(10px) scale(.995); }
+    to { opacity: 1; transform: none; }
+}
+#quiz-exam .quiz-question-text {
+    font-size: 16.5px;
+    line-height: 2.2;
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: rgba(99, 102, 241, .07);
+    border: 1px solid rgba(99, 102, 241, .22);
+}
+html[data-theme="dark"] #quiz-exam .quiz-question-text { background: rgba(99, 102, 241, .10); }
+#quiz-exam .quiz-option-btn {
+    border-radius: 16px;
+    border-width: 1.5px;
+    box-shadow: 0 3px 0 rgba(15, 23, 42, .10);
+    transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease, background .12s ease;
+}
+#quiz-exam .quiz-option-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(99, 102, 241, .18); }
+#quiz-exam .quiz-option-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 rgba(15, 23, 42, .12); }
+#quiz-exam .quiz-option-selected {
+    border-color: #6366f1;
+    background: linear-gradient(135deg, rgba(99, 102, 241, .18), rgba(139, 92, 246, .12));
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, .22), 0 6px 16px rgba(99, 102, 241, .2);
+}
+@media (prefers-reduced-motion: reduce) {
+    #quiz-exam .quiz-question-box { animation: none; }
+    #quiz-exam .quiz-option-btn { transition: none; }
+}
+
+/* ── معلم AI در آزمون (راند ۳۶) ── */.exam-teacher { margin-top: 12px; }
+.exam-teacher__btn {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px 18px;
+    border-radius: 14px;
+    border: 1.5px solid rgba(99, 102, 241, .45);
+    background: rgba(99, 102, 241, .08);
+    color: #4338ca;
+    cursor: pointer;
+    transition: background .15s ease, transform .12s ease;
+}
+html[data-theme="dark"] .exam-teacher__btn { color: #a5b4fc; }
+.exam-teacher__btn:hover:not(:disabled) { transform: translateY(-1px); background: rgba(99, 102, 241, .16); }
+.exam-teacher__btn:disabled { opacity: .65; cursor: default; }
+.exam-teacher__out { margin-top: 10px; }
+.exam-teacher__card {
+    border-radius: 16px;
+    border: 1.5px solid rgba(99, 102, 241, .35);
+    background: rgba(99, 102, 241, .06);
+    overflow: hidden;
+}
+.exam-teacher__card--err { padding: 12px 14px; font-size: 13px; }
+.exam-teacher__head {
+    font-size: 12.5px;
+    font-weight: 800;
+    padding: 10px 14px;
+    background: rgba(99, 102, 241, .12);
+    border-bottom: 1px solid rgba(99, 102, 241, .25);
+}
+.exam-teacher__body { padding: 12px 16px; font-size: 13.5px; line-height: 2.1; }
+.exam-teacher__loading { font-size: 13px; color: var(--ink-soft, #64748b); padding: 10px 0; }
+@media (prefers-reduced-motion: reduce) { .exam-teacher__btn { transition: none; } }

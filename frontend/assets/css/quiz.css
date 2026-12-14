@@ -1,0 +1,238 @@
+body{
+    margin:0;
+    font-family:'Vazirmatn', Tahoma, sans-serif;
+    background:
+        radial-gradient(ellipse 80% 60% at 12% 8%, rgba(174, 208, 234, 0.82) 0%, transparent 55%),
+        radial-gradient(ellipse 75% 55% at 88% 12%, rgba(168, 216, 245, 0.78) 0%, transparent 52%),
+        linear-gradient(135deg, #8db6db 0%, #6d9bc9 48%, #5c8ab9 100%);
+    background-attachment: fixed;
+    color:white;
+}
+
+.quiz{
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+    padding:20px;
+}
+
+.page-toolbar{
+    display:flex;
+    justify-content:flex-end;
+    width:100%;
+    margin-bottom:20px;
+}
+
+.icon-btn{
+    padding:10px 14px;
+    border:none;
+    border-radius:12px;
+    background:rgba(var(--w),0.16);
+    color:white;
+    cursor:pointer;
+    transition:background 0.25s ease, transform 0.18s ease;
+    font-family:inherit;
+    font-size:14px;
+}
+
+.icon-btn:hover{
+    background:rgba(var(--w),0.26);
+    transform:translateY(-1px);
+}
+
+.icon-btn.active{
+    background:rgba(var(--w),0.35);
+    box-shadow:0 4px 12px rgba(174, 208, 234, 0.45);
+}
+
+.box{
+    width:500px;
+    max-width:100%;
+    padding:30px;
+    border-radius:20px;
+    background:rgba(var(--w),0.1);
+    backdrop-filter:blur(25px);
+}
+
+h2{
+    font-size:18px;
+    margin-bottom:20px;
+    font-weight:bold;
+}
+
+button{
+    width:100%;
+    margin:8px 0;
+    padding:12px;
+    border:none;
+    border-radius:12px;
+    cursor:pointer;
+    font-size:14px;
+    font-family:inherit;
+}
+/* ═══ راند ۱۱: دکمهٔ مرور آزمون با هوش مصنوعی ═══ */
+.quiz-ai-review-btn {
+    width: auto !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 14px auto 4px !important;
+    padding: 11px 22px !important;
+    border: none;
+    border-radius: 999px !important;
+    background: linear-gradient(135deg, #1f9d61, #128a52);
+    color: #fff;
+    font-family: var(--font-fa);
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(18, 138, 82, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.18);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    animation: quizAiBtnIn 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.quiz-ai-review-btn:hover {
+    transform: translateY(-2px) scale(1.03);
+    filter: brightness(1.06);
+    box-shadow: 0 10px 26px rgba(18, 138, 82, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.18);
+}
+.quiz-ai-review-btn:active { transform: translateY(1px) scale(0.98); }
+@keyframes quizAiBtnIn {
+    from { opacity: 0; transform: translateY(14px) scale(0.9); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ═══════════ راند ۲۲: پاسخ‌ها تا پایان آزمون مخفی + مرور کامل ═══════════ */
+.quiz-option-just-picked {
+    animation: quizPickPulse .45s ease;
+}
+
+@keyframes quizPickPulse {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.035); }
+    100% { transform: scale(1); }
+}
+
+.quiz-reveal-note {
+    margin: 6px 0 0;
+    font-size: .8rem;
+    font-weight: 700;
+    opacity: .75;
+}
+
+.quiz-reveal-list {
+    margin-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.quiz-reveal-head h3 {
+    margin: 0 0 4px;
+    font-size: 1.02rem;
+}
+
+.quiz-reveal-item {
+    border: 1.5px solid var(--quiz-border, rgba(127, 127, 127, .25));
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--quiz-card, transparent);
+    transition: border-color .15s ease;
+}
+
+.quiz-reveal-item:hover {
+    border-color: var(--quiz-accent, #6d5ef0);
+}
+
+.quiz-reveal-item--correct { border-inline-start: 4px solid #22c55e; }
+.quiz-reveal-item--wrong { border-inline-start: 4px solid #ef4444; }
+.quiz-reveal-item--skipped { border-inline-start: 4px solid #f59e0b; }
+.quiz-reveal-item--unanswered { border-inline-start: 4px solid #94a3b8; }
+
+.quiz-reveal-item summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    list-style: none;
+    font-weight: 700;
+    user-select: none;
+}
+
+.quiz-reveal-item summary::-webkit-details-marker { display: none; }
+
+.quiz-reveal-item__num {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--quiz-accent-soft, rgba(109, 94, 240, .14));
+    color: var(--quiz-accent, #6d5ef0);
+    display: grid;
+    place-items: center;
+    font-size: .8rem;
+    font-weight: 900;
+    flex: 0 0 auto;
+}
+
+.quiz-reveal-item__topic {
+    flex: 1;
+    font-size: .82rem;
+    opacity: .8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.quiz-reveal-item__chev {
+    transition: transform .18s ease;
+    opacity: .5;
+}
+
+.quiz-reveal-item[open] .quiz-reveal-item__chev {
+    transform: rotate(180deg);
+}
+
+.quiz-reveal-item__body {
+    padding: 4px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-top: 1px dashed var(--quiz-border, rgba(127, 127, 127, .2));
+}
+
+.quiz-reveal-item__q {
+    padding-top: 10px;
+    font-weight: 600;
+}
+
+.quiz-reveal-row {
+    font-size: .86rem;
+    line-height: 1.7;
+    padding: 8px 12px;
+    border-radius: 10px;
+}
+
+.quiz-reveal-row--ok {
+    background: rgba(34, 197, 94, .1);
+    color: #16a34a;
+}
+
+.quiz-reveal-row--bad {
+    background: rgba(239, 68, 68, .09);
+    color: #dc2626;
+}
+
+.quiz-reveal-row--exp {
+    background: rgba(109, 94, 240, .08);
+    color: inherit;
+}
+
+
+/* ═══ راند ۴۰: سؤال هندسهٔ تعاملی در آزمون ═══ */
+.qr-geoi { display: grid; gap: 8px; }
+.qr-geoi__given { font-size: .92em; opacity: .9; }
+.qr-geoi__fig { background: var(--card-bg, rgba(127,127,127,.06)); border-radius: 12px; padding: 6px; }
+.qr-geoi__hud { font-size: .9em; text-align: center; min-height: 1.4em; color: var(--duo-blue, #4f8ef7); }
+.qr-geoi__target { font-size: .9em; background: rgba(99,102,241,.10); border-radius: 10px; padding: 6px 10px; }

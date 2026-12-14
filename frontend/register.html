@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ثبت نام | آموزشگاه ریاضی</title>
+<link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg?v=56">
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/icons/favicon.png?v=56">
+<link rel="stylesheet" href="/assets/css/auth.css">
+<link rel="stylesheet" href="/assets/css/duo.css">
+<link rel="stylesheet" href="/assets/css/logo.css?v=55">
+<link rel="stylesheet" href="/assets/css/dialog.css?v=57">
+<script defer src="/assets/js/app_notify.js?v=57"></script>
+</head>
+
+<body>
+
+<div class="auth-container">
+    <div class="auth-card">
+
+        <div class="shine-sweep"></div>
+
+        <div class="logo"><img src="/assets/img/logo.png?v=55" alt="نشان آموزشگاه ریاضی هوشمند"></div>
+
+        <h1>ثبت نام</h1>
+        <p class="subtitle">حساب کاربری جدید بسازید</p>
+
+        <div class="auth-internet-notice auth-internet-notice--offline" id="auth-internet-notice" role="alert" hidden>
+            <strong>📡 اینترنت قطع است</strong>
+            <p>بدون اینترنت <strong>ثبت‌نام و ورود (حتی ادمین)</strong> ممکن نیست. برای چت بات، حل دنباله، چالش و لیدربورد هم اینترنت پایدار (بدون VPN) لازم است.</p>
+        </div>
+
+        <input id="fullname" placeholder="نام کامل">
+        <input id="username" placeholder="نام کاربری (فقط انگلیسی)" dir="ltr" autocomplete="username" pattern="[A-Za-z0-9_.\-]{3,32}">
+
+        <input id="password"
+               type="password"
+               placeholder="رمز عبور"
+               oninput="checkPasswordStrength()">
+
+        <div class="photo-card">
+            <div class="photo-label">عکس پروفایل</div>
+            <div class="avatar-preview default" id="avatar-preview">
+                <span>👤</span>
+            </div>
+            <div class="photo-actions">
+                <button type="button" class="secondary" id="capture-photo">عکس بگیر</button>
+                <button type="button" class="secondary" id="upload-photo">بارگذاری عکس</button>
+                <button type="button" class="secondary" id="skip-photo">نمی‌خواهم عکس بگیرم</button>
+            </div>
+            <input type="file" id="photo-input" accept="image/*" hidden>
+        </div>
+
+        <div class="strength-bar">
+            <div id="bar"></div>
+        </div>
+
+        <p id="strength-text">قدرت رمز: -</p>
+
+        <select id="grade">
+            <option value="">پایه تحصیلی</option>
+            <option value="۷">هفتم</option>
+            <option value="۸">هشتم</option>
+            <option value="۹">نهم</option>
+        </select>
+
+        <!-- راند ۲۴: گزینهٔ سمپادی — مسیر یادگیری، سوال‌ها و بازی‌های ویژهٔ مدارس سمپاد -->
+        <label class="sampad-toggle" for="is-sampad" title="محتوای ویژهٔ مدارس سمپاد (تیزهوشان)">
+            <input type="checkbox" id="is-sampad">
+            <span class="sampad-toggle__box" aria-hidden="true">
+                <svg class="sampad-toggle__check" viewBox="0 0 24 24" fill="none">
+                    <path d="M5 12.5L10 17.5L19 7" stroke="currentColor" stroke-width="3.2"
+                          stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </span>
+            <span class="sampad-toggle__label">
+                <span class="sampad-toggle__title">🏅 دانش‌آموز سمپاد هستم</span>
+                <span class="sampad-toggle__hint">مسیر یادگیری، سوال‌ها و بازی‌های ویژهٔ مدارس سمپاد را هم می‌بینی</span>
+            </span>
+        </label>
+
+        <button onclick="register()">ثبت نام</button>
+
+        <button type="button" class="secondary" onclick="window.location='/'">
+            بازگشت به پنل ورود
+        </button>
+
+        <p id="msg"></p>
+
+    </div>
+</div>
+
+<!-- نمادهای ریاضی شناور حاشیهٔ کارت -->
+<span class="auth-sym auth-sym--1">π</span>
+<span class="auth-sym auth-sym--2">√</span>
+<span class="auth-sym auth-sym--3">∑</span>
+<span class="auth-sym auth-sym--4">∞</span>
+<span class="auth-sym auth-sym--5">Δ</span>
+<span class="auth-sym auth-sym--6">÷</span>
+
+<script src="/assets/js/device_info.js"></script>
+<script src="/assets/js/keyboard_utils.js"></script>
+<script src="/assets/js/auth.js?v=57"></script>
+
+    <script defer src="/assets/js/auth_fx.js"></script>
+    <!-- راند ۱۱-ب: طوطیِ دانا در همهٔ پنجره‌ها — حتی صفحهٔ ثبت‌نام -->
+</body>
+</html>

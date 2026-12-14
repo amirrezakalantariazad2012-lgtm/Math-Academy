@@ -1,0 +1,446 @@
+/* ═══════════════════════════════════════════════════════════════
+   history.css — سوابق (تب «سوابق» پروفایل) — بازنویسی راند ۳۴
+   ─────────────────────────────────────────────────────────────
+   قانون کاربر (اسکرین‌شات ۲): «سوابق در Theme فعلی خوانایی مناسبی
+   ندارد» — ریشهٔ مشکل: رنگ‌های روشنِ هاردکد (#f8fafc و …) که در تم
+   روشنِ پروفایلِ سفید نامرئا می‌شدند.
+
+   راند ۳۴:
+   • همهٔ رنگ‌ها از توکن‌های تم‌آگاهِ --hst-* خوانده می‌شوند (تیره
+     پیش‌فرض، روشن با override) — هر دو تم AA-خوانا
+   • سلسله‌مراتب بصری: چیپِ نوعِ رنگی + ریلِ زمانیِ خط‌دار + زمان
+     جدا از عنوان
+   • کارت‌ها: حاشیه/سایه ملایم، هاور با جابه‌جایی ظریف
+   • استیت خالی حرفه‌ای با CTA (سه مسیر شروع)
+   • نمودار پیشرفت تم‌آگاه (رنگ‌ها از JS تزریق می‌شوند)
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ─── توکن‌های تم (پیش‌فرض: تم تیره) ─────────────────────────── */
+#history-section {
+    --hst-ink:        #f4f2ff;
+    --hst-ink-soft:   rgba(244, 242, 255, 0.82);
+    --hst-ink-muted:  rgba(244, 242, 255, 0.62);
+    --hst-card:       rgba(255, 255, 255, 0.05);
+    --hst-card-hover: rgba(255, 255, 255, 0.095);
+    --hst-line:       rgba(255, 255, 255, 0.12);
+    --hst-rail:       rgba(139, 125, 255, 0.35);
+    --hst-table-head: rgba(109, 94, 240, 0.28);
+    --hst-chart-bg:   rgba(10, 8, 30, 0.45);
+}
+
+html:not([data-theme="dark"]) #history-section {
+    --hst-ink:        #221d52;
+    --hst-ink-soft:   rgba(34, 29, 82, 0.85);
+    --hst-ink-muted:  #4a4470;
+    --hst-card:       rgba(109, 94, 240, 0.05);
+    --hst-card-hover: rgba(109, 94, 240, 0.10);
+    --hst-line:       rgba(34, 29, 82, 0.12);
+    --hst-rail:       rgba(109, 94, 240, 0.35);
+    --hst-table-head: rgba(109, 94, 240, 0.14);
+    --hst-chart-bg:   rgba(244, 243, 255, 0.8);
+}
+
+.history-module { display: flex; flex-direction: column; gap: 26px; }
+
+/* ─── کارت‌های آمار ─────────────────────────────────────────── */
+.history-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+}
+
+.history-stat-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: 18px;
+    border: 1px solid var(--hst-line);
+    background: var(--hst-card);
+    transition: background 0.18s ease, transform 0.18s ease;
+}
+.history-stat-card:hover { background: var(--hst-card-hover); transform: translateY(-2px); }
+
+.history-stat-icon {
+    width: 46px; height: 46px;
+    display: grid; place-items: center;
+    font-size: 23px;
+    border-radius: 14px;
+    background: var(--hst-card-hover);
+    border: 1px solid var(--hst-line);
+    flex-shrink: 0;
+}
+
+.history-stat-value {
+    display: block;
+    font-size: 21px;
+    font-weight: 900;
+    color: var(--hst-ink);
+    line-height: 1.25;
+}
+.history-stat-label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--hst-ink-muted);
+    margin-top: 3px;
+}
+
+/* رنگ‌بندی کارت‌ها بر اساس نوع — فقط حاشیهٔ آیکون، نه کل کارت */
+.history-stat-card--quiz .history-stat-icon { border-color: rgba(96, 165, 250, 0.45); background: rgba(96, 165, 250, 0.14); }
+.history-stat-card--avg .history-stat-icon { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.14); }
+.history-stat-card--study .history-stat-icon { border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.14); }
+.history-stat-card--solver .history-stat-icon { border-color: rgba(167, 139, 250, 0.45); background: rgba(167, 139, 250, 0.14); }
+
+/* ─── فیلترها ───────────────────────────────────────────────── */
+.history-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.history-filter-btn {
+    padding: 8px 15px;
+    border-radius: 999px;
+    border: 1px solid var(--hst-line);
+    background: var(--hst-card);
+    color: var(--hst-ink-soft);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.18s, border-color 0.18s, color 0.18s, transform 0.12s;
+}
+.history-filter-btn:hover { background: var(--hst-card-hover); transform: translateY(-1px); }
+.history-filter-btn--active {
+    background: linear-gradient(120deg, #5646c9, #6d3fd0);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 8px 18px -8px rgba(109, 94, 240, 0.6);
+}
+html:not([data-theme="dark"]) .history-filter-btn--active { color: #ffffff; }
+
+.history-subtitle {
+    margin: 0 0 12px;
+    font-size: 15.5px;
+    font-weight: 800;
+    color: var(--hst-ink);
+}
+
+/* ─── ریل زمانی (بازطراحی راند ۳۴) ─────────────────────────── */
+.history-timeline { display: flex; flex-direction: column; gap: 20px; }
+
+.history-day-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 10px;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--hst-ink-muted);
+}
+.history-day-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--hst-line), transparent);
+}
+
+.history-day-items {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    position: relative;
+    padding-inline-start: 0;
+}
+
+.history-item {
+    display: flex;
+    gap: 13px;
+    padding: 13px 15px;
+    border-radius: 16px;
+    border: 1px solid var(--hst-line);
+    background: var(--hst-card);
+    transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+.history-item:hover {
+    transform: translateX(-3px);
+    background: var(--hst-card-hover);
+    border-color: rgba(139, 125, 255, 0.35);
+}
+
+.history-item-icon {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 13px;
+    font-size: 20px;
+    flex-shrink: 0;
+    background: var(--hst-card-hover);
+    border: 1px solid var(--hst-line);
+}
+
+.history-item--quiz .history-item-icon { background: rgba(96, 165, 250, 0.16); border-color: rgba(96, 165, 250, 0.35); }
+.history-item--solver .history-item-icon { background: rgba(167, 139, 250, 0.16); border-color: rgba(167, 139, 250, 0.35); }
+.history-item--proof .history-item-icon { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.32); }
+.history-item--notes .history-item-icon { background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.32); }
+
+.history-item-body { flex: 1; min-width: 0; }
+
+.history-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    margin-bottom: 5px;
+}
+
+/* چیپ نوع — رنگی و خوانا (به‌جای لیبل کوچک خاکستری) */
+.history-item-type {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    color: var(--hst-ink-soft);
+    background: var(--hst-card-hover);
+    border: 1px solid var(--hst-line);
+    border-radius: 999px;
+    padding: 3px 10px;
+}
+.history-item--quiz .history-item-type { color: #93c5fd; border-color: rgba(96, 165, 250, 0.4); background: rgba(96, 165, 250, 0.10); }
+.history-item--solver .history-item-type { color: #c4b5fd; border-color: rgba(167, 139, 250, 0.4); background: rgba(167, 139, 250, 0.10); }
+.history-item--proof .history-item-type { color: #6ee7b7; border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.10); }
+.history-item--notes .history-item-type { color: #fde68a; border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.10); }
+html:not([data-theme="dark"]) .history-item--quiz .history-item-type { color: #1d4ed8; }
+html:not([data-theme="dark"]) .history-item--solver .history-item-type { color: #6d28d9; }
+html:not([data-theme="dark"]) .history-item--proof .history-item-type { color: #047857; }
+html:not([data-theme="dark"]) .history-item--notes .history-item-type { color: #b45309; }
+
+.history-item-time {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--hst-ink-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.history-item-title {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--hst-ink);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.history-item-detail {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--hst-ink-soft);
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+/* ─── استیت خالی حرفه‌ای (راند ۳۴) ──────────────────────────── */
+.history-empty {
+    text-align: center;
+    padding: 44px 20px 38px;
+    border: 1.5px dashed var(--hst-line);
+    border-radius: 20px;
+    background: var(--hst-card);
+}
+.history-empty-icon {
+    font-size: 44px;
+    display: block;
+    margin-bottom: 12px;
+    filter: saturate(0.9);
+}
+.history-empty-title {
+    margin: 0 0 6px;
+    font-size: 16.5px;
+    font-weight: 900;
+    color: var(--hst-ink);
+}
+.history-empty p {
+    margin: 0 auto;
+    max-width: 420px;
+    color: var(--hst-ink-muted);
+    font-size: 13px;
+    line-height: 1.9;
+}
+.history-empty__ctas {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+}
+.history-empty__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    border-radius: 13px;
+    padding: 10px 16px;
+    color: #fff;
+    background: linear-gradient(120deg, #5646c9, #6d3fd0);
+    box-shadow: 0 10px 22px -10px rgba(109, 94, 240, 0.7);
+    transition: transform 0.15s ease, filter 0.15s ease;
+}
+.history-empty__cta:hover { transform: translateY(-2px); filter: brightness(1.06); }
+.history-empty__cta--ghost {
+    color: var(--hst-ink-soft);
+    background: var(--hst-card-hover);
+    border: 1px solid var(--hst-line);
+    box-shadow: none;
+}
+
+/* ─── جدول نمرات آزمون ─────────────────────────────────────── */
+.history-quiz-scores { margin-bottom: 22px; }
+
+.history-quiz-table-wrap {
+    overflow-x: auto;
+    border-radius: 16px;
+    border: 1px solid var(--hst-line);
+    background: var(--hst-card);
+}
+
+.history-quiz-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+}
+
+.history-quiz-table th {
+    padding: 12px 14px;
+    text-align: right;
+    background: var(--hst-table-head);
+    color: var(--hst-ink);
+    font-weight: 800;
+    border-bottom: 1px solid var(--hst-line);
+    white-space: nowrap;
+}
+
+.history-quiz-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--hst-line);
+    color: var(--hst-ink-soft);
+}
+.history-quiz-table tr:last-child td { border-bottom: none; }
+.history-quiz-table tr:hover td { background: var(--hst-card-hover); }
+
+.history-quiz-row--high .history-quiz-pct { color: #34d399; font-weight: 800; }
+.history-quiz-row--mid .history-quiz-pct { color: #fbbf24; font-weight: 800; }
+.history-quiz-row--low .history-quiz-pct { color: #f87171; font-weight: 800; }
+html:not([data-theme="dark"]) .history-quiz-row--high .history-quiz-pct { color: #047857; }
+html:not([data-theme="dark"]) .history-quiz-row--mid .history-quiz-pct { color: #b45309; }
+html:not([data-theme="dark"]) .history-quiz-row--low .history-quiz-pct { color: #b91c1c; }
+
+.history-quiz-score { font-size: 16px; color: var(--hst-ink); font-weight: 900; font-variant-numeric: tabular-nums; }
+.history-quiz-of { font-size: 11px; color: var(--hst-ink-muted); margin-inline-start: 2px; }
+.history-quiz-date { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 11.5px; color: var(--hst-ink-muted); }
+.history-quiz-topics { max-width: 220px; font-size: 11.5px; color: var(--hst-ink-soft); }
+
+/* ─── نمودار پیشرفت ─────────────────────────────────────────── */
+.history-progress-chart {
+    margin-bottom: 24px;
+    padding: 20px 18px 16px;
+    border-radius: 20px;
+    border: 1px solid var(--hst-line);
+    background: var(--hst-card);
+}
+
+.history-progress-chart__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 14px;
+    margin-bottom: 12px;
+}
+
+.history-progress-chart__hint {
+    margin: 0;
+    font-size: 12px;
+    color: var(--hst-ink-muted);
+}
+
+.history-progress-chart__canvas-wrap {
+    width: 100%;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--hst-chart-bg);
+    border: 1px solid var(--hst-line);
+    padding: 8px 4px 4px;
+}
+
+#history-progress-canvas {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+}
+
+.history-progress-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-top: 12px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--hst-ink-soft);
+}
+
+.history-progress-legend__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.history-progress-legend__dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    display: inline-block;
+}
+
+.history-progress-legend__dot--line {
+    background: linear-gradient(90deg, #38bdf8, #7dd3fc);
+}
+
+.history-progress-legend__dot--avg {
+    background: #fbbf24;
+}
+
+/* ─── متفرقه ────────────────────────────────────────────────── */
+.history-guest-lock {
+    text-align: center;
+    padding: 56px 24px;
+    border-radius: 20px;
+    background: var(--hst-card);
+    border: 1.5px dashed var(--hst-line);
+}
+.history-guest-lock h3 { margin: 0 0 8px; color: var(--hst-ink); }
+.history-guest-lock p { margin: 0; color: var(--hst-ink-muted); font-size: 13.5px; }
+
+/* ─── ریسپانسیو ─────────────────────────────────────────────── */
+@media (max-width: 560px) {
+    .history-stats { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .history-stat-card { padding: 12px 13px; gap: 10px; }
+    .history-stat-icon { width: 38px; height: 38px; font-size: 19px; border-radius: 11px; }
+    .history-stat-value { font-size: 17px; }
+    .history-stat-label { font-size: 10px; }
+    .history-item { padding: 11px 12px; gap: 10px; }
+    .history-item-icon { width: 36px; height: 36px; font-size: 17px; }
+    .history-item-title { font-size: 13px; }
+    .history-filters { gap: 6px; }
+    .history-filter-btn { padding: 7px 12px; font-size: 11.5px; }
+}

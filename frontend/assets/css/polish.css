@@ -1,0 +1,198 @@
+/* ════════════════════════════════════════════════════════════════
+   polish.css — راند ۵۷: صیقل ظاهری
+   ۱) برچسب «ریاضی پایهٔ نهم» روی خانه
+   ۲) اسکلت‌بندی مسیر یادگیری تا رسیدن داده
+   ۳) پنل آزمون (کارت سؤال، گزینه‌ها، HUD، پالت، شکل)
+   آخرین استایل index.html است؛ فقط قواعدِ تکمیلی، بدون بازنویسی کامل.
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── ۱) برچسب پایه روی خانه: نشان طلایی با متن سیر (کنتراست بالا در هر دو تم) ── */
+body.duo4 .home-grade-title,
+body .home-grade-title {
+    display: inline-block;
+    margin: 0 0 18px;
+    padding: 8px 22px 10px;
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 900;
+    line-height: 1.4;
+    letter-spacing: -0.2px;
+    color: #1c1204 !important;
+    -webkit-text-fill-color: #1c1204;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+    background: linear-gradient(135deg, #fde68a 0%, #fbbf24 45%, #f97316 100%) !important;
+    -webkit-background-clip: border-box !important;
+    background-clip: border-box !important;
+    border: 1.5px solid rgba(255, 247, 219, 0.85);
+    border-radius: 18px;
+    box-shadow: 0 6px 16px -4px rgba(234, 88, 12, 0.55), 0 0 0 5px rgba(251, 191, 36, 0.16);
+    filter: none;
+}
+html[data-theme="light"] body .home-grade-title { color: #1c1204 !important; -webkit-text-fill-color: #1c1204; }
+html[data-theme="dark"] body .home-grade-title { color: #1c1204 !important; -webkit-text-fill-color: #1c1204; }
+@media (max-width: 640px) {
+    body.duo4 .home-grade-title,
+    body .home-grade-title { font-size: 21px; padding: 7px 18px 8px; }
+}
+
+/* ── ۲) اسکلت مسیر یادگیری ── */
+.duo-skel {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    background: rgba(148, 163, 184, 0.16);
+}
+.duo-skel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+    animation: duoSkel 1.3s ease-in-out infinite;
+}
+.duo-skel--head { height: 86px; margin-bottom: 14px; }
+.duo-skel--unit { height: 72px; margin-bottom: 10px; }
+@keyframes duoSkel { to { transform: translateX(100%); } }
+
+/* ── ۳) پنل آزمون ── */
+/* کارت سؤال: نوار رنگی بالای کارت + سایهٔ عمیق‌تر */
+.qrs-qcard,
+.qrr-item {
+    position: relative;
+    overflow: hidden;
+    border-radius: 24px;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+}
+.qrs-qcard::before,
+.qrr-item::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 5px;
+    background: linear-gradient(90deg, #38bdf8, #6366f1 55%, #a855f7);
+}
+.qrr-item--ok::before { background: linear-gradient(90deg, #10b981, #34d399); }
+.qrr-item--bad::before { background: linear-gradient(90deg, #ef4444, #f97316); }
+.qrs-qcard > :first-child { margin-top: 4px; }
+
+.qrs-qtext { font-size: 1.08rem; font-weight: 700; letter-spacing: 0.1px; }
+
+/* گزینه‌ها: کارت‌های برجسته، حرفِ گرد، حالت انتخاب با حلقهٔ درخشان */
+.qrs-option {
+    position: relative;
+    min-height: 58px;
+    padding: 12px 14px 12px 12px;
+    border-radius: 18px;
+    border: 2px solid rgba(148, 163, 184, 0.28);
+    background: rgba(var(--w), 0.16);
+    box-shadow: 0 2px 0 rgba(15, 23, 42, 0.08);
+    transition: border-color .15s ease, background .15s ease, transform .12s ease, box-shadow .15s ease;
+}
+.qrs-option:hover { transform: translateY(-2px); border-color: rgba(var(--primary-rgb, 109, 155, 201), 0.55); }
+.qrs-option:active { transform: translateY(1px) scale(0.995); }
+.qrs-option-letter {
+    min-width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(var(--primary-rgb, 109, 155, 201), 0.2);
+    font-size: 0.95rem;
+}
+.qrs-option--selected {
+    border-color: var(--primary, #6d9bc9);
+    background: rgba(var(--primary-rgb, 109, 155, 201), 0.24);
+    box-shadow: 0 0 0 4px rgba(var(--primary-rgb, 109, 155, 201), 0.22), 0 8px 18px -8px rgba(var(--primary-rgb, 109, 155, 201), 0.6);
+}
+.qrs-option--selected::after {
+    content: "✓";
+    position: absolute;
+    inset-inline-start: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 900;
+    color: #fff;
+    background: var(--primary, #6d9bc9);
+    box-shadow: 0 0 0 3px rgba(var(--w), 0.9);
+}
+.qrs-option--selected { padding-inline-start: 46px; }
+
+.qrs-options { gap: 12px; }
+
+/* HUD: صفحهٔ پیشرفت خواناتر */
+.qrs-exam-hud {
+    border-radius: 20px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+.qrs-hud-stat {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(var(--w), 0.18);
+}
+.qrs-hud-timer { font-variant-numeric: tabular-nums; font-weight: 800; }
+.qrs-progress { height: 10px; background: rgba(15, 23, 42, 0.16); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset; }
+.qrs-progress i {
+    background: linear-gradient(90deg, #38bdf8, #6366f1 60%, #a855f7);
+    background-size: 200% 100%;
+    animation: qrsBar 2.4s linear infinite;
+}
+@keyframes qrsBar { to { background-position: -200% 0; } }
+
+/* پالت سؤال‌ها: چیپِ فعلی پر و رنگی */
+.qrs-chip { border-radius: 50%; font-variant-numeric: tabular-nums; }
+.qrs-chip--answered { background: rgba(16, 185, 129, 0.28); color: #047857; }
+.qrs-chip--current {
+    background: var(--primary, #6d9bc9);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 0 0 3px rgba(var(--primary-rgb, 109, 155, 201), 0.35), 0 6px 14px -4px rgba(var(--primary-rgb, 109, 155, 201), 0.7);
+}
+
+/* شکل سؤال: قاب روشن و مرکزچین */
+.qrs-qfig,
+.qrr-fig,
+.duo-lesson-figure {
+    margin: 14px 0 18px;
+    padding: 14px 10px 8px;
+    border-radius: 18px;
+    background:
+        radial-gradient(120% 90% at 50% 0%, rgba(99, 102, 241, 0.10), transparent 70%),
+        rgba(var(--w), 0.2);
+    border: 1px solid rgba(99, 102, 241, 0.22);
+}
+.qrs-qfig svg,
+.qrr-fig svg { max-width: 440px; margin: 0 auto; }
+.qrs-qfig,
+.qrr-fig,
+.duo-lesson-figure { --geo-caption: #475569; --geo-text: #1e293b; }
+html[data-theme="dark"] .qrs-qfig,
+html[data-theme="dark"] .qrr-fig,
+html[data-theme="dark"] .duo-lesson-figure { --geo-caption: #b6c2d8; --geo-text: #e2e8f0; --geo-bg: rgba(99, 102, 241, .12); }
+.qrs-qfig .geo-fig__caption,
+.qrr-fig .geo-fig__caption { font-weight: 700; font-size: 12.5px; }
+
+/* نشان‌گذاری */
+.qrs-flag { border-radius: 999px; padding-inline: 20px; }
+
+/* هوشمند: نوار بالایی رنگی */
+.qrs-hero { position: relative; overflow: hidden; }
+.qrs-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 6px;
+    background: linear-gradient(90deg, #38bdf8, #6366f1 55%, #a855f7);
+}
+.qrs-feat { border-radius: 18px; transition: transform .15s ease, box-shadow .15s ease; }
+.qrs-feat:hover { transform: translateY(-3px); box-shadow: 0 12px 22px -12px rgba(15, 23, 42, 0.4); }
+
+/* نتایج: حلقهٔ نمره با هاله */
+.qrs-ring { filter: drop-shadow(0 6px 14px rgba(16, 185, 129, 0.25)); }
+.qrs-stat { border-radius: 999px; font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+    .qrs-progress i, .duo-skel::after { animation: none; }
+}

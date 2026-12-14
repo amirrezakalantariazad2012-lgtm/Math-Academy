@@ -1,0 +1,49 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Databases
+data/*.db
+data/*.db-shm
+data/*.db-wal
+desktop/*.db
+desktop/*.db-shm
+desktop/*.db-wal
+
+# Runtime
+data/*.lock
+data/*.sha256
+data/*.pkl
+
+# Bale runtime files (keep ignored)
+data/.bale_outbox.db
+data/.bale_secrets.enc
+data/.bale_master.key
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+# Environment and secrets
+.env
+.env.*
+!.env.example
+math-app.env
+*.env
+*.bak.*
+.venv/
+.codex-backup-*/
+
+# 1.4: sync-queue encryption key (never commit)
+desktop/.sync_secret.key
+
+# راند ۲۱: کلید گاوصندوق رمزهای پنل ادمین (هرگز commit نشود)
+data/secret.key
+
+# AI provider credentials (راند ۱۱ — OpenRouter)
+data/chat_config.json
+data/ai_model_stats.json
+shots_r18/*.txt

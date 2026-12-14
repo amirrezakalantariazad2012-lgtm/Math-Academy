@@ -1,0 +1,461 @@
+"""AI provider settings — multi-provider admin-managed API keys & models.
+
+پشتیبانی از چهار ارائه‌دهنده:
+  1. google_ai_studio — Google AI Studio (Gemini OpenAI-compatible API)
+  2. gapgpt           — GapGPT (https://api.gapgpt.app/v1)
+  3. runinfra         — RunInfra (https://api.runinfra.ai/v1)
+  4. openrouter       — OpenRouter (https://openrouter.ai/api/v1 — کشف خودکار مدل)
+
+تغییرات در جدول app_settings ذخیره می‌شوند و بلافاصله برای همهٔ کاربران اعمال می‌شوند.
+
+امنیت کلیدها (راند امنیتی):
+  • کلیدِ پیش‌فرضِ هاردکد حذف شد (لو رفته تلقی می‌شود) — فقط از متغیر محیطی
+    RUNINFRA_DEFAULT_KEY خوانده می‌شود.
+  • کلیدها با Fernet در دیتابیس رمزنگاری می‌شوند (پیشوند enc:v1:)؛ کلیدِ رمز
+    در data/ai_keys.key (0600) نگهداری می‌شود. مقادیر قدیمیِ plaintext در اولین
+    خواندن به‌صورت شفاف مهاجرت می‌شوند.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import time
+import urllib.request
+from datetime import datetime, timezone
+
+from backend.database import get_db, get_upsert_query
+
+logger = logging.getLogger("chat.ai_settings")
+
+KEY_ADMIN_API_KEY = "ai_api_key"
+KEY_ADMIN_KEY_UPDATED_AT = "ai_api_key_updated_at"
+KEY_ACTIVE_PROVIDER = "ai_active_provider"
+
+# راند امنیتی: کلیدِ پیش‌فرضِ هاردکد حذف شد — فقط از محیط خوانده می‌شود.
+EMBEDDED_DEFAULT_KEY = (os.environ.get("RUNINFRA_DEFAULT_KEY") or "").strip()
+
+# راند ۵۹: پروژه گوگل‌تنهاست (تصمیم صاحب پروژه) — گوگل، پیش‌فرضِ فعال
+DEFAULT_PROVIDER = "google_ai_studio"
+
+PROVIDERS: dict[str, dict] = {
+    "google_ai_studio": {
+        "id": "google_ai_studio",
+        "label": "Google AI Studio (Gemini)",
+        "api_base": "https://generativelanguage.googleapis.com/v1beta/openai",
+        # راند ۵۹ — فقط مدل‌هایی که خودِ API گوگل در تست زنده تایید کرد (۲۰۲۶-۱۲-۱۳):
+        # خانوادهٔ 2.5 برای کاربران جدید 404 «no longer available» می‌دهد؛ گوگل در
+        # همان پیام جایگزین را معرفی کرد: fast → gemini-3.5-flash-lite،
+        # smart → gemini-3.8-flash. هر دو معتبرند و فقط پشت دیوار location/billing اند.
+        # سریع (چت)  = gemini-3.5-flash-lite → fallback: gemini-3.8-flash
+        # باهوش (حل‌گر) = gemini-3.8-flash → fallback: gemini-3.5-flash-lite
+        "default_model": "gemini-3.5-flash-lite",
+        "smart_model": "gemini-3.8-flash",
+        "models": [
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash",
+        ],
+        "placeholder": "AIzaSy... / AQ...",
+    },
+    "gapgpt": {
+        "id": "gapgpt",
+        "label": "GapGPT",
+        "api_base": "https://api.gapgpt.app/v1",
+        "default_model": "gemini-3.5-flash-lite",
+        "models": [
+            "gemini-3.5-flash-lite",
+            "gemini-2.5-flash",
+            "gpt-4o-mini",
+            "gpt-4o",
+            "deepseek-chat",
+        ],
+        "placeholder": "sk-...",
+    },
+    "runinfra": {
+        "id": "runinfra",
+        "label": "RunInfra",
+        "api_base": "https://api.runinfra.ai/v1",
+        "default_model": "glm-5-3-flash",
+        "models": [
+            "glm-5-3-flash",
+            "deepseek-v4-flash",
+            "nemotron-3-5-lightning-30b",
+        ],
+        "placeholder": "rp_...",
+    },
+    "openrouter": {
+        "id": "openrouter",
+        "label": "OpenRouter",
+        "api_base": "https://openrouter.ai/api/v1",
+        "default_model": "google/gemini-2.0-flash-lite",
+        "models": [
+            "google/gemini-2.0-flash-lite",
+        ],
+        "placeholder": "sk-or-...",
+    },
+}
+
+# راند ۵۸ — رلهٔ Gemini: اگر GEMINI_API_BASE ست شده باشد (مثلاً Cloudflare
+# Worker که مسیرهای googleapis را عیناً بازمی‌تاباند)، همهٔ فراخوانی‌های گوگل
+# از آن می‌روند؛ کلید، مسیرها و قالب پاسخ دقیقاً مثل قبل می‌مانند.
+_GEMINI_RELAY = (os.environ.get("GEMINI_API_BASE") or "").strip().rstrip("/")
+if _GEMINI_RELAY:
+    PROVIDERS["google_ai_studio"]["api_base"] = _GEMINI_RELAY + "/v1beta/openai"
+
+# ─── رمزنگاری کلیدها در دیتابیس (Fernet) ────────────────────────────────
+ENC_PREFIX = "enc:v1:"
+_KEY_FILE = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "ai_keys.key"
+)
+_fernet_inst = None
+
+
+def _get_fernet():
+    """نمونهٔ Fernet — کلید از data/ai_keys.key (0600)؛ در نبودِ فایل ساخته می‌شود."""
+    global _fernet_inst
+    if _fernet_inst is not None:
+        return _fernet_inst
+    from cryptography.fernet import Fernet
+
+    path = _KEY_FILE
+    key: bytes | None = None
+    try:
+        with open(path, "rb") as f:
+            key = f.read().strip()
+        Fernet(key)  # اعتبارسنجی
+    except FileNotFoundError:
+        key = Fernet.generate_key()
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            os.write(fd, key)
+        finally:
+            os.close(fd)
+        logger.info("created new AI key file %s", path)
+    except Exception:
+        logger.warning("AI key file %s unreadable — creating a NEW one", path, exc_info=True)
+        key = Fernet.generate_key()
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            os.write(fd, key)
+        finally:
+            os.close(fd)
+    _fernet_inst = Fernet(key)
+    return _fernet_inst
+
+
+def encrypt_key(raw: str) -> str:
+    """رمزنگاری مقدار کلید برای ذخیره در دیتابیس — همیشه با پیشوند enc:v1:."""
+    raw = (raw or "").strip()
+    if not raw:
+        return ""
+    token = _get_fernet().encrypt(raw.encode("utf-8")).decode("ascii")
+    return ENC_PREFIX + token
+
+
+def decrypt_key(val: str) -> str:
+    """بازگشایی مقدار ذخیره‌شده. مقادیر بدون پیشوند plaintext قدیمی‌اند و
+    همانطور برمی‌گردند تا فراخواننده مهاجرتِ درجا انجام دهد."""
+    val = (val or "").strip()
+    if not val:
+        return ""
+    if not val.startswith(ENC_PREFIX):
+        return val
+    try:
+        return _get_fernet().decrypt(val[len(ENC_PREFIX):].encode("ascii")).decode("utf-8")
+    except Exception:
+        logger.error("AI key decryption failed — returning empty", exc_info=True)
+        return ""
+
+
+def normalize_provider(provider: str | None) -> str:
+    p = (provider or "").strip().lower()
+    if p in ("google", "gemini", "google_ai_studio", "aistudio"):
+        return "google_ai_studio"
+    if p in ("gapgpt", "gap"):
+        return "gapgpt"
+    if p in ("runinfra", "run"):
+        return "runinfra"
+    if p in ("openrouter", "open_router", "or"):
+        return "openrouter"
+    return DEFAULT_PROVIDER
+
+
+def _get_setting(key: str, default: str = "") -> str:
+    try:
+        conn = get_db()
+        try:
+            row = conn.execute(
+                "SELECT value FROM app_settings WHERE key = %s", (key,)
+            ).fetchone()
+        finally:
+            conn.close()
+        return (row["value"] if row else default) or default
+    except Exception:
+        logger.debug("app_settings read failed for key=%s", key, exc_info=True)
+        return default
+
+
+def _set_setting(key: str, value: str) -> None:
+    conn = get_db()
+    try:
+        query = get_upsert_query(
+            conn,
+            "INSERT OR REPLACE INTO app_settings(key, value) VALUES (%s, %s)",
+            "INSERT INTO app_settings(key, value) VALUES (%s, %s) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        )
+        conn.execute(query, (key, value))
+        conn.commit()
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
+    finally:
+        conn.close()
+
+
+def _get_secret_setting(key: str, default: str = "") -> str:
+    """خواندن مقدار رمز — مقادیر plaintext قدیمی درجا به enc:v1 مهاجرت می‌شوند."""
+    raw = _get_setting(key, default)
+    if not raw:
+        return default or ""
+    val = decrypt_key(raw)
+    if val and not raw.startswith(ENC_PREFIX):
+        try:
+            _set_setting(key, encrypt_key(val))
+            logger.info("migrated legacy plaintext setting %s to encrypted", key)
+        except Exception:
+            logger.warning("legacy migration failed for %s", key, exc_info=True)
+    return val
+
+
+def _set_secret_setting(key: str, value: str) -> None:
+    """نوشتن مقدار رمز — همیشه رمزنگاری‌شده ذخیره می‌شود."""
+    _set_setting(key, encrypt_key(value))
+
+
+def _touch_updated_at() -> str:
+    stamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    _set_setting(KEY_ADMIN_KEY_UPDATED_AT, stamp)
+    return stamp
+
+
+def get_active_provider() -> str:
+    raw = _get_setting(KEY_ACTIVE_PROVIDER, "")
+    if raw:
+        return normalize_provider(raw)
+    return DEFAULT_PROVIDER
+
+
+def set_active_provider(provider: str) -> str:
+    norm = normalize_provider(provider)
+    _set_setting(KEY_ACTIVE_PROVIDER, norm)
+    _touch_updated_at()
+    logger.info("Admin switched active AI provider to %s", norm)
+    return norm
+
+
+def get_provider_key(provider: str | None = None) -> str:
+    p = normalize_provider(provider or get_active_provider())
+    val = _get_secret_setting(f"ai_provider_key_{p}", "").strip()
+    if not val and p == "runinfra":
+        val = _get_secret_setting(KEY_ADMIN_API_KEY, "").strip()
+    return val
+
+
+def set_provider_key(provider: str, key: str) -> None:
+    p = normalize_provider(provider)
+    clean = (key or "").strip()
+    if not clean:
+        raise ValueError("کلید API خالی است.")
+    _set_secret_setting(f"ai_provider_key_{p}", clean)
+    if p == "runinfra":
+        _set_secret_setting(KEY_ADMIN_API_KEY, clean)
+    _touch_updated_at()
+    logger.info("Admin updated AI API key for provider=%s", p)
+
+
+def clear_provider_key(provider: str | None = None) -> None:
+    p = normalize_provider(provider or get_active_provider())
+    _set_secret_setting(f"ai_provider_key_{p}", "")
+    if p == "runinfra":
+        _set_secret_setting(KEY_ADMIN_API_KEY, "")
+    _touch_updated_at()
+
+
+def get_provider_model(provider: str | None = None) -> str:
+    p = normalize_provider(provider or get_active_provider())
+    meta = PROVIDERS[p]
+    saved = _get_setting(f"ai_provider_model_{p}", "").strip()
+    return saved or meta["default_model"]
+
+
+def set_provider_model(provider: str, model: str) -> str:
+    p = normalize_provider(provider)
+    clean = (model or "").strip() or PROVIDERS[p]["default_model"]
+    _set_setting(f"ai_provider_model_{p}", clean)
+    _touch_updated_at()
+    return clean
+
+
+def get_admin_api_key() -> str:
+    """کلیدِ ذخیره‌شدهٔ ادمین برای ارائه‌دهندهٔ فعال — یا رشتهٔ خالی."""
+    return get_provider_key(get_active_provider())
+
+
+def get_admin_key_updated_at() -> str:
+    return _get_setting(KEY_ADMIN_KEY_UPDATED_AT, "")
+
+
+def set_admin_api_key(key: str) -> None:
+    """ذخیرهٔ کلید جدید برای ارائه‌دهندهٔ فعال."""
+    set_provider_key(get_active_provider(), key)
+
+
+def clear_admin_api_key() -> None:
+    """پاک کردن کلید سفارشی ارائه‌دهندهٔ فعال."""
+    clear_provider_key(get_active_provider())
+
+
+def mask_key(key: str) -> str:
+    """نمایش ماسک‌شدهٔ کلید در پنل ادمین — rp_h5ra…7ak"""
+    k = (key or "").strip()
+    if not k:
+        return ""
+    if len(k) <= 10:
+        return k[:3] + "…"
+    return k[:7] + "…" + k[-4:]
+
+
+# ─── کشف خودکار مدل‌های سبک OpenRouter ──────────────────────────────────
+OR_LIGHTWEIGHT_PATTERNS = ("flash-lite", "mini", "8b", "gemini-2.0-flash", "gpt-4o-mini", "haiku")
+OR_MAX_PROMPT_PRICE = 0.000001  # per token
+_MODELS_CACHE: dict[str, tuple[float, list[dict]]] = {}
+_MODELS_CACHE_TTL = 600.0  # 10 دقیقه
+
+
+def suggest_model(provider: str | None = None) -> str:
+    """پیشنهاد مدل برای ارائه‌دهنده — برای openrouter از کشف خودکار،
+    در نبودِ کلید/شبکه همان default_model استاتیک."""
+    p = normalize_provider(provider or get_active_provider())
+    if p != "openrouter":
+        return get_provider_model(p)
+    cached = _MODELS_CACHE.get("openrouter")
+    if cached and cached[1]:
+        return cached[1][0].get("id") or PROVIDERS["openrouter"]["default_model"]
+    return get_provider_model(p)
+
+
+def fetch_openrouter_models(api_key: str, force_refresh: bool = False) -> list[dict]:
+    """GET {base}/models با کلید → فهرست مدل‌های سبک و ارزان، مرتب بر اساس نام.
+
+    فیلتر: id حاوی یکی از الگوهای سبک باشد و pricing.prompt صفر یا ≤ 1e-6.
+    کش درون‌حافظه‌ای ۱۰ دقیقه‌ای."""
+    now = time.time()
+    if not force_refresh:
+        cached = _MODELS_CACHE.get("openrouter")
+        if cached and now - cached[0] < _MODELS_CACHE_TTL:
+            return cached[1]
+
+    clean = (api_key or "").strip()
+    if not clean:
+        return []
+    base = PROVIDERS["openrouter"]["api_base"].rstrip("/")
+    req = urllib.request.Request(
+        f"{base}/models",
+        headers={
+            "Authorization": f"Bearer {clean}",
+            "Content-Type": "application/json",
+        },
+        method="GET",
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    out: list[dict] = []
+    for m in (data.get("data") or []):
+        mid = str(m.get("id") or "")
+        if not mid:
+            continue
+        if not any(pat in mid.lower() for pat in OR_LIGHTWEIGHT_PATTERNS):
+            continue
+        try:
+            prompt_price = float(((m.get("pricing") or {}).get("prompt")) or 0)
+        except (TypeError, ValueError):
+            prompt_price = 0.0
+        if prompt_price > OR_MAX_PROMPT_PRICE:
+            continue
+        out.append({
+            "id": mid,
+            "name": str(m.get("name") or mid),
+            "context_length": m.get("context_length"),
+            "prompt_price": prompt_price,
+        })
+    out.sort(key=lambda x: x["name"].lower())
+    _MODELS_CACHE["openrouter"] = (now, out)
+    return out
+
+
+def get_all_provider_configs() -> dict:
+    active = get_active_provider()
+    providers_out = {}
+    for pid, meta in PROVIDERS.items():
+        saved_key = get_provider_key(pid)
+        providers_out[pid] = {
+            "id": pid,
+            "label": meta["label"],
+            "api_base": meta["api_base"],
+            "default_model": meta["default_model"],
+            "models": list(meta["models"]),
+            "placeholder": meta["placeholder"],
+            "selected_model": get_provider_model(pid),
+            "has_key": bool(saved_key),
+            "masked_key": mask_key(saved_key),
+        }
+    return {
+        "active_provider": active,
+        "providers": providers_out,
+        "suggest_model": suggest_model(active),
+        "updated_at": get_admin_key_updated_at() or None,
+    }
+
+
+# ─── Blueprint: GET /api/admin/ai/models?provider=openrouter (ادمین) ─────
+def create_ai_settings_blueprint():
+    """بلوپرینت کوچک برای کشف مدل‌ها — در app.py رجیستر می‌شود.
+
+    snippet app.py:
+        from backend.ai_settings import create_ai_settings_blueprint
+        app.register_blueprint(create_ai_settings_blueprint())
+    """
+    from flask import Blueprint, jsonify, request
+
+    bp = Blueprint("ai_settings", __name__)
+
+    @bp.route("/api/admin/ai/models", methods=["GET"])
+    def admin_ai_models():
+        try:
+            from backend.challenges import is_admin_user
+
+            user_id = request.args.get("user_id", type=int)
+            if not user_id or not is_admin_user(user_id):
+                return jsonify({"success": False, "error": "فقط ادمین"}), 403
+            provider = (request.args.get("provider") or "openrouter").strip().lower()
+            if provider != "openrouter":
+                return jsonify({"success": False, "error": "کشف مدل فقط برای OpenRouter پشتیبانی می‌شود"}), 400
+            api_key = (request.args.get("api_key") or "").strip() or get_provider_key("openrouter")
+            force = request.args.get("refresh") in ("1", "true")
+            models = fetch_openrouter_models(api_key, force_refresh=force)
+            return jsonify({
+                "success": True,
+                "provider": "openrouter",
+                "count": len(models),
+                "models": models,
+                "suggest_model": models[0]["id"] if models else PROVIDERS["openrouter"]["default_model"],
+            })
+        except Exception as exc:
+            logger.warning("admin/ai/models failed: %s", exc, exc_info=True)
+            return jsonify({"success": False, "error": "کشف مدل‌های OpenRouter ناموفق بود"}), 502
+
+    return bp

@@ -1,0 +1,131 @@
+/* ═══════════════ راند ۴۴ — آزمون‌های من + بانک سوالات ادمین ═══════════════ */
+
+/* ── کارت آزمون در تاریخچه ── */
+.quiz-history-list { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
+.quiz-history-card { all: unset; cursor: pointer; display: block; border-radius: 14px; }
+.quiz-history-card:hover { filter: brightness(1.08); }
+.qhc-main {
+    display: flex; align-items: center; gap: 14px; padding: 14px 16px;
+    border-radius: 14px; border: 1px solid rgba(148, 163, 184, .25);
+    background: linear-gradient(135deg, rgba(99, 102, 241, .10), rgba(168, 85, 247, .06));
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+.quiz-history-card:hover .qhc-main { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.qhc-score { display: flex; flex-direction: column; align-items: center; min-width: 74px; gap: 2px; }
+.qhc-pct { font-size: 1.5rem; font-weight: 800; color: var(--sc, #10b981); }
+.qhc-score20 { font-size: .72rem; opacity: .8; }
+.qhc-info { flex: 1; min-width: 0; }
+.qhc-title { font-weight: 700; margin-bottom: 4px; }
+.qhc-meta { font-size: .8rem; opacity: .75; margin-bottom: 7px; }
+.qhc-bar { height: 6px; border-radius: 99px; background: rgba(148, 163, 184, .25); overflow: hidden; }
+.qhc-bar span { display: block; height: 100%; border-radius: 99px; transition: width .4s ease; }
+.qhc-go { font-size: .78rem; opacity: .65; white-space: nowrap; }
+.quiz-history-empty {
+    text-align: center; padding: 36px 16px; opacity: .8; line-height: 2;
+    border: 1px dashed rgba(148, 163, 184, .35); border-radius: 14px;
+}
+
+/* ── جزئیات آزمون ── */
+.quiz-history-back {
+    cursor: pointer; border: 1px solid rgba(148,163,184,.35); background: transparent;
+    color: inherit; padding: 7px 14px; border-radius: 10px; font: inherit; font-size: .85rem;
+    margin: 10px 0;
+}
+.quiz-history-back:hover { background: rgba(148, 163, 184, .12); }
+.qhd-summary {
+    display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, .25);
+    background: linear-gradient(135deg, rgba(99, 102, 241, .10), rgba(168, 85, 247, .06));
+    margin-bottom: 14px;
+}
+.qhd-sum-pct { font-size: 2.2rem; font-weight: 800; }
+.qhd-sum-title { font-weight: 700; margin-bottom: 4px; }
+.qhd-sum-meta { font-size: .82rem; opacity: .75; }
+.qhd-list { display: flex; flex-direction: column; gap: 10px; }
+.qhd-q { border-radius: 12px; padding: 12px 14px; border: 1px solid rgba(148,163,184,.22); }
+.qhd-q.qhd-ok { border-inline-start: 4px solid #10b981; }
+.qhd-q.qhd-bad { border-inline-start: 4px solid #ef4444; }
+.qhd-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.qhd-num { font-size: .8rem; font-weight: 700; opacity: .8; }
+.qhd-text { line-height: 1.9; margin-bottom: 8px; }
+.qhd-fig { margin: 8px 0; }
+.qhd-fig svg { max-width: 320px; height: auto; }
+.qhd-ans { display: flex; gap: 18px; flex-wrap: wrap; font-size: .85rem; margin-bottom: 6px; }
+.qhd-row span { opacity: .7; margin-inline-end: 6px; }
+.qhd-correct { color: #10b981; }
+.qhd-expl { font-size: .82rem; opacity: .85; background: rgba(148,163,184,.10); border-radius: 10px; padding: 8px 12px; line-height: 1.9; }
+
+/* ═══════════════ بانک سوالات ادمین ═══════════════ */
+.aqb { display: flex; flex-direction: column; gap: 12px; }
+.aqb-toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 12px; border-radius: 12px; border: 1px solid rgba(148,163,184,.25);
+}
+.aqb-toolbar input[type=search], .aqb-toolbar select, .aqb-toolbar input[type=number] {
+    background: rgba(148,163,184,.12); border: 1px solid rgba(148,163,184,.3);
+    color: inherit; border-radius: 9px; padding: 7px 10px; font: inherit; font-size: .82rem;
+}
+.aqb-toolbar input[type=search] { flex: 1; min-width: 160px; }
+.aqb-btn {
+    cursor: pointer; border: none; border-radius: 9px; padding: 8px 14px;
+    font: inherit; font-size: .82rem; font-weight: 700;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff;
+}
+.aqb-btn:hover { filter: brightness(1.1); }
+.aqb-btn--ghost { background: transparent; border: 1px solid rgba(148,163,184,.4); color: inherit; }
+.aqb-btn--danger { background: linear-gradient(135deg, #ef4444, #dc2626); }
+.aqb-count { font-size: .8rem; opacity: .7; }
+.aqb-list { display: flex; flex-direction: column; gap: 8px; }
+.aqb-card {
+    border: 1px solid rgba(148,163,184,.22); border-radius: 12px; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 8px;
+}
+.aqb-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .75rem; }
+.aqb-id { font-weight: 800; opacity: .6; }
+.aqb-chip {
+    padding: 2px 9px; border-radius: 99px; font-size: .7rem; font-weight: 700;
+    background: rgba(99,102,241,.18); border: 1px solid rgba(99,102,241,.3);
+}
+.aqb-chip--fig { background: rgba(16,185,129,.15); border-color: rgba(16,185,129,.4); }
+.aqb-chip--num { background: rgba(245,158,11,.15); border-color: rgba(245,158,11,.4); }
+.aqb-card-text { line-height: 1.9; font-size: .9rem; }
+.aqb-card-opts { display: flex; flex-wrap: wrap; gap: 6px; font-size: .78rem; }
+.aqb-opt {
+    padding: 3px 10px; border-radius: 8px; border: 1px solid rgba(148,163,184,.3);
+    background: rgba(148,163,184,.08); opacity: .85;
+}
+.aqb-opt--correct { border-color: #10b981; background: rgba(16,185,129,.18); font-weight: 700; opacity: 1; }
+.aqb-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.aqb-mini {
+    cursor: pointer; border: 1px solid rgba(148,163,184,.35); background: transparent;
+    color: inherit; border-radius: 8px; padding: 4px 11px; font: inherit; font-size: .74rem;
+}
+.aqb-mini:hover { background: rgba(148,163,184,.14); }
+.aqb-fig { margin: 6px 0; }
+.aqb-fig svg { max-width: 300px; height: auto; }
+.aqb-pager { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: .82rem; }
+.aqb-empty { text-align: center; padding: 30px; opacity: .75; border: 1px dashed rgba(148,163,184,.35); border-radius: 12px; }
+
+/* ── فرم افزودن/ویرایش سوال ── */
+.aqb-form {
+    display: flex; flex-direction: column; gap: 10px; padding: 16px;
+    border-radius: 12px; border: 1px solid rgba(99,102,241,.35);
+    background: rgba(99,102,241,.06);
+}
+.aqb-form h4 { margin: 0; }
+.aqb-form label { font-size: .78rem; opacity: .8; display: block; margin-bottom: 3px; }
+.aqb-form input, .aqb-form textarea, .aqb-form select {
+    width: 100%; box-sizing: border-box; background: rgba(148,163,184,.12);
+    border: 1px solid rgba(148,163,184,.3); color: inherit;
+    border-radius: 9px; padding: 8px 11px; font: inherit; font-size: .85rem;
+}
+.aqb-form textarea { min-height: 70px; resize: vertical; line-height: 1.8; }
+.aqb-opts-editor { display: flex; flex-direction: column; gap: 6px; }
+.aqb-opt-row { display: flex; gap: 6px; align-items: center; }
+.aqb-opt-row input[type=radio] { width: auto; }
+.aqb-form-actions { display: flex; gap: 8px; }
+@media (max-width: 640px) {
+    .qhc-main { flex-wrap: wrap; }
+    .aqb-toolbar { flex-direction: column; align-items: stretch; }
+    .aqb-toolbar input[type=search] { min-width: 0; }
+}

@@ -1,0 +1,248 @@
+/* =====================================================================
+   ui_fix.css — راند ۵۸: رفع باگ‌های ظاهری قاب مشترک (هدر، جستجو، عنوان صفحه، منو)
+   باید آخرین استایل در dashboard.html لود شود (بعد از polish.css).
+   فقط قواعد اصلاحی؛ هیچ فایل CSS موجودی تغییر نمی‌کند.
+   ===================================================================== */
+
+/* ---------- ۱) نوار پیشرفت XP نامرئی بود ----------
+   ultra.css پرشدن را absolute می‌کند ولی duo.css (که بعدش لود می‌شود)
+   position را relative می‌برد و چون span از نوع inline است عرض اثر نمی‌کند
+   و مستطیل ۰×۰ رندر می‌شود؛ نتیجه: «نوار خاکستری خالی». */
+.hud-xpbar__fill {
+    display: block;
+    position: absolute;
+    inset: 0;
+    height: 100%;
+}
+
+/* ---------- ۲) جستجوی سراسری: قرص خاکستری تیره و بی‌نشانه روی هدر کرم ---------- */
+#global-search-wrap { position: relative; }
+#global-search-wrap::before {
+    content: "🔍";
+    position: absolute;
+    inset-inline-end: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    line-height: 1;
+    opacity: .62;
+    pointer-events: none;
+    z-index: 1;
+}
+#global-search-input {
+    background: rgba(255, 255, 255, .9);
+    color: #0f172a;
+    border: 1px solid rgba(15, 23, 42, .14);
+    padding-inline: 14px 40px;
+    font-weight: 600;
+    text-align: right;          /* dir=auto روی ورودی خالی متن را چپ‌چین می‌کرد و روی آیکون می‌افتاد */
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
+}
+#global-search-input:focus {
+    background: #ffffff;
+    border-color: #58a700;
+    box-shadow: 0 0 0 3px rgba(88, 167, 0, .18);
+}
+#global-search-input::placeholder { color: rgba(15, 23, 42, .52); font-weight: 500; }
+html[data-theme="dark"] #global-search-input {
+    background: rgba(255, 255, 255, .1);
+    color: #f8fafc;
+    border-color: rgba(255, 255, 255, .18);
+}
+html[data-theme="dark"] #global-search-input:focus { background: rgba(255, 255, 255, .16); }
+html[data-theme="dark"] #global-search-input::placeholder { color: rgba(255, 255, 255, .55); }
+
+/* ---------- ۳) هم‌ترازی عمودی دکمه‌های نوار بالا ---------- */
+.topbar { align-items: center; }
+.topbar > .topbar-actions { margin: 0; }
+
+/* ---------- ۴) کارت عنوان صفحه: فشرده‌تر و دوستونه (سمت چپ خالی نماند) ---------- */
+.page-header {
+    position: relative;
+    padding: 16px 24px;
+    min-height: 0;
+}
+.page-header-copy .page-badge { margin-bottom: 8px; }
+
+@media (min-width: 860px) {
+    /* فقط ساختار استاندارد (نشان + عنوان + توضیح)؛ سرصفحه‌های سفارشی آزمون/اثبات/حل‌گر دست نمی‌خورند */
+    .page-header-copy:has(> .page-badge):has(> h1):has(> p) {
+        display: grid;
+        grid-template-columns: max-content minmax(120px, 1fr);
+        column-gap: 40px;
+        align-items: center;
+        flex: 1 1 auto;
+    }
+    .page-header-copy:has(> .page-badge) > .page-badge {
+        grid-area: 1 / 1;
+        justify-self: start;
+        margin: 0 0 8px;
+    }
+    .page-header-copy:has(> .page-badge) > h1 { grid-area: 2 / 1; margin: 0 0 4px; }
+    .page-header-copy:has(> .page-badge) > p { grid-area: 3 / 1; margin: 0; }
+    /* مسیر راهنما به انتهای چپ همان ردیف می‌رود تا ردیف پایین پر شود */
+    .page-header-copy:has(> .page-badge) > .page-breadcrumbs {
+        grid-area: 3 / 2;
+        justify-self: end;
+        align-self: end;
+        margin: 0;
+    }
+    /* صفحهٔ اصلی: بلوک خوش‌آمد به ستون چپ می‌رود و مثل یک بخش از همان کارت دیده می‌شود */
+    .page-header-copy:has(> .page-badge) > .welcome-inline {
+        grid-area: 1 / 2 / span 3;
+        justify-self: stretch;
+        align-self: stretch;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        margin: 0;
+        padding: 4px 0 4px 24px;
+        padding-inline-end: 24px;
+        border: 0;
+        border-inline-start: 1px solid rgba(0, 27, 82, .14);
+        background: none;
+        box-shadow: none;
+    }
+    html[data-theme="dark"] .page-header-copy:has(> .page-badge) > .welcome-inline {
+        border-inline-start-color: rgba(255, 255, 255, .18);
+    }
+    .page-header-copy > .welcome-inline h2 { margin: 0 0 4px; }
+    .page-header-copy > .welcome-inline .welcome-sub { margin: 0; }
+}
+
+/* ---------- ۵) موبایل: هدر کوتاه‌تر ---------- */
+@media (max-width: 760px) {
+    .page-header { padding: 12px 14px; margin-bottom: 10px; }
+    .page-header-copy > h1 { margin-bottom: 2px; }
+    .welcome-inline { margin-top: 6px; }
+    .welcome-inline h2 { font-size: 17px; margin: 0; }
+    .welcome-inline .welcome-sub { display: none; }
+    .hud-bar { padding: 4px 10px; }
+}
+
+/* ---------- ۶) منوی کنار: حالت فعال واضح، زیرنویس خواناتر ----------
+   duo.css با «.app .sidebar button.active !important» رنگ کرم/متن سبز را تحمیل می‌کند؛
+   برای همین ویژگی‌گزینی اینجا عمداً بلندتر است. */
+/* گرادیان کمی تیره‌تر از قبل: سفید روی #58cc02 فقط ۲٫۱:۱ کنتراست داشت؛
+   حالا هر دو سر گرادیان ≥۳:۱ هستند (آستانهٔ متن درشت/پررنگ). */
+html body .app .sidebar .menu-btn.active {
+    background: linear-gradient(135deg, #4fa62a, #3a8a1e) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 0 rgba(35, 74, 12, .5), inset 0 0 0 1px rgba(255, 255, 255, .2);
+}
+html body .app .sidebar .menu-btn.active:hover {
+    background: linear-gradient(135deg, #56b02f, #409423) !important;
+}
+html body .app .sidebar .menu-btn.active .menu-sub { color: rgba(255, 255, 255, .9) !important; opacity: 1; }
+.sidebar .menu-btn .menu-sub { font-size: 12px; opacity: .78; }
+.sidebar .menu-group-title { font-size: 12px; color: rgba(0, 27, 82, .72); }
+html[data-theme="dark"] .sidebar .menu-group-title { color: rgba(255, 255, 255, .6); }
+
+/* ---------- ۷) کارت‌ها از پس‌زمینهٔ سبز جدا شوند ---------- */
+:where(.app) .card {
+    background-color: rgba(255, 251, 241, .82);
+    border-color: rgba(255, 251, 241, .9);
+}
+html[data-theme="dark"] :where(.app) .card {
+    background-color: rgba(30, 41, 59, .82);
+}
+
+/* ---------- ۸) ماسکوت در موبایل کمی کوچک‌تر؛ حباب گفتگو باریک‌تر ---------- */
+@media (max-width: 760px) {
+    .hoosha-bubble { max-width: 210px; font-size: 13px; }
+}
+
+/* ---------- ۹) توضیح کارت‌های بازی با سه‌نقطه بریده می‌شد؛ دو خط شود ---------- */
+/* شناسهٔ صفحه برای ویژگی‌گزینی: games_hub.css در انتهای body لود می‌شود */
+#page-content .gh-pick__copy small {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+@media (max-width: 760px) {
+    /* در موبایل متن به سه خط نیاز دارد */
+    #page-content .gh-pick__copy small { -webkit-line-clamp: 3; }
+}
+
+/* ---------- ۱۰) «درباره ما»: در موبایل قاب لوگو ۶۰px است ولی تصویر ۷۲px می‌ماند
+   و از قاب بیرون می‌زند و روی نشان کنارش می‌افتد (به‌جا مانده از راند ۵۵) ---------- */
+.about-hero__logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.about-hero__logo img {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    object-fit: cover;
+}
+
+/* ---------- ۱۱) «درباره ما» در موبایل: چهار آمار به‌شکل ۳+۱ می‌نشست؛ شبکهٔ ۲×۲ ---------- */
+@media (max-width: 560px) {
+    .about-hero__stats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .about-stat {
+        min-width: 0;
+        padding: 10px 12px;
+        text-align: center;
+    }
+    .about-stat__val { font-size: 18px; }
+}
+
+/* ---------- ۱۲) چت: نشان وضعیت اتصال با «…» بریده می‌شد؛ دو خط شود ---------- */
+@media (max-width: 760px) {
+    #chat-status-banner {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        line-height: 1.45;
+        border-radius: 12px;
+        max-width: 100%;
+    }
+}
+
+/* ---------- ۱۲-ب) آزمون در موبایل: ردیف تنظیمات بدون شکستن عرض بود و بلوک
+   «منبع سوالات» (کمینه ۲۲۰px) ۳۸px از لبهٔ چپ صفحه بیرون می‌زد ---------- */
+@media (max-width: 760px) {
+    #page-content .quiz-settings-row {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    #page-content .quiz-setting-item,
+    #page-content .quiz-source-item {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+}
+
+/* ---------- ۱۳) صفحهٔ ورود: متن سفید روی سبز روشن کم‌کنتراست بود ---------- */
+.auth-card button:not(.secondary):not(.guest) {
+    background: linear-gradient(180deg, #4fb000 0%, #3b8f00 100%) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 0 #2f7300, 0 8px 18px rgba(59, 143, 0, .3) !important;
+}
+
+/* ---------- ۱۴) سرصفحهٔ سفارشی آزمون ۱۸۱px ارتفاع داشت (سایر صفحه‌ها ~۱۳۶px):
+   مسیر راهنما به ستون چپ همان ردیف می‌رود و فاصله‌ها جمع می‌شود ---------- */
+@media (min-width: 860px) {
+    #page-header .quiz-header-main {
+        display: grid;
+        grid-template-columns: max-content minmax(120px, 1fr);
+        column-gap: 40px;
+        align-items: center;
+    }
+    #page-header .quiz-header-main > .page-badge { grid-area: 1 / 1; justify-self: start; margin: 0 0 6px; }
+    #page-header .quiz-header-main > h1 { grid-area: 2 / 1; margin: 2px 0; }
+    #page-header .quiz-header-main > p { grid-area: 3 / 1; margin: 0; }
+    #page-header .quiz-header-main > .page-breadcrumbs { grid-area: 3 / 2; justify-self: end; align-self: end; margin: 0; }
+}

@@ -1,0 +1,668 @@
+/* زندگی‌نامه دانشمندان — Others sub-section */
+
+.others-module {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.others-subview[hidden] {
+    display: none !important;
+}
+
+.others-subview__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 4px;
+}
+
+.others-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    border-radius: 16px;
+    border: 1px solid rgba(var(--w), 0.22);
+    background: linear-gradient(135deg, rgba(var(--w), 0.12), rgba(var(--primary-rgb), 0.22));
+    color: #f8fafc;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.others-back-btn__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: rgba(var(--w), 0.14);
+    font-size: 16px;
+    line-height: 1;
+}
+
+.others-back-btn:hover {
+    background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.35), rgba(var(--primary-rgb), 0.5));
+    transform: translateX(4px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+/* Hero banner */
+.scientists-hero {
+    position: relative;
+    padding: 32px 28px;
+    border-radius: 24px;
+    border: 1px solid rgba(var(--w), 0.18);
+    background:
+        radial-gradient(ellipse 80% 60% at 20% 0%, rgba(56, 189, 248, 0.22), transparent 55%),
+        radial-gradient(ellipse 70% 50% at 85% 100%, rgba(167, 139, 250, 0.2), transparent 50%),
+        linear-gradient(135deg, rgba(var(--w), 0.1) 0%, rgba(var(--primary-rgb), 0.22) 100%);
+    text-align: center;
+    overflow: hidden;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+}
+
+.scientists-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(var(--w), 0.04), transparent);
+    pointer-events: none;
+}
+
+.scientists-hero__icon {
+    font-size: 56px;
+    display: block;
+    margin-bottom: 14px;
+    filter: drop-shadow(0 4px 16px rgba(56, 189, 248, 0.35));
+    animation: scientistHeroFloat 4s ease-in-out infinite;
+}
+
+@keyframes scientistHeroFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+}
+
+.scientists-hero h2 {
+    margin: 0 0 10px;
+    font-size: 26px;
+    color: #f8fafc;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+}
+
+.scientists-hero p {
+    margin: 0;
+    color: rgba(var(--w), 0.78);
+    line-height: 1.85;
+    max-width: 560px;
+    margin-inline: auto;
+    font-size: 15px;
+}
+
+/* Grid & cards */
+.scientists-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 20px;
+}
+
+.scientist-card {
+    --card-accent: #38bdf8;
+    --card-accent-soft: rgba(56, 189, 248, 0.28);
+    --card-glow: rgba(56, 189, 248, 0.35);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: 22px;
+    border: 1px solid rgba(var(--w), 0.16);
+    background: linear-gradient(165deg, rgba(var(--w), 0.1) 0%, rgba(var(--w), 0.04) 100%);
+    overflow: hidden;
+    cursor: pointer;
+    text-align: right;
+    font-family: inherit;
+    color: inherit;
+    transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+}
+
+.scientist-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--card-accent), transparent 80%);
+    z-index: 1;
+}
+
+.scientist-card[data-accent="sky"] {
+    --card-accent: #38bdf8;
+    --card-accent-soft: rgba(56, 189, 248, 0.3);
+    --card-glow: rgba(56, 189, 248, 0.4);
+}
+
+.scientist-card[data-accent="amber"] {
+    --card-accent: #fbbf24;
+    --card-accent-soft: rgba(251, 191, 36, 0.3);
+    --card-glow: rgba(251, 191, 36, 0.38);
+}
+
+.scientist-card[data-accent="emerald"] {
+    --card-accent: #34d399;
+    --card-accent-soft: rgba(52, 211, 153, 0.3);
+    --card-glow: rgba(52, 211, 153, 0.38);
+}
+
+.scientist-card[data-accent="violet"] {
+    --card-accent: #a78bfa;
+    --card-accent-soft: rgba(167, 139, 250, 0.3);
+    --card-glow: rgba(167, 139, 250, 0.4);
+}
+
+.scientist-card[data-accent="rose"] {
+    --card-accent: #fb7185;
+    --card-accent-soft: rgba(251, 113, 133, 0.3);
+    --card-glow: rgba(251, 113, 133, 0.38);
+}
+
+.scientist-card[data-accent="teal"] {
+    --card-accent: #2dd4bf;
+    --card-accent-soft: rgba(45, 212, 191, 0.3);
+    --card-glow: rgba(45, 212, 191, 0.38);
+}
+
+.scientist-card:hover {
+    transform: translateY(-8px) scale(1.01);
+    border-color: var(--card-accent);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.28), 0 0 32px var(--card-glow);
+}
+
+.scientist-card__photo-wrap {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    background: linear-gradient(160deg, var(--card-accent-soft), rgba(63, 107, 153, 0.45));
+    overflow: hidden;
+}
+
+.scientist-card__photo-wrap::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.45) 0%, transparent 45%);
+    pointer-events: none;
+}
+
+.scientist-card__photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.4s ease;
+}
+
+.scientist-card:hover .scientist-card__photo {
+    transform: scale(1.06);
+}
+
+.scientist-card__photo-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 64px;
+    opacity: 0.85;
+}
+
+.scientist-card__body {
+    padding: 16px 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: rgba(0, 0, 0, 0.12);
+}
+
+.scientist-card__name {
+    font-size: 18px;
+    font-weight: 800;
+    color: #f8fafc;
+    line-height: 1.4;
+}
+
+.scientist-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.scientist-tag {
+    display: inline-block;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(var(--primary-rgb), 0.28);
+    color: #e0f2fe;
+    border: 1px solid rgba(var(--w), 0.14);
+}
+
+.scientist-tag--era {
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.35), rgba(245, 158, 11, 0.25));
+    color: #fef3c7;
+    border-color: rgba(251, 191, 36, 0.35);
+}
+
+.scientist-tag--field {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.35), rgba(14, 165, 233, 0.25));
+    color: #e0f2fe;
+    border-color: rgba(56, 189, 248, 0.35);
+}
+
+.scientist-card__teaser {
+    font-size: 13px;
+    line-height: 1.7;
+    color: rgba(var(--w), 0.62);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.scientists-empty {
+    padding: 36px 24px;
+    border-radius: 20px;
+    border: 1px dashed rgba(var(--w), 0.22);
+    background: rgba(var(--w), 0.04);
+    text-align: center;
+}
+
+.scientists-empty__icon {
+    font-size: 44px;
+    margin-bottom: 12px;
+    opacity: 0.7;
+}
+
+.scientists-empty h3 {
+    margin: 0 0 8px;
+    color: #f1f5f9;
+    font-size: 18px;
+}
+
+.scientists-empty p {
+    margin: 0;
+    color: rgba(var(--w), 0.55);
+    line-height: 1.7;
+    font-size: 14px;
+}
+
+/* Latin / English text in bios */
+.scientist-latin {
+    font-family: var(--font-en);
+    font-style: normal;
+    letter-spacing: 0.01em;
+}
+
+/* Detail modal */
+.scientist-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(9, 30, 55, 0.78);
+    backdrop-filter: blur(10px);
+    animation: scientistModalIn 0.25s ease;
+}
+
+.scientist-modal[hidden] {
+    display: none !important;
+}
+
+@keyframes scientistModalIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.scientist-modal__panel {
+    position: relative;
+    width: min(800px, 100%);
+    max-height: min(90vh, 920px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border-radius: 26px;
+    border: 1px solid rgba(var(--w), 0.2);
+    background: linear-gradient(165deg, #1a3354 0%, #0d1f38 55%, #0a1628 100%);
+    box-shadow:
+        0 28px 72px rgba(0, 0, 0, 0.5),
+        0 0 0 1px rgba(var(--w), 0.06) inset;
+    animation: scientistPanelIn 0.3s ease;
+}
+
+.scientist-modal__topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 22px;
+    border-bottom: 1px solid rgba(var(--w), 0.12);
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.12));
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex-wrap: wrap;
+}
+
+.scientist-modal__tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.scientist-modal__tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(var(--w), 0.2);
+    background: rgba(var(--w), 0.08);
+    color: #f8fafc;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s, border-color 0.2s;
+}
+
+.scientist-modal__tool:hover {
+    background: rgba(56, 189, 248, 0.28);
+    border-color: rgba(56, 189, 248, 0.45);
+    transform: translateY(-1px);
+}
+
+.scientist-modal__tool--zoom-label {
+    min-width: 52px;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+}
+
+.scientist-modal__tool--fs[aria-pressed="true"] {
+    background: rgba(56, 189, 248, 0.35);
+    border-color: rgba(56, 189, 248, 0.55);
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+}
+
+.scientist-modal__panel--reader {
+    width: min(96vw, 1100px);
+    max-height: 96vh;
+    border-radius: 18px;
+}
+
+.scientist-modal__panel--reader .scientist-modal__hero {
+    grid-template-columns: 140px 1fr;
+    padding: 16px 20px 12px;
+}
+
+.scientist-modal__panel--reader .scientist-modal__photo-wrap {
+    max-width: 140px;
+}
+
+.scientist-modal__panel--reader .scientist-modal__footer {
+    display: none;
+}
+
+.scientist-modal:has(.scientist-modal__panel--reader) {
+    padding: 12px;
+    align-items: stretch;
+}
+
+.scientist-modal__topbar-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    color: #f8fafc;
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#scientist-modal-content {
+    overflow: auto;
+    flex: 1;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(56, 189, 248, 0.45) rgba(var(--w), 0.06);
+}
+
+#scientist-modal-content::-webkit-scrollbar {
+    width: 8px;
+}
+
+#scientist-modal-content::-webkit-scrollbar-track {
+    background: rgba(var(--w), 0.04);
+}
+
+#scientist-modal-content::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.4);
+    border-radius: 999px;
+}
+
+.scientist-modal__footer {
+    padding: 14px 20px 18px;
+    border-top: 1px solid rgba(var(--w), 0.12);
+    background: rgba(0, 0, 0, 0.22);
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+}
+
+.scientist-modal__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(var(--w), 0.24);
+    background: rgba(var(--w), 0.1);
+    color: rgb(var(--w));
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+    flex-shrink: 0;
+}
+
+.scientist-modal__close-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: rgba(220, 38, 38, 0.35);
+    font-size: 14px;
+    line-height: 1;
+}
+
+.scientist-modal__close:hover {
+    background: rgba(var(--primary-rgb), 0.45);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.scientist-modal__close--footer {
+    width: 100%;
+    padding: 14px 18px;
+    font-size: 15px;
+    background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.35), rgba(var(--primary-rgb), 0.55));
+}
+
+.scientist-modal__close-icon--soft {
+    background: rgba(var(--w), 0.16);
+}
+
+.scientist-modal__close--footer:hover {
+    background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.5), rgba(var(--primary-rgb), 0.72));
+}
+
+@keyframes scientistPanelIn {
+    from { opacity: 0; transform: translateY(16px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Modal hero with accent */
+.scientist-modal__hero {
+    --card-accent: #38bdf8;
+    --card-accent-soft: rgba(56, 189, 248, 0.35);
+    display: grid;
+    grid-template-columns: 190px 1fr;
+    gap: 20px;
+    padding: 24px 26px 20px;
+    border-bottom: 1px solid rgba(var(--w), 0.1);
+    background:
+        radial-gradient(ellipse 60% 80% at 0% 50%, var(--card-accent-soft), transparent 70%),
+        rgba(0, 0, 0, 0.08);
+}
+
+.scientist-modal__hero[data-accent="sky"] { --card-accent: #38bdf8; --card-accent-soft: rgba(56, 189, 248, 0.35); }
+.scientist-modal__hero[data-accent="amber"] { --card-accent: #fbbf24; --card-accent-soft: rgba(251, 191, 36, 0.32); }
+.scientist-modal__hero[data-accent="emerald"] { --card-accent: #34d399; --card-accent-soft: rgba(52, 211, 153, 0.32); }
+.scientist-modal__hero[data-accent="violet"] { --card-accent: #a78bfa; --card-accent-soft: rgba(167, 139, 250, 0.35); }
+.scientist-modal__hero[data-accent="rose"] { --card-accent: #fb7185; --card-accent-soft: rgba(251, 113, 133, 0.32); }
+.scientist-modal__hero[data-accent="teal"] { --card-accent: #2dd4bf; --card-accent-soft: rgba(45, 212, 191, 0.32); }
+
+.scientist-modal__photo-wrap {
+    border-radius: 20px;
+    overflow: hidden;
+    aspect-ratio: 4 / 5;
+    background: var(--card-accent-soft);
+    border: 3px solid var(--card-accent);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3), 0 0 24px var(--card-accent-soft);
+}
+
+.scientist-modal__photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.scientist-modal__photo-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 72px;
+}
+
+.scientist-modal__info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+}
+
+.scientist-modal__info h2 {
+    margin: 0 0 12px;
+    font-size: 26px;
+    color: #f8fafc;
+}
+
+/* Bio content */
+.scientist-modal__bio {
+    --card-accent: #38bdf8;
+    --bio-zoom: 1;
+    padding: 24px 26px 32px;
+    color: rgba(var(--w), 0.9);
+    line-height: 2;
+    font-size: 15px;
+    text-align: justify;
+    zoom: var(--bio-zoom, 1);
+    background:
+        linear-gradient(180deg, rgba(var(--w), 0.04) 0%, transparent 12%),
+        rgba(var(--w), 0.02);
+}
+
+.scientist-modal__bio[data-accent="sky"] { --card-accent: #38bdf8; }
+.scientist-modal__bio[data-accent="amber"] { --card-accent: #fbbf24; }
+.scientist-modal__bio[data-accent="emerald"] { --card-accent: #34d399; }
+.scientist-modal__bio[data-accent="violet"] { --card-accent: #a78bfa; }
+.scientist-modal__bio[data-accent="rose"] { --card-accent: #fb7185; }
+.scientist-modal__bio[data-accent="teal"] { --card-accent: #2dd4bf; }
+
+.scientist-bio__para {
+    margin: 0 0 14px;
+    padding: 0;
+    font-size: 15px;
+    line-height: 2;
+}
+
+.scientist-bio__para:last-child {
+    margin-bottom: 0;
+}
+
+.scientist-bio__section {
+    margin: 22px 0 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border-right: 4px solid var(--card-accent);
+    background: rgba(var(--w), 0.06);
+    font-size: 16px;
+    font-weight: 800;
+    color: #f1f5f9;
+    line-height: 1.6;
+}
+
+.scientist-bio__section:first-child {
+    margin-top: 0;
+}
+
+@media (max-width: 640px) {
+    .scientist-modal__topbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .scientist-modal__tools {
+        justify-content: center;
+        order: 3;
+        width: 100%;
+    }
+
+    .scientist-modal__close {
+        align-self: flex-end;
+    }
+
+    .scientist-modal__hero {
+        grid-template-columns: 1fr;
+        text-align: center;
+    }
+
+    .scientist-modal__photo-wrap {
+        max-width: 200px;
+        margin-inline: auto;
+    }
+
+    .scientist-modal__info .scientist-card__meta {
+        justify-content: center;
+    }
+
+    .scientist-modal__info .scientist-tag {
+        margin-inline: 3px;
+    }
+}

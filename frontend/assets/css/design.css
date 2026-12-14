@@ -1,0 +1,313 @@
+/* ═══════════════════════════════════════════════════════════════════
+   design.css — نسخه ۴.۰ «لایهٔ طراحی حرفه‌ای دوئولینگو»
+   روی همهٔ لایه‌های قبلی سوار می‌شود (آخرین لایه = برندهٔ تساوی‌ها).
+   همهٔ رنگ‌ها از توکن‌هایی می‌آیند که design.js (جاوااسکریپت) ساخته است.
+   ① کارت‌های حرفه‌ای توپُر با لبهٔ سه‌بعدی + اسپات‌لایت + ری‌ویل پله‌ای
+   ② پرس فنری دکمه‌ها + حلقهٔ فوکوس + شیمر
+   ③ اسکرول‌بار، انتخاب متن، ورودی‌ها — همه هم‌تم
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── ① کارت حرفه‌ای v4 — کادر تمیز، لبهٔ دوبعدی، سایهٔ لایه‌ای ─────── */
+body.duo4 .card {
+    position: relative;
+    overflow: hidden;
+    background: var(--duo4-card-bg, rgba(var(--w), 0.95));
+    color: var(--duo4-card-fg, #2b2f33);
+    border: 2px solid var(--duo4-card-border, rgba(122, 182, 72, 0.16));
+    border-radius: 20px;
+    backdrop-filter: none;
+    text-shadow: none;
+    box-shadow: var(--duo4-card-shadow, 0 1px 2px rgba(20, 40, 60, 0.07));
+    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+                box-shadow 0.22s ease,
+                border-color 0.22s ease,
+                background 0.3s ease;
+    cursor: pointer;
+}
+
+/* اسپات‌لایت نرم دنبال‌کنندهٔ ماوس — جلوهٔ حرفه‌ای */
+body.duo4 .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(560px circle at var(--mx, 50%) var(--my, 50%),
+                var(--duo4-spot, rgba(122, 182, 72, 0.09)), transparent 46%);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    pointer-events: none;
+    z-index: 0;
+}
+body.duo4 .card:hover::before { opacity: 1; }
+
+/* لبهٔ پایین سه‌بعدی دوئولینگویی — حس فشردنی
+   (روی کارت‌های قفل‌شده اعمال نمی‌شود تا روکش 🔒 سالم بماند) */
+body.duo4 .card:not(.locked)::after {
+    content: '';
+    position: absolute;
+    top: auto;
+    width: auto;
+    right: 12px; left: 12px; bottom: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--duo4-card-edge, rgba(0, 0, 0, 0.14));
+    opacity: 0.9;
+    pointer-events: none;
+    transition: height 0.2s ease, opacity 0.2s ease;
+}
+body.duo4 .card:hover::after { height: 5px; }
+
+/* هاور — با انتخابگر .app هم مجدداً تأیید می‌شود تا از قوانین قدیمی قوی‌تر بماند */
+body.duo4 .card:hover,
+body.duo4 .app .card:hover {
+    transform: translateY(-3px);
+    border-color: var(--duo4-card-border-h, rgba(122, 182, 72, 0.34));
+    box-shadow: var(--duo4-card-shadow-h, 0 2px 4px rgba(20, 40, 60, 0.08));
+    animation: none;
+}
+body.duo4 .card:active,
+body.duo4 .app .card:active {
+    transform: translateY(0) scale(0.995);
+    transition-duration: 0.08s;
+}
+
+/* متن داخل کارت توپُر — هم‌تراز با پس‌زمینهٔ جدید */
+body.duo4 .card,
+body.duo4 .card .card-title,
+body.duo4 .home-chapters-grid .card-chapter {
+    color: var(--duo4-card-fg, #2b2f33);
+}
+body.duo4 .home-chapters-grid .card-chapter {
+    color: var(--duo4-card-fg-soft, rgba(43, 47, 51, 0.72));
+    font-weight: 700;
+}
+body.duo4 .card small,
+body.duo4 .card .muted,
+body.duo4 .card p {
+    color: var(--duo4-card-fg-soft, rgba(43, 47, 51, 0.75));
+}
+body.duo4 .card a {
+    color: var(--palette-navy, #3f6b25);
+    font-weight: 700;
+    text-decoration: none;
+    border-bottom: 2px dotted rgba(var(--palette-15-rgb), 0.45);
+}
+body.duo4 .card a:hover { border-bottom-style: solid; }
+[data-theme="dark"] body.duo4 .card a {
+    color: var(--palette-lighter, #aed49c);
+}
+
+/* کارت قفل‌شده — محو و بی‌اثر */
+body.duo4 .grid .card.locked {
+    filter: saturate(0.55) opacity(0.85);
+}
+body.duo4 .grid .card.locked::before { opacity: 0; }
+
+/* ── ② ری‌ویل پله‌ای کادرها ──────────────────────────────────────── */
+body.duo4 .card.duo4-in,
+body.duo4 .duo4-in {
+    animation: duo4Rise 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    animation-delay: calc(var(--i, 0) * 60ms);
+}
+@keyframes duo4Rise {
+    from { opacity: 0; transform: translateY(16px) scale(0.985); }
+    to   { opacity: 1; transform: translateY(0)    scale(1); }
+}
+
+/* ── ③ پرس فنری دکمه‌ها — حس فیزیکی دوئولینگو ────────────────────── */
+body.duo4 .menu-btn,
+body.duo4 .icon-btn,
+body.duo4 .home-quick-btn,
+body.duo4 .quiz-option-btn {
+    transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1),
+                box-shadow 0.14s ease,
+                background 0.2s ease,
+                border-color 0.2s ease,
+                filter 0.2s ease;
+}
+body.duo4 .menu-btn:active,
+body.duo4 .icon-btn:active,
+body.duo4 .home-quick-btn:active,
+body.duo4 .quiz-option-btn:active {
+    transform: translateY(2px) scale(0.985);
+}
+
+/* دکمهٔ مغناطیسی — JS transform می‌دهد؛ اینجا نرمی‌اش را تعیین می‌کنیم */
+body.duo4 .duo4-magnet-on {
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.2s ease, background 0.2s ease;
+    will-change: transform;
+    z-index: 2;
+}
+
+/* ── ④ شیمر روی دکمهٔ فعال سایدبار و دکمه‌های دسترسی سریع ────────── */
+body.duo4 .sidebar button.active {
+    position: relative;
+    overflow: hidden;
+}
+body.duo4 .sidebar button.active::after {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 46%;
+    right: -60%;
+    background: linear-gradient(105deg, transparent, rgba(var(--w), 0.35), transparent);
+    transform: skewX(-18deg);
+    animation: duo4Sheen 4.8s ease-in-out infinite;
+    pointer-events: none;
+}
+@keyframes duo4Sheen {
+    0%, 55%  { right: -60%; }
+    75%, 100% { right: 130%; }
+}
+
+/* نوار پیشرفت — گرد، گرادیانی، شیمردار */
+body.duo4 .progress-bar {
+    position: relative;
+    overflow: hidden;
+    border-radius: 999px;
+}
+body.duo4 .progress-bar > * {
+    background-image: linear-gradient(90deg,
+        var(--palette-deep, #69a63e), var(--palette-15, #7ab648) 60%, var(--palette-light, #92c767));
+    background-size: 200% 100%;
+    animation: duo4BarFlow 3.2s linear infinite;
+}
+@keyframes duo4BarFlow {
+    from { background-position: 0% 0; }
+    to   { background-position: -200% 0; }
+}
+
+/* ── ۵ حلقهٔ فوکوس حرفه‌ای (دسترس‌پذیری + زیبایی) ────────────────── */
+body.duo4 :focus-visible {
+    outline: 3px solid rgba(var(--palette-15-rgb), 0.65);
+    outline-offset: 2px;
+    border-radius: 10px;
+}
+
+/* ورودی‌ها — هم‌تم با پالت */
+body.duo4 input:focus,
+body.duo4 textarea:focus,
+body.duo4 select:focus {
+    border-color: var(--palette-15, #7ab648) !important;
+    box-shadow: 0 0 0 4px rgba(var(--palette-15-rgb), 0.18) !important;
+}
+
+/* ── ۶ اسکرول‌بار هم‌تم ──────────────────────────────────────────── */
+body.duo4 ::-webkit-scrollbar { width: 12px; height: 12px; }
+body.duo4 ::-webkit-scrollbar-track { background: transparent; }
+body.duo4 ::-webkit-scrollbar-thumb {
+    background: rgba(var(--palette-15-rgb), 0.45);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+}
+body.duo4 ::-webkit-scrollbar-thumb:hover {
+    background: rgba(var(--palette-15-rgb), 0.68);
+    background-clip: padding-box;
+    border: 3px solid transparent;
+}
+
+/* انتخاب متن هم‌تم */
+body.duo4 ::selection {
+    background: rgba(var(--palette-15-rgb), 0.35);
+}
+
+/* ── ۷ تیترهای صفحهٔ خانه — گرادیان متنی لوکس ────────────────────── */
+body.duo4 .home-quick-access-title,
+body.duo4 .home-grade-title {
+    background: linear-gradient(180deg, rgb(var(--w)) 20%, var(--palette-lighter, #aed98a) 95%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.18));
+}
+
+/* ── ۸ کادرهای دسترسی سریع — هم‌خانوادهٔ کارت‌ها ─────────────────── */
+body.duo4 .home-quick-btn {
+    border: 2px solid rgba(var(--w), 0.35);
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.14), 0 10px 22px -12px rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(10px);
+}
+body.duo4 .home-quick-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 7px 0 rgba(0, 0, 0, 0.15), 0 16px 30px -12px rgba(0, 0, 0, 0.45);
+}
+body.duo4 .home-chapter-card {
+    border: 2px solid rgba(var(--w), 0.35);
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.13);
+}
+
+/* ── ۸الف سایدبار — دکمه‌های خوانا و حرفه‌ای (کنتراست بالا) ───────── */
+body.duo4 .sidebar button {
+    background: rgba(var(--w), 0.38);
+    color: var(--palette-navy, #3f6b25);
+    box-shadow: inset 0 0 0 2px rgba(var(--w), 0.28);
+}
+body.duo4 .sidebar button:hover {
+    background: rgba(var(--w), 0.62);
+    color: var(--palette-deeper, #5b9635);
+}
+body.duo4 .sidebar button.disabled {
+    background: rgba(120, 130, 140, 0.20);
+    color: rgba(70, 82, 92, 0.72);
+    box-shadow: none;
+}
+[data-theme="dark"] body.duo4 .sidebar button {
+    background: rgba(var(--w), 0.10);
+    color: #f2f6f8;
+    box-shadow: inset 0 0 0 2px rgba(var(--w), 0.12);
+}
+[data-theme="dark"] body.duo4 .sidebar button:hover {
+    background: rgba(var(--w), 0.20);
+    color: rgb(var(--w));
+}
+
+/* ── ۹ حالت تیره: اثبات دوبارهٔ کارت توپُر تیره (بر قوانین قدیمی) ── */
+[data-theme="dark"] body.duo4 .card,
+[data-theme="dark"] body.duo4 .app .card {
+    background: var(--duo4-card-bg, rgba(34, 52, 60, 0.94));
+    color: var(--duo4-card-fg, #eef4f6);
+    border-color: var(--duo4-card-border, rgba(174, 212, 156, 0.16));
+    backdrop-filter: none;
+    text-shadow: none;
+    box-shadow: var(--duo4-card-shadow, 0 1px 2px rgba(0, 0, 0, 0.28));
+}
+[data-theme="dark"] body.duo4 .card:hover,
+[data-theme="dark"] body.duo4 .app .card:hover {
+    background: var(--duo4-card-bg, rgba(34, 52, 60, 0.94));
+    border-color: var(--duo4-card-border-h, rgba(174, 212, 156, 0.34));
+    box-shadow: var(--duo4-card-shadow-h, 0 2px 4px rgba(0, 0, 0, 0.30));
+}
+[data-theme="dark"] body.duo4 .card::after {
+    opacity: 0.55;
+}
+[data-theme="dark"] body.duo4 .card small,
+[data-theme="dark"] body.duo4 .card .muted,
+[data-theme="dark"] body.duo4 .card p,
+[data-theme="dark"] body.duo4 .home-chapters-grid .card-chapter {
+    color: var(--duo4-card-fg-soft, rgba(238, 244, 246, 0.75));
+}
+
+/* ── ۱۰ احترام به کاهش حرکت ─────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    body.duo4 .card,
+    body.duo4 .card::before,
+    body.duo4 .card::after,
+    body.duo4 .menu-btn,
+    body.duo4 .icon-btn,
+    body.duo4 .home-quick-btn,
+    body.duo4 .quiz-option-btn,
+    body.duo4 .sidebar button.active::after,
+    body.duo4 .progress-bar > * {
+        animation: none !important;
+        transition: none !important;
+        transform: none !important;
+    }
+    body.duo4 .duo4-in { animation: none !important; opacity: 1; }
+}
+
+/* چاپ — کارت‌ها بدون سایه */
+@media print {
+    body.duo4 .card { box-shadow: none; border-color: #ccc; }
+}

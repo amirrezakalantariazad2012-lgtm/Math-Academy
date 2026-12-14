@@ -1,0 +1,83 @@
+/* features_extra.css — استایل‌های افزودهٔ راند ۴۴ (تکالیف با فایل، نظارت گفت‌وگو، تور راهنما) */
+
+/* تکالیف: پیوست دانش‌آموز */
+.tt-file{margin-top:10px}
+.tt-file-btn{display:block;padding:10px 12px;border:2px dashed var(--border,#8b8ba7);border-radius:12px;cursor:pointer;font-weight:700;text-align:center;font-size:.9rem}
+.tt-file-btn:hover{background:rgba(99,102,241,.08)}
+.tt-file-preview{display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px 10px;border-radius:12px;background:rgba(99,102,241,.1);font-size:.85rem}
+.tt-thumb{width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid #0002}
+.tt-file-remove{margin-inline-start:auto;border:0;background:#ef4444;color:#fff;border-radius:50%;width:26px;height:26px;cursor:pointer}
+.tt-file-done{margin-top:8px;font-size:.88rem}
+.tt-feedback{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(34,197,94,.12);border-inline-start:4px solid #22c55e;font-size:.9rem}
+.tt-feedback--bad{background:rgba(239,68,68,.12);border-inline-start-color:#ef4444}
+.tt-score{display:inline-block;margin-inline-start:8px;font-weight:800;color:#16a34a}
+.tt-status-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.tt-status{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;font-size:.8rem;font-weight:800}
+.tts-review{background:#fef3c7;color:#92400e}
+.tts-ok{background:#dcfce7;color:#166534}
+.tts-bad{background:#fee2e2;color:#991b1b}
+.tts-late{background:#ffedd5;color:#9a3412}
+.tts-rework{background:#ede9fe;color:#5b21b6}
+.tt-done{color:#f59e0b;font-weight:800;font-size:.85rem}
+.tt-hint{opacity:.8;font-size:.8rem}
+.tt-card.is-done{opacity:.92}
+.tt-due{display:flex;flex-direction:column;gap:4px;font-size:.82rem;font-weight:700}
+.tt-due input{padding:8px 10px;border-radius:10px;border:1px solid var(--border,#8b8ba7);background:inherit;color:inherit}
+.tt-file-label{display:block;margin:8px 0;font-size:.85rem;font-weight:700}
+.tt-pending{color:#b45309;font-weight:800}
+.tt-btn.ghost{background:transparent;border:1px solid var(--border,#8b8ba7);color:inherit}
+.tt-btn.danger{background:#ef4444;color:#fff}
+.tt-btn--outline{background:transparent;border:1px solid currentColor;color:inherit;font-size:.85rem;padding:6px 12px}
+
+/* مودال بررسی تحویل‌ها */
+.tp-modal{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:12px}
+.tp-modal__backdrop{position:absolute;inset:0;background:rgba(15,23,42,.6)}
+.tp-modal__panel{position:relative;width:min(760px,100%);max-height:90vh;display:flex;flex-direction:column;background:var(--card,#1f2937);color:inherit;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.tp-modal__head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #8884}
+.tp-modal__close{border:0;background:transparent;color:inherit;font-size:1.2rem;cursor:pointer}
+.tp-modal__body{overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.tp-sub{padding:12px;border-radius:14px;border:1px solid #8883}
+.tp-sub--ok{border-color:#22c55e}
+.tp-sub--bad{border-color:#ef4444}
+.tp-sub__head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tp-sub__answer{margin-top:8px;white-space:pre-wrap;font-size:.95rem}
+.tp-sub__xp{color:#f59e0b;font-weight:700}
+.tp-review{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.tp-review input{padding:8px 10px;border-radius:10px;border:1px solid var(--border,#8b8ba7);background:inherit;color:inherit}
+.tp-review input[type=text]{flex:1;min-width:200px}
+.tp-review__score{display:flex;flex-direction:column;font-size:.8rem;font-weight:700}
+.tp-review__score input{width:110px}
+.tp-review__btns{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.tt-history summary{cursor:pointer;font-size:.82rem;opacity:.8}
+.tt-file-link{display:inline-block;margin-top:6px;font-size:.88rem;font-weight:700}
+
+/* گفت‌وگوی دانش‌آموزان */
+.soc-notice{margin:8px 0;padding:8px 12px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:.85rem;font-weight:700}
+.soc-msg.is-deleted{opacity:.6}
+.soc-msg.is-deleted .soc-msg__text{text-decoration:line-through;color:#b91c1c}
+.soc-msg__meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.soc-report-btn{border:0;background:transparent;cursor:pointer;font-size:.78rem;font-weight:700;color:#b45309}
+.soc-report-btn:hover{text-decoration:underline}
+.soc-msg__actions{display:flex;gap:4px;margin-inline-start:auto}
+.soc-msg__actions button{font-size:.75rem;padding:3px 8px;border-radius:8px;border:1px solid #8884;background:transparent;color:inherit;cursor:pointer}
+.soc-mod-bar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.soc-mod-bar input,.soc-mod-bar select{padding:8px 10px;border-radius:10px;border:1px solid var(--border,#8b8ba7);background:inherit;color:inherit}
+.soc-mute-list{margin:8px 0;padding:8px 12px;border-radius:12px;background:rgba(239,68,68,.12);font-size:.85rem}
+
+/* تور راهنما روی موبایل */
+@media (max-width: 640px){
+    .onb-card.is-docked{
+        position:fixed !important;
+        left:8px !important;
+        right:8px;
+        width:auto !important;
+        bottom:76px;
+        top:auto !important;
+        max-height:42vh;
+        overflow:auto;
+    }
+}
+
+/* نام کاربری در پروفایل */
+.prf-username-row{display:flex;gap:8px;align-items:center}
+.prf-username-hint{font-size:.78rem;opacity:.75}

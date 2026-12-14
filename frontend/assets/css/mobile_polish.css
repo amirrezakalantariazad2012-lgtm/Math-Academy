@@ -1,0 +1,120 @@
+/* mobile_polish.css — راند ۵۴: صیقل ظاهری روی گوشی.
+   این فایل باید «آخرین» فایل استایل در index.html لود شود تا روی قواعد
+   mobile.css (که اول لود می‌شود) و بقیهٔ شیت‌ها بنشیند.
+   ۱) هدف‌های لمسِ ریز بزرگ‌تر می‌شوند (حداقل ~۳۸px).
+   ۲) قلم‌های زیر ۱۱px به ۱۱px یا بیشتر می‌رسند.
+   ۳) اسلایدرهای نازک (۸ و ۱۶px) نوار لمس ۳۴px می‌گیرند؛ ظاهر نوار حفظ می‌شود. */
+
+@media (max-width: 720px) {
+
+    /* ── ۱) هدف‌های لمس ─────────────────────────────────────────────── */
+    .parrot-chat__close,
+    .parrot-chat__full {
+        width: 38px;
+        height: 38px;
+        flex: none;
+        font-size: 15px;
+    }
+    .onb-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 38px;
+        min-height: 38px;
+        font-size: 1.15rem;
+        line-height: 1;
+    }
+    .pt-filter-btn,
+    .history-filter-btn {
+        min-height: 38px;
+        padding: 7px 13px;
+    }
+    .pt-del-btn {
+        min-width: 40px;
+        min-height: 38px;
+        padding: 7px 11px;
+    }
+    .chat-proof-btn {
+        min-height: 38px;
+        padding: 8px 14px;
+    }
+    .notif-item { min-height: 44px; }
+    .notif-mark-read { min-height: 40px; }
+
+    /* دکمه‌های تکلیف معلم و ساخت دوئل */
+    .tt-btn { min-height: 40px; }
+    .soc-del-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 40px;
+        min-height: 40px;
+        font-size: 1.1rem;
+    }
+
+    /* ── ۴) ردیف «ساخت دوئل» (چالش‌ها): در عرض کم، فیلترِ پایه و دکمهٔ
+       بلند، خانهٔ عنوان را به ~۲۶px می‌فشردند؛ روی گوشی هر سه تمام‌عرض
+       و زیر هم می‌ایستند. ─────────────────────────────────────────── */
+    .soc-duel-bar { grid-template-columns: 1fr; }
+
+    /* ── ۲) قلم‌های ریز ─────────────────────────────────────────────── */
+    .chat-msg__time,
+    .chat-conv-item__time,
+    .chat-composer__hint,
+    .chat-composer__limits,
+    .league-ladder__min,
+    .learn-tab__lock,
+    .prf-counter__lbl,
+    .history-stat-label {
+        font-size: 11px;
+    }
+    /* کارت‌های بازی‌ها با سبکِ داخلیِ دیرتر رندر می‌شوند — ویژگی بیشتر */
+    #page-content .gh-card__tag,
+    #page-content .gh-card__grades { font-size: 11px; }
+    .aie-card__badge { font-size: 12px; }
+    .prf-spark__val,
+    .prf-spark__day { font-size: 10.5px; }
+
+    /* ── ۳) اسلایدرها: نوار لمس ۳۴px ────────────────────────────────── */
+    .pd-controls input[type="range"],
+    .prf-sound__row input[type="range"] {
+        height: 34px;
+    }
+    /* گزارش تسلط: نوارِ ۸px در وسطِ کادر ۳۴px با گرادیان رسم می‌شود
+       تا ظاهر قبلی دقیقاً حفظ شود و فقط سطح لمس بزرگ‌تر شود. */
+    .pred-field input[type="range"] {
+        height: 34px;
+        background: transparent;
+    }
+    .pred-field input[type="range"]::-webkit-slider-runnable-track {
+        height: 34px;
+        border-radius: 0;
+        background: linear-gradient(
+            to bottom,
+            transparent 13px,
+            rgba(var(--primary-rgb), 0.22) 13px,
+            rgba(var(--primary-rgb), 0.22) 21px,
+            transparent 21px
+        );
+    }
+    .pred-field input[type="range"]::-webkit-slider-thumb {
+        width: 24px;
+        height: 24px;
+        margin-top: 5px;
+    }
+    .pred-field input[type="range"]::-moz-range-thumb {
+        width: 24px;
+        height: 24px;
+    }
+
+    /* ── ۵) حین آزمون: طوطیِ هوشا (شناورِ پایین) روی دکمهٔ «خروج» و نوارِ
+       ثابتِ ناوبری آزمون می‌نشست و لمسش را می‌گرفت. در حالت آزمون طوطی و
+       پنجرهٔ گفت‌وگویش بالاتر از نوار آزمون می‌روند. ──────────────────── */
+    body[data-exam-active="1"] .hoosha {
+        bottom: calc(172px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    body[data-exam-active="1"] .parrot-chat {
+        bottom: calc(236px + env(safe-area-inset-bottom, 0px)) !important;
+        max-height: calc(100vh - 290px);
+    }
+}

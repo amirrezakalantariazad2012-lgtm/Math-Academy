@@ -1,0 +1,21 @@
+# smart-math academy — compose (فیکس ۲۰۲۶-۱۲-۰۸)
+# دیتابیس همان PostgreSQL لوکال سرور است (host network لازم نیست؛
+# برای دسترسی به 127.0.0.1:5432 از network_mode: host استفاده می‌شود)
+# ⚠ این استک فعلاً با پورت 18060 بالا می‌آید تا با سرویس systemd
+#    روی 18050 تداخل نداشته باشد. برای سوییچ دائمی، سرویس systemd را
+#    stop کنید و پورت را 18050 کنید.
+services:
+  smart-math:
+    image: smart-math:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.smartmath
+    container_name: smart-math-app
+    network_mode: host   # برای اتصال به PostgreSQL لوکال و tailscale
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - AI_PROXY_URL=socks5h://127.0.0.1:10808
+    env_file:
+      - .env
+    restart: unless-stopped
+    ports: []

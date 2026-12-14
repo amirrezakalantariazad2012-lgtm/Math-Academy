@@ -1,0 +1,2274 @@
+/* بهینه‌سازی سبک‌سازی رندر و رفع ایرادهای کنتراست، چیدمان و دسترس‌پذیری */
+
+/* ۱) حذف backdrop-filter سنگین GPU که باعث افت فریم هنگام اسکرول در WebView2 و مرورگر می‌شود */
+*, *::before, *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+/* ۲) ایزوله‌سازی چیدمان کارت‌ها و یونیت‌ها برای جلوگیری از reflow سراسری صفحه */
+.card,
+.stat-card,
+.home-chapter-card,
+.duo-unit,
+.tb-chapter,
+.tb-pdf-card {
+    contain: layout style;
+}
+
+/* ۳) صرفه‌جویی در رندر فصل‌های جمع‌شده
+   راند ۵۷: content-visibility: auto حذف شد — در Chromium/WebView2 محتوای چنین عنصری
+   گاهی چند ثانیه با مقیاسِ نادرست (کوچک) رندر می‌شد و بعد «بزرگ» می‌شد؛ ۹ فصلِ
+   جمع‌شده این بهینه‌سازی را لازم ندارند. */
+.duo-unit--collapsed,
+.tb-chapter.duo-unit--collapsed {
+    contain: layout style;
+}
+
+/* ۴) رفع هم‌پوشانی طوطی (هوشا) و برچسب دعوت با کارت‌ها و دکمه‌های پایین صفحه */
+.main,
+.page.active,
+.page-content {
+    padding-bottom: 116px;
+}
+@media (min-width: 769px) {
+    .main {
+        padding-inline-end: 88px;
+    }
+}
+.ai-suggest:empty {
+    display: none !important;
+}
+.hoosha {
+    width: 86px !important;
+    height: 104px !important;
+    bottom: 14px;
+    inset-inline-end: 14px;
+    transform: none;
+}
+.hoosha:hover {
+    transform: scale(1.06) rotate(-2deg);
+}
+.hoosha-hint {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: opacity .2s ease !important;
+    max-width: 175px !important;
+    font-size: 11.5px !important;
+    padding: 5px 9px !important;
+}
+.hoosha:hover .hoosha-hint,
+.hoosha:focus-visible .hoosha-hint,
+.hoosha--drag .hoosha-hint {
+    opacity: 1 !important;
+}
+.hoosha-bubble {
+    pointer-events: none;
+    max-width: 195px !important;
+    font-size: 12px !important;
+    padding: 7px 11px !important;
+}
+.pf-challenge__play:empty {
+    display: none !important;
+}
+.quiz-source-hint {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.7;
+}
+
+/* ۵) رفع مربع بنفش کنار عنوان سایدبار (جداکردن آیکون از background-clip: text) */
+.app .logo .logo-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.app .logo .logo-icon {
+    background: none !important;
+    -webkit-background-clip: initial !important;
+    background-clip: initial !important;
+    color: initial !important;
+    -webkit-text-fill-color: initial !important;
+    font-size: 1.2em;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+/* ۶) خوانایی نوار وضعیت بالا (🔥 و 💎 و سطح) */
+.hud-bar b,
+.hud-bar strong,
+.hud-chip__value,
+.duo-hud__num {
+    opacity: 1 !important;
+    font-weight: 800;
+}
+html:not([data-theme="dark"]) .hud-bar,
+html:not([data-theme="dark"]) .hud-bar b,
+html:not([data-theme="dark"]) .hud-bar strong,
+html:not([data-theme="dark"]) .hud-chip,
+html:not([data-theme="dark"]) .hud-chip__value,
+html:not([data-theme="dark"]) .hud-level {
+    color: #0f172a !important;
+}
+html:not([data-theme="dark"]) .hud-chip--streak .hud-chip__value {
+    color: #9a3412 !important;
+}
+html:not([data-theme="dark"]) .hud-chip--gems .hud-chip__value {
+    color: #1d4ed8 !important;
+}
+html[data-theme="dark"] .hud-chip,
+html[data-theme="dark"] .hud-chip__value,
+html[data-theme="dark"] .hud-level {
+    color: #f8fafc !important;
+}
+
+/* ۷) یکپارچه‌سازی کنتراست بوم قهرمان در همهٔ تب‌ها */
+html:not([data-theme="dark"]) .app .page-header h1 {
+    background: none !important;
+    -webkit-background-clip: initial !important;
+    background-clip: initial !important;
+    color: #0f172a !important;
+    -webkit-text-fill-color: #0f172a !important;
+}
+html:not([data-theme="dark"]) .app .page-header p,
+html:not([data-theme="dark"]) .app .page-header .welcome-sub,
+html:not([data-theme="dark"]) .app .page-breadcrumbs,
+html:not([data-theme="dark"]) .app .proofs-subtitle,
+html:not([data-theme="dark"]) .app .solver-subtitle,
+html:not([data-theme="dark"]) .app .proofs-grade-lock__hint {
+    color: #1e293b !important;
+    opacity: 1 !important;
+}
+.page-breadcrumbs {
+    opacity: 1 !important;
+    font-weight: 700;
+}
+html[data-theme="dark"] .app .page-header h1 {
+    background: none !important;
+    -webkit-background-clip: initial !important;
+    background-clip: initial !important;
+    color: #f8fafc !important;
+    -webkit-text-fill-color: #f8fafc !important;
+}
+html[data-theme="dark"] .app .page-header p,
+html[data-theme="dark"] .app .page-breadcrumbs,
+html[data-theme="dark"] .app .proofs-subtitle,
+html[data-theme="dark"] .app .solver-subtitle,
+html[data-theme="dark"] .app .proofs-grade-lock__hint {
+    color: #e2e8f0 !important;
+    opacity: 1 !important;
+}
+
+/* ۸) کنتراست ورودی، placeholder و دکمهٔ «حل کن» در ماشین حساب هوشمند مطالب */
+html:not([data-theme="dark"]) .smart-ask__input {
+    background: rgba(255, 255, 255, 0.88) !important;
+    color: #0f172a !important;
+    border-color: rgba(15, 23, 42, 0.25) !important;
+}
+html:not([data-theme="dark"]) .smart-ask__input::placeholder {
+    color: #475569 !important;
+    opacity: 1 !important;
+}
+html[data-theme="dark"] .smart-ask__input {
+    background: rgba(15, 23, 42, 0.72) !important;
+    color: #f8fafc !important;
+}
+html[data-theme="dark"] .smart-ask__input::placeholder {
+    color: #cbd5e1 !important;
+    opacity: 1 !important;
+}
+.smart-ask__btn,
+.proof-action-btn {
+    background: linear-gradient(135deg, #15803d, #166534) !important;
+    color: #ffffff !important;
+    font-weight: 800;
+}
+.smart-ask__btn:hover:not(:disabled),
+.proof-action-btn:hover:not(:disabled) {
+    background: linear-gradient(135deg, #166534, #14532d) !important;
+}
+
+/* ۹) کنتراست دکمه‌های استپر (− / +) و گزینه‌های غیرفعال منبع سوالات در آزمون */
+.stepper button,
+.quiz-stepper button,
+.quiz-stepper-btn {
+    opacity: 1 !important;
+    font-weight: 900;
+}
+html:not([data-theme="dark"]) .stepper button,
+html:not([data-theme="dark"]) .quiz-stepper button,
+html:not([data-theme="dark"]) .quiz-stepper-btn {
+    color: #0f172a !important;
+    background: rgba(255, 255, 255, 0.75) !important;
+    border: 1px solid rgba(15, 23, 42, 0.18) !important;
+}
+html:not([data-theme="dark"]) .quiz-stepper-btn:disabled {
+    opacity: 0.72 !important;
+    color: #334155 !important;
+    background: rgba(226, 232, 240, 0.75) !important;
+}
+html[data-theme="dark"] .quiz-stepper-btn:disabled {
+    opacity: 0.72 !important;
+    color: #cbd5e1 !important;
+}
+.quiz-source-option.is-disabled {
+    opacity: 0.76 !important;
+}
+html:not([data-theme="dark"]) .quiz-source-option.is-disabled {
+    color: #334155 !important;
+    background: rgba(226, 232, 240, 0.68) !important;
+    border-color: rgba(15, 23, 42, 0.20) !important;
+}
+
+/* ۱۰) کنتراست دکمه‌های قفل‌شدهٔ سایدبار برای مهمان */
+html:not([data-theme="dark"]) .sidebar .menu-btn.disabled {
+    color: #334155 !important;
+    background: rgba(148, 163, 184, 0.22) !important;
+    opacity: 0.75 !important;
+}
+
+/* ۱۱) نمایش مطمئن فرمول‌های KaTeX در کارت‌های اثبات */
+.proof-card-desc .katex {
+    color: inherit !important;
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+    vertical-align: middle;
+    font-size: 1.05em;
+}
+
+/* ۱۲) حلقهٔ فوکوس واضح برای دسترسی‌پذیری کیبورد */
+:where(button, a[href], input, select, textarea):focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+}
+
+
+/* ۱۳) تور راهنمای تعاملی (Onboarding Tour) */
+.onb-overlay {
+    position: fixed; inset: 0; background: transparent !important;
+    z-index: 9990; backdrop-filter: none !important;
+    pointer-events: none !important;
+}
+.onb-spotlight {
+    position: fixed; z-index: 9991; border-radius: 12px;
+    box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.25), 0 0 0 3px #38bdf8;
+    pointer-events: none; transition: all 0.22s ease;
+}
+.onb-card {
+    position: fixed; z-index: 9992; background: #ffffff; color: #0f172a;
+    border-radius: 16px; padding: 16px 18px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(56, 189, 248, 0.45); direction: rtl;
+    pointer-events: auto !important;
+}
+html[data-theme="dark"] .onb-card { background: #1e293b; color: #f8fafc; }
+.onb-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.onb-step { font-size: 0.78rem; font-weight: 700; color: #0284c7; }
+.onb-close { background: none; border: none; color: inherit; cursor: pointer; font-size: 1rem; padding: 2px 6px; }
+.onb-title { margin: 0 0 6px; font-size: 1.02rem; }
+.onb-text { margin: 0 0 14px; font-size: 0.88rem; line-height: 1.6; opacity: 0.9; }
+.onb-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.onb-btn { border: none; border-radius: 10px; padding: 7px 14px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.onb-btn.primary { background: linear-gradient(135deg, #0369a1, #4f46e5); color: #fff; }
+.onb-btn.ghost { background: rgba(148, 163, 184, 0.18); color: inherit; }
+
+/* ۱۴) تکالیف، پنل معلم، اطلاعیه‌ها، دوئل ۱ به ۱ و چت دوستانه */
+.home-ann-wrap { display: grid; gap: 10px; margin-bottom: 14px; }
+.ann-banner {
+    display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-radius: 14px;
+    background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(14, 165, 233, 0.35);
+}
+.ann-banner.ann-warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.45); }
+.ann-banner.ann-success { background: rgba(34, 197, 94, 0.14); border-color: rgba(34, 197, 94, 0.45); }
+.ann-banner__icon { font-size: 1.4rem; line-height: 1; }
+.ann-banner__body strong { display: block; margin-bottom: 2px; }
+.ann-banner__body p { margin: 0; font-size: 0.9rem; opacity: 0.9; }
+
+.tt-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); }
+.soc-hub {
+    background: var(--sm-surface);
+    border: 1.5px solid var(--sm-border);
+    border-radius: 18px;
+    padding: 16px;
+    color: var(--sm-ink);
+    margin-bottom: 14px;
+}
+.tt-card, .tt-panel-box, .soc-duel-card, .soc-arena {
+    background: var(--sm-surface);
+    border: 1.5px solid var(--sm-border);
+    border-radius: 16px;
+    padding: 16px;
+    color: var(--sm-ink);
+}
+.tt-card__head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.tt-badge { background: var(--sm-soft-bg); color: var(--sm-accent-ink); border: 1px solid var(--sm-border); padding: 3px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+.tt-xp { margin-right: auto; font-weight: 800; color: #16a34a; font-size: 0.85rem; }
+.tt-title { margin: 0 0 6px; font-size: 1.04rem; }
+.tt-desc, .tt-question { font-size: 0.9rem; margin: 0 0 10px; line-height: 1.6; }
+.tt-opts { display: grid; gap: 6px; margin-bottom: 10px; }
+.tt-opt { display: flex; gap: 8px; align-items: center; cursor: pointer; padding: 6px 10px; border-radius: 8px; background: var(--sm-surface-2); border: 1px solid var(--sm-border); }
+.tt-textarea, .tt-form input, .tt-form select, .tt-form textarea,
+.soc-duel-bar input, .soc-duel-bar select, .soc-chat-send input, .soc-chat-head select {
+    width: 100%; padding: 9px 12px; border-radius: 12px;
+    border: 1.5px solid var(--sm-border);
+    background: var(--sm-surface-2); color: var(--sm-ink); font-family: inherit;
+}
+.soc-chat-head select { width: auto; min-width: 140px; }
+.soc-chat-send input::placeholder,
+.soc-duel-bar input::placeholder,
+.tt-textarea::placeholder { color: var(--sm-muted); opacity: 0.9; }
+.tt-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.tt-btn {
+    border: 1.5px solid var(--palette-navy, var(--sm-accent)); border-radius: 12px; padding: 9px 16px; font-weight: 800; cursor: pointer;
+    background: var(--sm-accent); color: #fff; font-family: inherit;
+    box-shadow: 0 3px 0 var(--palette-navy, rgba(15, 23, 42, .2));
+    transition: transform .12s ease, filter .15s ease;
+}
+.tt-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+.tt-btn.ghost {
+    background: var(--sm-surface-2); color: var(--sm-accent-ink);
+    border: 1.5px solid var(--sm-border); box-shadow: none;
+}
+.tt-btn.danger { background: #dc2626; border-color: #991b1b; color: #fff; }
+.tt-done { font-weight: 700; color: #16a34a; font-size: 0.88rem; }
+.tt-empty { text-align: center; padding: 36px 16px; color: var(--sm-muted); }
+.tt-teacher-layout { display: grid; gap: 16px; }
+.tt-form { display: grid; gap: 10px; }
+.tt-form-row { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.tt-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--sm-border); }
+.tt-students-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.tt-student-chip { padding: 10px 12px; border-radius: 12px; background: var(--sm-surface-2); border: 1px solid var(--sm-border); display: grid; gap: 3px; }
+.tt-subs-box { padding: 8px 12px; background: var(--sm-surface-2); border-radius: 10px; margin-bottom: 8px; }
+.tt-sub-item { padding: 4px 0; font-size: 0.86rem; }
+
+.soc-tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.soc-tab {
+    border: 1.5px solid var(--sm-border); background: var(--sm-surface-2); color: var(--sm-ink);
+    padding: 9px 16px; border-radius: 12px; font-weight: 800; cursor: pointer; font-family: inherit;
+    transition: transform .12s ease, background .15s ease;
+}
+.soc-tab.is-active {
+    background: var(--sm-accent); color: #fff;
+    border-color: var(--palette-navy, var(--sm-accent));
+    box-shadow: 0 3px 0 var(--palette-navy, rgba(15, 23, 42, .2));
+}
+.soc-duel-bar { display: grid; gap: 10px; grid-template-columns: 1fr auto auto; margin-bottom: 14px; }
+.soc-duel-list { display: grid; gap: 10px; }
+.soc-duel-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.soc-duel-score { margin-top: 4px; font-size: 0.88rem; }
+.soc-q { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sm-border); }
+.soc-chat-head { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; flex-wrap: wrap; }
+.soc-chat-box { max-height: 300px; overflow-y: auto; display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--sm-surface-2); border: 1px solid var(--sm-border); margin-bottom: 10px; }
+.soc-msg { padding: 10px 14px; border-radius: 12px; background: var(--sm-surface); border: 1px solid var(--sm-border); color: var(--sm-ink); }
+.soc-msg__meta { display: flex; gap: 8px; align-items: center; font-size: 0.82rem; margin-bottom: 4px; }
+.soc-msg__meta small { color: var(--sm-muted); }
+.soc-msg__text { color: var(--sm-ink); line-height: 1.55; }
+.soc-del-btn { margin-right: auto; background: none; border: none; cursor: pointer; color: var(--sm-muted); }
+.soc-chat-send { display: flex; gap: 8px; align-items: center; }
+
+
+/* ۶) پومودورو، دستیار زندهٔ جمنای و تولید تسک با AI */
+.tt-ai-box {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+.tt-ai-box input {
+    flex: 1;
+    min-width: 220px;
+}
+.pomo-card,
+.live-ai-panel {
+    position: fixed;
+    bottom: 20px;
+    inset-inline-start: 270px;
+    z-index: 9985;
+    width: min(350px, calc(100vw - 32px));
+    background: var(--duo-surface, #fff);
+    color: var(--duo-text, #0f172a);
+    border: 2px solid var(--duo-border, #cbd5e1);
+    border-radius: 16px;
+    padding: 12px 14px;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, .22);
+}
+html[data-theme="dark"] .pomo-card,
+html[data-theme="dark"] .live-ai-panel {
+    background: #1e293b;
+    color: #f8fafc;
+    border-color: #334155;
+}
+.pomo-card__head,
+.live-ai-panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+.pomo-close {
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 16px;
+    cursor: pointer;
+}
+.pomo-card__modes {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.pomo-card__modes button,
+.live-ai-chip {
+    flex: 1;
+    border: 1.5px solid var(--duo-border, #cbd5e1);
+    background: transparent;
+    color: inherit;
+    border-radius: 10px;
+    padding: 5px 8px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.pomo-card__modes button.is-active {
+    background: #16a34a;
+    border-color: #16a34a;
+    color: #fff;
+}
+.pomo-card__time {
+    font-size: 34px;
+    font-weight: 900;
+    text-align: center;
+    margin: 6px 0;
+}
+.pomo-card__actions {
+    display: flex;
+    gap: 8px;
+}
+.pomo-btn {
+    flex: 1;
+    border: 1.5px solid var(--duo-border, #cbd5e1);
+    background: transparent;
+    color: inherit;
+    border-radius: 10px;
+    padding: 7px 10px;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+.pomo-btn--primary,
+.live-ai-send {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+}
+.pomo-card__foot {
+    margin-top: 8px;
+    font-size: 12px;
+    opacity: .85;
+    text-align: center;
+}
+.live-ai-panel {
+    width: min(400px, calc(100vw - 32px));
+}
+.live-ai-panel__tools {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+.live-ai-panel__status {
+    font-size: 11.5px;
+    opacity: .85;
+    margin-bottom: 8px;
+}
+.live-ai-panel__log {
+    max-height: 220px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.live-ai-msg {
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    line-height: 1.55;
+}
+.live-ai-msg--user {
+    background: rgba(37, 99, 235, .14);
+    align-self: flex-start;
+}
+.live-ai-msg--ai {
+    background: rgba(22, 163, 74, .12);
+    align-self: stretch;
+}
+.live-ai-panel__input {
+    display: flex;
+    gap: 6px;
+}
+.live-ai-panel__input input {
+    flex: 1;
+    min-width: 0;
+    border: 1.5px solid var(--duo-border, #cbd5e1);
+    border-radius: 10px;
+    padding: 6px 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+.live-ai-mic,
+.live-ai-send {
+    border: none;
+    border-radius: 10px;
+    padding: 6px 10px;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+.live-ai-mic {
+    background: rgba(239, 68, 68, .15);
+    color: inherit;
+}
+
+.pomo-custom-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.pomo-custom-row input {
+    flex: 1;
+    min-width: 0;
+    border: 1.5px solid var(--duo-border, #cbd5e1);
+    border-radius: 9px;
+    padding: 4px 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 12.5px;
+}
+.pomo-custom-row button {
+    border: none;
+    border-radius: 9px;
+    padding: 5px 10px;
+    background: #0f172a;
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+}
+html[data-theme="dark"] .pomo-custom-row button {
+    background: #334155;
+}
+.pomo-mini-pill {
+    position: fixed;
+    top: 14px;
+    inset-inline-end: 20px;
+    z-index: 9986;
+    border: 2px solid #16a34a;
+    background: var(--duo-surface, #fff);
+    color: var(--duo-text, #0f172a);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .16);
+}
+html[data-theme="dark"] .pomo-mini-pill {
+    background: #1e293b;
+    color: #f8fafc;
+}
+
+/* ۱۸) تسک انتخابی داخل پومودورو و صفحهٔ تسک‌های شخصی من */
+.pomo-task-box {
+    margin: 6px 0 8px;
+    padding: 8px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, .05);
+    display: grid;
+    gap: 5px;
+}
+html[data-theme="dark"] .pomo-task-box {
+    background: rgba(255, 255, 255, .06);
+}
+.pomo-task-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.pomo-task-row select {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid rgba(15, 23, 42, .16);
+    border-radius: 8px;
+    padding: 5px 8px;
+    background: var(--duo-surface, #fff);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+}
+html[data-theme="dark"] .pomo-task-row select {
+    background: #0f172a;
+    border-color: rgba(255, 255, 255, .18);
+}
+.pomo-task-row button {
+    border: none;
+    border-radius: 8px;
+    padding: 5px 9px;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.pomo-active-task {
+    font-size: 11.5px;
+    font-weight: 700;
+    opacity: .88;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pt-layout { display: grid; gap: 16px; }
+.pt-panel {
+    background: var(--duo-surface, #fff);
+    border: 1.5px solid rgba(15, 23, 42, .10);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .05);
+}
+html[data-theme="dark"] .pt-panel {
+    background: #1e293b;
+    border-color: rgba(255, 255, 255, .12);
+}
+.pt-panel--ai {
+    border-color: rgba(37, 99, 235, .28);
+    background: linear-gradient(135deg, rgba(37, 99, 235, .05), rgba(22, 163, 74, .05));
+}
+.pt-panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+.pt-panel__head h3 { margin: 0; font-size: 16px; font-weight: 900; }
+.pt-sep-note {
+    font-size: 12px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(22, 163, 74, .14);
+    color: #15803d;
+}
+html[data-theme="dark"] .pt-sep-note { color: #86efac; }
+.pt-ai-form, .pt-manual-form {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.pt-ai-form input[type="text"],
+.pt-manual-form input[type="text"] {
+    flex: 2 1 240px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(15, 23, 42, .16);
+    background: var(--duo-surface, #fff);
+    color: inherit;
+    font: inherit;
+}
+.pt-ai-form select, .pt-manual-form select, .pt-manual-form input[type="number"] {
+    padding: 9px 10px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(15, 23, 42, .16);
+    background: var(--duo-surface, #fff);
+    color: inherit;
+    font: inherit;
+}
+html[data-theme="dark"] .pt-ai-form input,
+html[data-theme="dark"] .pt-ai-form select,
+html[data-theme="dark"] .pt-manual-form input,
+html[data-theme="dark"] .pt-manual-form select {
+    background: #0f172a;
+    border-color: rgba(255, 255, 255, .18);
+    color: #f8fafc;
+}
+.pt-ai-suggestions { margin-top: 14px; display: grid; gap: 10px; }
+.pt-ai-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pt-ai-list { display: grid; gap: 8px; }
+.pt-ai-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--duo-surface, #fff);
+    border: 1px solid rgba(15, 23, 42, .10);
+}
+html[data-theme="dark"] .pt-ai-item { background: #0f172a; border-color: rgba(255, 255, 255, .12); }
+.pt-ai-item__title { font-weight: 800; font-size: 14px; }
+.pt-ai-item__desc { font-size: 12.5px; opacity: .82; margin-top: 2px; }
+.pt-ai-item__meta { font-size: 12px; font-weight: 700; color: #15803d; margin-top: 4px; }
+html[data-theme="dark"] .pt-ai-item__meta { color: #86efac; }
+.pt-list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+.pt-filters { display: flex; gap: 6px; }
+.pt-filter-btn {
+    border: 1.5px solid rgba(15, 23, 42, .14);
+    background: transparent;
+    color: inherit;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+}
+.pt-filter-btn.is-active {
+    background: #16a34a;
+    border-color: #16a34a;
+    color: #fff;
+}
+.pt-stats-pill { font-size: 12.5px; font-weight: 800; opacity: .8; }
+.pt-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+}
+.pt-card {
+    border: 1.5px solid rgba(15, 23, 42, .12);
+    border-radius: 14px;
+    padding: 13px;
+    display: grid;
+    gap: 8px;
+    background: rgba(255, 255, 255, .6);
+}
+html[data-theme="dark"] .pt-card {
+    background: rgba(15, 23, 42, .6);
+    border-color: rgba(255, 255, 255, .12);
+}
+.pt-card.is-done { opacity: .72; }
+.pt-card__top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pt-badges { display: flex; gap: 5px; flex-wrap: wrap; }
+.pt-prio, .pt-ai-badge, .pt-dur-badge {
+    font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+}
+.pt-prio--high { background: rgba(220, 38, 38, .14); color: #dc2626; }
+.pt-prio--normal { background: rgba(37, 99, 235, .12); color: #2563eb; }
+.pt-prio--low { background: rgba(100, 116, 139, .14); color: #475569; }
+html[data-theme="dark"] .pt-prio--high { color: #fca5a5; }
+html[data-theme="dark"] .pt-prio--normal { color: #93c5fd; }
+html[data-theme="dark"] .pt-prio--low { color: #cbd5e1; }
+.pt-ai-badge { background: rgba(147, 51, 234, .14); color: #7e22ce; }
+html[data-theme="dark"] .pt-ai-badge { color: #d8b4fe; }
+.pt-dur-badge { background: rgba(22, 163, 74, .12); color: #15803d; }
+html[data-theme="dark"] .pt-dur-badge { color: #86efac; }
+.pt-pomo-count { font-size: 12.5px; font-weight: 900; }
+.pt-card__title { margin: 0; font-size: 14.5px; font-weight: 900; }
+.pt-card__desc { margin: 0; font-size: 12.5px; opacity: .85; line-height: 1.5; }
+.pt-progress { height: 7px; border-radius: 999px; background: rgba(15, 23, 42, .10); overflow: hidden; }
+html[data-theme="dark"] .pt-progress { background: rgba(255, 255, 255, .12); }
+.pt-progress__bar { height: 100%; background: linear-gradient(90deg, #16a34a, #22c55e); border-radius: 999px; transition: width .25s ease; }
+.pt-card__actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
+.pt-del-btn {
+    border: 1px solid rgba(220, 38, 38, .25);
+    background: transparent;
+    border-radius: 9px;
+    padding: 5px 8px;
+    cursor: pointer;
+    margin-inline-start: auto;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ۱۹) رفع باگ‌های ظاهری گزارش‌شده (کارت‌ها، بریفینگ، لیدربورد، گزارش تسلط،
+       حالت معلم، مسیر یادگیری، چت‌بات، بازی‌ها و پومودوروی کرمی)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* الف) جلوگیری از محو شدن کارت‌های فصل هنگام هاور در صفحهٔ اصلی */
+.home-chapters-grid .card,
+.home-chapters-grid .home-chapter-card,
+.home-quick-grid .home-quick-btn {
+    animation: none !important;
+    opacity: 1 !important;
+}
+.app .home-chapter-card::before {
+    display: none !important;
+}
+.app .home-chapter-card:hover {
+    transform: translateY(-3px) !important;
+    opacity: 1 !important;
+}
+
+/* ب) بریفینگ هوشمند و بنر اطلاع‌رسانی ادمین (جداسازی واضح از پس‌زمینه سبز) */
+html:not([data-theme="dark"]) .aie-frame,
+html:not([data-theme="dark"]) .sc-announce-banner {
+    background: #f3f6ea !important;
+    color: #0f172a !important;
+    border: 1.5px solid #b9cb9a !important;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, .08) !important;
+}
+html:not([data-theme="dark"]) .aie-brief-item {
+    background: #e9efe0 !important;
+    color: #0f172a !important;
+    border: 1px solid #c7d6b0 !important;
+    border-radius: 12px !important;
+    padding: 10px 12px !important;
+}
+html:not([data-theme="dark"]) .aie-brief-k,
+html:not([data-theme="dark"]) .aie-greet,
+html:not([data-theme="dark"]) .aie-frame__sub {
+    color: #1e293b !important;
+}
+html[data-theme="dark"] .aie-frame,
+html[data-theme="dark"] .sc-announce-banner {
+    background: #1e293b !important;
+    color: #f8fafc !important;
+    border: 1.5px solid rgba(148, 163, 184, .28) !important;
+}
+html[data-theme="dark"] .aie-brief-item {
+    background: #0f172a !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(148, 163, 184, .22) !important;
+    border-radius: 12px !important;
+    padding: 10px 12px !important;
+}
+
+/* ج) پومودورو و دستیار زندهٔ جمنای — رنگ کرمی هماهنگ با تم */
+html:not([data-theme="dark"]) .pomo-card,
+html:not([data-theme="dark"]) .live-ai-panel,
+html:not([data-theme="dark"]) .pomo-mini-pill {
+    background: #f3f6ea !important;
+    color: #0f172a !important;
+    border-color: #7ab648 !important;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, .16) !important;
+}
+html:not([data-theme="dark"]) .pomo-card__modes button,
+html:not([data-theme="dark"]) .pomo-custom-row input,
+html:not([data-theme="dark"]) .pomo-btn:not(.pomo-btn--primary),
+html:not([data-theme="dark"]) .pomo-task-row select {
+    background: #fafcf5 !important;
+    color: #0f172a !important;
+    border-color: #c2d1aa !important;
+}
+
+/* د) لیدربورد و چالش‌ها — کارت کرمی جمع‌وجور و خوانا */
+html:not([data-theme="dark"]) .challenge-lb-wrap,
+html:not([data-theme="dark"]) .challenge-card,
+html:not([data-theme="dark"]) .challenges-module .stat-card {
+    background: #f3f6ea !important;
+    color: #0f172a !important;
+    border: 1.5px solid #bdce9f !important;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, .07) !important;
+}
+html:not([data-theme="dark"]) .challenge-lb-table thead th {
+    background: #dfe8ce !important;
+    color: #14532d !important;
+    border-bottom-color: #bdce9f !important;
+}
+html:not([data-theme="dark"]) .challenge-lb-table tbody td {
+    color: #0f172a !important;
+    border-bottom-color: #dde5cd !important;
+}
+html:not([data-theme="dark"]) .challenge-lb-table tbody tr:hover {
+    background: #e9f0dc !important;
+}
+.challenge-lb-wrap { max-width: 1080px; margin-inline: auto; }
+
+/* هـ) گزارش تسلط (Prediction) — کنتراست بالا و متن‌های خوانا */
+html:not([data-theme="dark"]) .pred-accuracy-note {
+    background: #fef9e7 !important;
+    color: #0f172a !important;
+    border: 1.5px solid #d97706 !important;
+}
+html:not([data-theme="dark"]) .pred-accuracy-note__body strong { color: #92400e !important; }
+html:not([data-theme="dark"]) .pred-accuracy-note__body p,
+html:not([data-theme="dark"]) .pred-accuracy-note__stats,
+html:not([data-theme="dark"]) .prediction-module .prediction-sub,
+html:not([data-theme="dark"]) .prediction-module small,
+html:not([data-theme="dark"]) .prediction-module .text-muted {
+    color: #1e293b !important;
+    opacity: 1 !important;
+}
+html:not([data-theme="dark"]) .pred-accuracy-note__stats span {
+    background: #f3e8c8 !important;
+    color: #0f172a !important;
+    border-color: #e2c77d !important;
+}
+html:not([data-theme="dark"]) .prediction-module .card,
+html:not([data-theme="dark"]) .prediction-module .evidence-item,
+html:not([data-theme="dark"]) .prediction-module .pred-card {
+    background: #f3f6ea !important;
+    color: #0f172a !important;
+    border: 1.5px solid #c2d1aa !important;
+}
+
+/* و) حالت معلم در ماشین حساب هوشمند — کرمی-زیتونی متمایز (نه سفید زننده) */
+html:not([data-theme="dark"]) .tt-panel {
+    background: linear-gradient(180deg, #edf2e0 0%, #e4ecd3 100%) !important;
+    color: #0f172a !important;
+    border: 2px solid #65a30d !important;
+    box-shadow: 0 10px 24px rgba(21, 128, 61, .10) !important;
+}
+html:not([data-theme="dark"]) .tt-panel .sv-tutor,
+html:not([data-theme="dark"]) .tt-panel .tt-lesson,
+html:not([data-theme="dark"]) .tt-panel .tt-unit {
+    background: #f6f9ee !important;
+    color: #0f172a !important;
+    border-color: #c5d4aa !important;
+}
+html[data-theme="dark"] .tt-panel {
+    background: linear-gradient(180deg, #1b2838 0%, #16202e 100%) !important;
+    border: 2px solid #4ade80 !important;
+}
+
+/* ز) مسیر یادگیری (Duolingo) — پس‌زمینه کاملاً مات در مودال + حذف پرش لود + ترتیب لایهٔ درست */
+.duo-player {
+    z-index: 9500 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    animation: none !important;
+}
+.duo-checkbar {
+    z-index: 9520 !important;
+}
+.duo-complete {
+    z-index: 9600 !important;
+    overflow-y: auto !important;
+    padding: 16px !important;
+    background: rgba(15, 23, 42, .58) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+.duo-complete__card,
+.ml-modal__card,
+.adm-modal {
+    max-height: calc(100dvh - 32px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+}
+.fx-xp-popup {
+    z-index: 9700 !important;
+}
+html:not([data-theme="dark"]) .duo-player {
+    background: #f3f6ea !important;
+    color: #0f172a !important;
+}
+html[data-theme="dark"] .duo-player {
+    background: #0f172a !important;
+    color: #f8fafc !important;
+}
+.duo-path, .duo-unit, .duo-node, .duo-node__orb {
+    animation: none !important;
+}
+.duo-node {
+    margin-block: 14px !important;
+}
+.duo-node--active {
+    margin-top: 32px !important;
+}
+.duo-player .katex,
+.duo-choice .katex,
+.duo-q-text .katex {
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+    margin-inline: 4px;
+    vertical-align: middle;
+}
+.duo-choice {
+    line-height: 1.75 !important;
+    min-height: 52px;
+}
+
+/* ح) چت‌بات هوش مصنوعی — رفع کامل برش پایین صفحه و چیدمان یکدست */
+body[data-active-page="game"] .app {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+}
+body[data-active-page="game"] #page-content,
+body[data-active-page="game"] #game-section {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+}
+body[data-active-page="game"] .chat-layout {
+    flex: 1 1 auto !important;
+    min-height: 360px !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    margin: 0 16px 14px !important;
+    width: calc(100% - 32px) !important;
+    border-radius: 20px !important;
+    overflow: hidden !important;
+}
+body[data-active-page="game"] .chat-sidebar,
+body[data-active-page="game"] .chat-main {
+    min-height: 0 !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+}
+body[data-active-page="game"] .chat-main__toolbar,
+body[data-active-page="game"] .chat-composer {
+    flex: 0 0 auto !important;
+}
+body[data-active-page="game"] .chat-messages,
+body[data-active-page="game"] .chat-empty-state {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+}
+html:not([data-theme="dark"]) body[data-active-page="game"] .chat-layout {
+    background: #f3f6ea !important;
+    color: #0f172a !important;
+    border: 1.5px solid #bdce9f !important;
+}
+html:not([data-theme="dark"]) body[data-active-page="game"] .chat-sidebar {
+    background: #e8efda !important;
+    border-inline-end: 1.5px solid #c5d4aa !important;
+}
+html:not([data-theme="dark"]) body[data-active-page="game"] .chat-main {
+    background: #f7f9f1 !important;
+}
+html:not([data-theme="dark"]) body[data-active-page="game"] .chat-main__toolbar {
+    background: #eef3e3 !important;
+    border-bottom: 1.5px solid #c5d4aa !important;
+}
+html:not([data-theme="dark"]) body[data-active-page="game"] .chat-composer {
+    background: #eef3e3 !important;
+    border-top: 1.5px solid #c5d4aa !important;
+}
+
+/* ط) بازی کن و سریع شو — کارت‌های منظم و خوانا */
+html:not([data-theme="dark"]) .gg-card,
+html:not([data-theme="dark"]) .gg-stage,
+html:not([data-theme="dark"]) .gg-hud {
+    background: #f3f6ea !important;
+    color: #0f172a !important;
+    border: 1.5px solid #bdce9f !important;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, .08) !important;
+}
+html:not([data-theme="dark"]) .gg-card:hover {
+    border-color: #65a30d !important;
+    transform: translateY(-2px);
+}
+
+/* ک) آزمایشگاه کشف شهودی و دست‌ورزی اثبات‌ها (.pd-lab) + بازی معادلات (.sp-row) */
+.pd-lab {
+    background: var(--duo-surface, #f3f6ea);
+    color: var(--duo-text, #0f172a);
+    border: 2px solid #7ab648;
+    border-radius: 20px;
+    padding: 16px;
+    margin-bottom: 18px;
+    display: grid;
+    gap: 12px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, .08);
+}
+html[data-theme="dark"] .pd-lab {
+    background: #1e293b;
+    color: #f8fafc;
+    border-color: #4ade80;
+}
+.pd-badge {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(22, 163, 74, .16);
+    color: #15803d;
+    margin-bottom: 4px;
+}
+html[data-theme="dark"] .pd-badge { color: #86efac; }
+.pd-lab h3 { margin: 2px 0 4px; font-size: 17px; font-weight: 900; }
+.pd-lab p, .pd-desc { margin: 0; font-size: 13px; line-height: 1.65; opacity: .9; }
+.pd-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.pd-tab {
+    border: 1.5px solid rgba(15, 23, 42, .16);
+    background: rgba(255, 255, 255, .7);
+    color: inherit;
+    border-radius: 12px;
+    padding: 7px 12px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+}
+html[data-theme="dark"] .pd-tab { background: #0f172a; border-color: rgba(255, 255, 255, .18); }
+.pd-tab.is-active { background: #16a34a; border-color: #16a34a; color: #fff; }
+.pd-controls {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.pd-controls label {
+    display: grid;
+    gap: 4px;
+    font-size: 12.5px;
+    font-weight: 800;
+    min-width: 170px;
+}
+.pd-readout {
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(22, 163, 74, .10);
+    font-size: 13px;
+    font-weight: 700;
+}
+.pd-canvas {
+    width: 100%;
+    max-width: 640px;
+    height: auto;
+    border-radius: 14px;
+    background: #ffffff;
+    border: 1.5px solid rgba(15, 23, 42, .12);
+    touch-action: none;
+    margin-inline: auto;
+    display: block;
+}
+.pd-check {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    font-size: 12.5px;
+    font-weight: 800;
+}
+.pd-ans {
+    border: 1.5px solid rgba(15, 23, 42, .18);
+    background: rgba(255, 255, 255, .85);
+    color: #0f172a;
+    border-radius: 10px;
+    padding: 6px 11px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.sp-row {
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(148, 163, 184, .16);
+    text-align: center;
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+/* ل) جلوگیری از برعکس شدن فرمول‌های KaTeX در متن راست‌به‌چپ (چت‌بات، آزمون، اثبات) */
+.katex,
+.katex-display,
+.chat-msg__bubble .katex,
+.chat-msg__bubble .katex-display {
+    direction: ltr !important;
+    unicode-bidi: isolate !important;
+}
+.katex-display {
+    display: block !important;
+    text-align: center !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+/* م) یکدست‌سازی رنگ‌بندی کرمی و کنتراست بالا برای کل ماژول‌های اثبات، کاوشگر و کنترل‌ها */
+html:not([data-theme="dark"]) .ml-box,
+html:not([data-theme="dark"]) .ml-head,
+html:not([data-theme="dark"]) .ml-narr,
+html:not([data-theme="dark"]) .ml-lessonbox,
+html:not([data-theme="dark"]) .ml-explore,
+html:not([data-theme="dark"]) .ml-check,
+html:not([data-theme="dark"]) .ml-modal__card,
+html:not([data-theme="dark"]) .px-order,
+html:not([data-theme="dark"]) .px-why,
+html:not([data-theme="dark"]) .proof-panel,
+html:not([data-theme="dark"]) .proof-step,
+html:not([data-theme="dark"]) .proof-sliders,
+html:not([data-theme="dark"]) .step-description {
+    background: #f3f6ea !important;
+    color: #0f172a !important;
+    border: 1.5px solid #bdce9f !important;
+    border-radius: 16px !important;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .06) !important;
+}
+html:not([data-theme="dark"]) .ml-strategy,
+html:not([data-theme="dark"]) .ml-strategy--proof,
+html:not([data-theme="dark"]) .ml-explore__row,
+html:not([data-theme="dark"]) .px-order__slot,
+html:not([data-theme="dark"]) .px-order__item,
+html:not([data-theme="dark"]) .px-why__item,
+html:not([data-theme="dark"]) .px-why__opt {
+    background: #fafcf5 !important;
+    color: #0f172a !important;
+    border: 1.5px solid #c5d4aa !important;
+}
+html:not([data-theme="dark"]) .ml-btn:not(.ml-btn--primary),
+html:not([data-theme="dark"]) .ml-btn--ghost,
+html:not([data-theme="dark"]) .ml-lessonbox__more {
+    background: #e7eed8 !important;
+    color: #14532d !important;
+    border: 1.5px solid #a7be83 !important;
+    font-weight: 800 !important;
+}
+html:not([data-theme="dark"]) .ml-btn:not(.ml-btn--primary):hover,
+html:not([data-theme="dark"]) .px-why__opt:hover {
+    background: #dce8c6 !important;
+    border-color: #65a30d !important;
+}
+html:not([data-theme="dark"]) .ml-btn--primary {
+    background: linear-gradient(135deg, #16a34a, #15803d) !important;
+    color: #ffffff !important;
+    border: none !important;
+    font-weight: 800 !important;
+}
+html:not([data-theme="dark"]) .ml-chip,
+html:not([data-theme="dark"]) .px-order__num {
+    background: #dfe8ce !important;
+    color: #14532d !important;
+    border: 1px solid #b5c994 !important;
+}
+html:not([data-theme="dark"]) .ml-narr__h,
+html:not([data-theme="dark"]) .ml-narr__t,
+html:not([data-theme="dark"]) .ml-head__title,
+html:not([data-theme="dark"]) .ml-head__desc,
+html:not([data-theme="dark"]) .px-order__head,
+html:not([data-theme="dark"]) .px-why__head,
+html:not([data-theme="dark"]) .px-why__q {
+    color: #0f172a !important;
+}
+
+html[data-theme="dark"] .ml-box,
+html[data-theme="dark"] .ml-narr,
+html[data-theme="dark"] .ml-explore,
+html[data-theme="dark"] .ml-check,
+html[data-theme="dark"] .px-order,
+html[data-theme="dark"] .px-why {
+    background: #1e293b !important;
+    color: #f8fafc !important;
+    border-color: rgba(148, 163, 184, .28) !important;
+}
+html[data-theme="dark"] .px-order__slot,
+html[data-theme="dark"] .px-order__item,
+html[data-theme="dark"] .px-why__opt {
+    background: #0f172a !important;
+    color: #f8fafc !important;
+    border-color: rgba(148, 163, 184, .25) !important;
+}
+
+/* ن) ظاهر و تحلیل دقیق نتایج آزمون + نشانگر درگ دستیار زندهٔ جمنای */
+.quiz-score-badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 8px 0 12px;
+}
+.quiz-sb {
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, .07);
+    font-size: 12.5px;
+    font-weight: 800;
+}
+html[data-theme="dark"] .quiz-sb { background: rgba(255, 255, 255, .10); }
+.quiz-sb--grade { background: rgba(37, 99, 235, .14); color: #1d4ed8; }
+.quiz-sb--ok { background: rgba(22, 163, 74, .14); color: #15803d; }
+.quiz-sb--err { background: rgba(220, 38, 38, .14); color: #dc2626; }
+html[data-theme="dark"] .quiz-sb--grade { color: #93c5fd; }
+html[data-theme="dark"] .quiz-sb--ok { color: #86efac; }
+html[data-theme="dark"] .quiz-sb--err { color: #fca5a5; }
+.quiz-tb-box {
+    text-align: start;
+    margin: 10px 0 14px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, .05);
+    display: grid;
+    gap: 8px;
+}
+html[data-theme="dark"] .quiz-tb-box { background: rgba(255, 255, 255, .06); }
+.quiz-tb-box h4 { margin: 0 0 4px; font-size: 13.5px; font-weight: 900; }
+.quiz-tb-row {
+    display: grid;
+    grid-template-columns: minmax(110px, 1.4fr) 1fr auto;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+.quiz-tb-bar { height: 8px; border-radius: 999px; background: rgba(15, 23, 42, .12); overflow: hidden; }
+.quiz-tb-bar i { display: block; height: 100%; border-radius: 999px; background: #16a34a; }
+.quiz-tb-row.is-mid .quiz-tb-bar i { background: #d97706; }
+.quiz-tb-row.is-weak .quiz-tb-bar i { background: #dc2626; }
+.quiz-res-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.quiz-ai-review-btn--sec { background: linear-gradient(135deg, #2563eb, #1d4ed8) !important; }
+.live-ai-panel__head,
+.live-ai-panel__head * {
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    touch-action: none !important;
+}
+
+/* س) بهینه‌سازی کامل موبایل و تبلت (≤ 768px) */
+@media (max-width: 768px) {
+    html, body {
+        overflow-x: hidden !important;
+        max-width: 100vw !important;
+    }
+    .app {
+        display: block !important;
+        min-height: 100dvh !important;
+        width: 100% !important;
+    }
+    .sidebar {
+        position: fixed !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        inset-inline-start: 0 !important;
+        width: min(295px, 84vw) !important;
+        max-width: 84vw !important;
+        z-index: 9800 !important;
+        overflow-y: auto !important;
+        transition: transform .22s ease !important;
+        box-shadow: 0 18px 48px rgba(0, 0, 0, .35) !important;
+    }
+    .sidebar.collapsed {
+        transform: translateX(115%) !important;
+        pointer-events: none !important;
+    }
+    .main {
+        width: 100% !important;
+        max-width: 100vw !important;
+        margin: 0 !important;
+        padding: 10px 10px 84px !important;
+    }
+    .topbar {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+        padding: 8px 10px !important;
+    }
+    .topbar-actions {
+        display: flex !important;
+        justify-content: space-between !important;
+        width: 100% !important;
+    }
+    #global-search-wrap,
+    #global-search-input {
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+    .page-header {
+        padding: 14px !important;
+        border-radius: 16px !important;
+    }
+    .page-header h1 { font-size: 1.25rem !important; }
+    .home-chapters-grid,
+    .pt-grid,
+    .tt-grid,
+    .gg-grid,
+    .aie-brief-grid {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+    }
+    .pd-controls label {
+        min-width: 0 !important;
+        width: 100% !important;
+    }
+    .pd-tab {
+        flex: 1 1 auto !important;
+        text-align: center !important;
+        font-size: 12px !important;
+        padding: 7px 9px !important;
+    }
+    .pomo-card,
+    .live-ai-panel {
+        left: 10px !important;
+        right: 10px !important;
+        inset-inline: 10px !important;
+        width: auto !important;
+        max-width: calc(100vw - 20px) !important;
+        bottom: 10px !important;
+        top: auto !important;
+        max-height: 76dvh !important;
+        overflow-y: auto !important;
+    }
+    .hoosha {
+        width: 58px !important;
+        height: 70px !important;
+        bottom: 10px;
+        inset-inline-end: 8px;
+    }
+    .parrot-chat {
+        width: calc(100vw - 16px) !important;
+        max-width: calc(100vw - 16px) !important;
+        max-height: 72dvh !important;
+        inset-inline: 8px !important;
+    }
+    body[data-active-page="game"] .chat-layout {
+        margin: 0 !important;
+        width: 100% !important;
+        border-radius: 0 !important;
+    }
+    .quiz-tb-row {
+        grid-template-columns: 1fr !important;
+        gap: 4px !important;
+    }
+    input, select, textarea {
+        font-size: 16px !important;
+    }
+}
+
+/* ع) یکدست‌سازی ظاهر ماشین حساب هوشمند مطالب (.smart-ask و .solver-chapter) */
+html:not([data-theme="dark"]) .smart-ask,
+html:not([data-theme="dark"]) .solver-chapter {
+    background: #f3f6ea !important;
+    color: #0f172a !important;
+    border: 1.5px solid #bdce9f !important;
+    border-radius: 20px !important;
+    padding: 16px 18px !important;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, .07) !important;
+}
+html:not([data-theme="dark"]) .solver-chapter__title,
+html:not([data-theme="dark"]) .smart-ask__title {
+    color: #14532d !important;
+    font-weight: 900 !important;
+}
+html:not([data-theme="dark"]) .solver-chapter__meta,
+html:not([data-theme="dark"]) .smart-ask__sub {
+    color: #334155 !important;
+    opacity: 1 !important;
+}
+html:not([data-theme="dark"]) .solver-chapter .solver-card {
+    background: #fafcf5 !important;
+    border: 1.5px solid #c5d4aa !important;
+    height: 100% !important;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, .04) !important;
+}
+html:not([data-theme="dark"]) .solver-chapter .solver-card:hover {
+    border-color: #65a30d !important;
+    transform: translateY(-2px);
+}
+.solver-chapter__grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)) !important;
+    gap: 12px !important;
+    align-items: stretch !important;
+}
+html[data-theme="dark"] .smart-ask,
+html[data-theme="dark"] .solver-chapter {
+    background: #1e293b !important;
+    color: #f8fafc !important;
+    border-color: rgba(148, 163, 184, .28) !important;
+    border-radius: 20px !important;
+    padding: 16px 18px !important;
+}
+html[data-theme="dark"] .solver-chapter .solver-card {
+    background: #0f172a !important;
+    border-color: rgba(148, 163, 184, .25) !important;
+    height: 100% !important;
+}
+
+/* ف) محافظت سراسری کنتراست متن در کل برنامه (جلوگیری از متن هم‌رنگ پس‌زمینه) */
+html:not([data-theme="dark"]) :is(
+    .sv-tutor__out, .sv-tutor__card, .sv-tutor__body, .aie-body, .aie-frame,
+    .tt-panel, .tt-panel-box, .ml-box, .ml-narr, .ml-lessonbox, .ml-modal__card,
+    .quiz-question-card, .quiz-result-item, .quiz-summary, .exam-teacher__card,
+    .prediction-module .card, .duo-complete__card, .pd-lab, .pt-panel, .adm-card
+) {
+    color: #0f172a !important;
+}
+html:not([data-theme="dark"]) :is(
+    .sv-tutor__out, .sv-tutor__card, .sv-tutor__body, .aie-body,
+    .exam-teacher__card, .ml-lessonbox__body, .quiz-result-item, .pt-panel
+) :where(p, div, span, li, strong, b, em, small, td, th, label, h1, h2, h3, h4, h5, h6):not(.katex *):not([class*="btn"]):not(.tt-btn):not(.ml-btn--primary) {
+    color: #0f172a !important;
+}
+html:not([data-theme="dark"]) .sv-tutor__out,
+html:not([data-theme="dark"]) .sv-tutor__card,
+html:not([data-theme="dark"]) .exam-teacher__card {
+    background: #f6f9ee !important;
+    border: 1.5px solid #c5d4aa !important;
+}
+html[data-theme="dark"] :is(
+    .sv-tutor__out, .sv-tutor__card, .sv-tutor__body, .aie-body,
+    .exam-teacher__card, .ml-lessonbox__body
+) {
+    background: #0f172a !important;
+    color: #f8fafc !important;
+    border-color: rgba(148, 163, 184, .28) !important;
+}
+html[data-theme="dark"] :is(
+    .sv-tutor__out, .sv-tutor__card, .sv-tutor__body, .aie-body, .exam-teacher__card
+) :where(p, div, span, li, strong, b, em, small):not(.katex *):not([class*="btn"]) {
+    color: #f8fafc !important;
+}
+
+/* ═══ بریفینگ زنده و عملیاتی مربی هوشمند + کارت‌های پیشنهاد AI ═══ */
+html:not([data-theme="dark"]) .aie-card,
+html:not([data-theme="dark"]) .ai-suggest {
+    background: #f5f7ec !important;
+    border: 2px solid #c3d4a7 !important;
+    border-radius: 22px !important;
+    padding: 18px 20px !important;
+    color: #0f172a !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, .08) !important;
+}
+html:not([data-theme="dark"]) .ai-suggest__hint,
+html:not([data-theme="dark"]) .aie-card .aie-sub {
+    color: #475569 !important;
+    font-weight: 700 !important;
+}
+.ai-suggest__grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important;
+    gap: 10px !important;
+}
+html:not([data-theme="dark"]) .aie-card .aie-brief-item,
+html:not([data-theme="dark"]) .ai-suggest__card {
+    background: #ffffff !important;
+    border: 1.5px solid #d5e2bd !important;
+    border-radius: 14px !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .04) !important;
+    color: #0f172a !important;
+}
+html:not([data-theme="dark"]) .ai-suggest__copy b,
+html:not([data-theme="dark"]) .ai-suggest__copy small {
+    color: #0f172a !important;
+}
+html:not([data-theme="dark"]) .aie-card .aie-greet {
+    color: #14532d !important;
+    font-weight: 800 !important;
+    font-size: 15px !important;
+}
+.aie-brief-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(148, 163, 184, .22);
+    align-items: center;
+}
+.aie-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    background: #e9f1da;
+    border: 1px solid #bfd1a0;
+    color: #14532d;
+}
+.aie-stat-pill--warn {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e !important;
+}
+.aie-stat-pill--focus {
+    background: #e0f2fe;
+    border-color: #38bdf8;
+    color: #075985 !important;
+}
+html[data-theme="dark"] .aie-stat-pill {
+    background: #1e293b;
+    border-color: rgba(148, 163, 184, .3);
+    color: #f1f5f9 !important;
+}
+.aie-act-btn {
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 12px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform .12s ease, background .15s ease;
+}
+.aie-act-btn:hover { transform: translateY(-1px); background: #f1f5f9; }
+.aie-act-btn--primary {
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    border-color: #15803d;
+    color: #ffffff !important;
+    box-shadow: 0 3px 0 #15803d;
+}
+.aie-act-btn--primary:hover { filter: brightness(1.05); background: linear-gradient(135deg, #22c55e, #16a34a); }
+.aie-act-btn--ghost {
+    background: #e7eed8 !important;
+    border: 1.5px solid #b8cb99 !important;
+    color: #14532d !important;
+}
+html[data-theme="dark"] .aie-act-btn:not(.aie-act-btn--primary) {
+    background: #1e293b !important;
+    border-color: rgba(148, 163, 184, .32) !important;
+    color: #f8fafc !important;
+}
+
+/* ═══ دکمه معلق و کارت تعاملی دستیار زندهٔ جمنای + مخفی‌سازی کامل MathML ═══ */
+.katex .katex-mathml {
+    display: none !important;
+}
+.live-ai-fab {
+    position: fixed;
+    bottom: 18px;
+    /* راند ۴۷: در چیدمان راست‌به‌چپ «inline-start» همان سمت سایدبار است و دکمه روی
+       لیدربورد و کارت کاربر می‌افتاد؛ به سمت مقابلِ سایدبار (چپ) منتقل شد */
+    inset-inline-start: auto;
+    inset-inline-end: 18px;
+    z-index: 9975;
+    border: none;
+    border-radius: 999px;
+    padding: 10px 16px;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #ffffff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(37, 99, 235, .36);
+    transition: transform .15s ease, filter .15s ease;
+}
+.live-ai-fab:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.06);
+}
+.live-ai-card {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    color: #0f172a;
+}
+html[data-theme="dark"] .live-ai-card {
+    background: #0f172a;
+    border-color: rgba(148, 163, 184, .35);
+    color: #f8fafc;
+}
+.live-ai-card__t { font-weight: 900; font-size: 13px; margin-bottom: 4px; }
+.live-ai-card__b { font-size: 12px; opacity: .9; margin-bottom: 8px; }
+.live-ai-card__btn {
+    border: none;
+    border-radius: 9px;
+    padding: 6px 12px;
+    background: #16a34a;
+    color: #ffffff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+}
+@media (max-width: 768px) {
+    .live-ai-fab {
+        bottom: 12px;
+        inset-inline-start: 12px;
+        padding: 8px 13px;
+        font-size: 12px;
+    }
+}
+
+/* ═══ بهینه‌سازی ظاهر و کاربری چت‌بات (خوانایی ورودی، فضای بیشتر و حاشیه مرتب) ═══ */
+.chat-sidebar {
+    width: 260px !important;
+    min-width: 240px !important;
+}
+.chat-main__head {
+    padding: 10px 16px !important;
+    gap: 8px !important;
+}
+.chat-composer__box {
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 16px !important;
+    padding: 8px 10px !important;
+    align-items: center !important;
+}
+#chat-input {
+    color: #0f172a !important;
+    background: transparent !important;
+    min-height: 42px !important;
+    font-size: 14px !important;
+    line-height: 1.6 !important;
+    padding: 6px 8px !important;
+}
+#chat-input::placeholder {
+    color: #64748b !important;
+    opacity: 1 !important;
+}
+html[data-theme="dark"] .chat-composer__box {
+    background: #0f172a !important;
+    border-color: rgba(148, 163, 184, .32) !important;
+}
+html[data-theme="dark"] #chat-input {
+    color: #f8fafc !important;
+}
+html[data-theme="dark"] #chat-input::placeholder {
+    color: #94a3b8 !important;
+}
+
+/* ═══ جلوگیری از هم‌پوشانی کاوشگرهای اثبات و چیپ‌های زیر بوم ═══ */
+.mexp__readouts {
+    margin-top: 12px !important;
+    gap: 8px !important;
+    position: relative;
+    z-index: 2;
+}
+.mexp canvas {
+    display: block;
+    margin-bottom: 6px;
+}
+
+/* ═══ زیباسازی کارت واحدهای مسیر یادگیری دوئولینگو ═══ */
+html:not([data-theme="dark"]) .duo-unit {
+    background: #f5f7ec !important;
+    border: 2px solid #c3d4a7 !important;
+    border-radius: 24px !important;
+    padding: 0 0 22px !important;
+    overflow: hidden !important;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, .08) !important;
+}
+html[data-theme="dark"] .duo-unit {
+    background: #1e293b !important;
+    border: 2px solid rgba(148, 163, 184, .28) !important;
+    border-radius: 24px !important;
+    padding: 0 0 22px !important;
+    overflow: hidden !important;
+}
+.duo-unit--start {
+    animation: none !important;
+    border-color: #22c55e !important;
+    box-shadow: 0 12px 30px rgba(22, 163, 74, .16) !important;
+}
+.duo-unit-banner {
+    border-radius: 0 !important;
+    margin-bottom: 0 !important;
+    padding: 16px 20px !important;
+}
+.duo-unit--start .duo-unit-banner {
+    background: linear-gradient(135deg, #2f855a, #15803d) !important;
+    border-bottom: 4px solid #14532d !important;
+}
+.duo-path {
+    padding: 36px 16px 8px !important;
+}
+
+/* ═══ انتخاب گروهی و عملیات سریع در مدیریت کاربران پنل ادمین ═══ */
+.adm-th-chk, .adm-td-chk {
+    width: 38px;
+    text-align: center !important;
+    padding-inline: 8px !important;
+}
+.adm-chk, .adm-chk-all {
+    width: 17px;
+    height: 17px;
+    accent-color: #16a34a;
+    cursor: pointer;
+    vertical-align: middle;
+}
+.adm-chk:disabled { opacity: .35; cursor: not-allowed; }
+.adm-row-selected td {
+    background: #dcfce7 !important;
+}
+html[data-theme="dark"] .adm-row-selected td {
+    background: rgba(22, 163, 74, .22) !important;
+}
+.adm-bulk-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 10px 0 12px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: #eef6df;
+    border: 1.5px solid #86efac;
+    box-shadow: 0 6px 18px rgba(22, 163, 74, .12);
+}
+.adm-bulk-bar[hidden] { display: none !important; }
+html[data-theme="dark"] .adm-bulk-bar {
+    background: #14281d;
+    border-color: rgba(74, 222, 128, .4);
+}
+.adm-bulk-count {
+    font-weight: 900;
+    font-size: 13.5px;
+    color: #14532d;
+}
+html[data-theme="dark"] .adm-bulk-count { color: #86efac; }
+.adm-bulk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+.adm-bulk-btn {
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 10px;
+    padding: 6px 11px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform .1s ease, filter .12s ease;
+}
+.adm-bulk-btn:hover { transform: translateY(-1px); filter: brightness(.97); }
+.adm-bulk-btn--danger {
+    background: #dc2626 !important;
+    border-color: #b91c1c !important;
+    color: #ffffff !important;
+}
+.adm-bulk-btn--ghost {
+    background: transparent !important;
+    border-style: dashed !important;
+}
+html[data-theme="dark"] .adm-bulk-btn:not(.adm-bulk-btn--danger) {
+    background: #1e293b;
+    border-color: rgba(148, 163, 184, .35);
+    color: #f8fafc;
+}
+
+/* ═══ زیباسازی فرم سطوح چالش (ساده / متوسط / سخت) در پنل مدیریت ═══ */
+html:not([data-theme="dark"]) .ch-level {
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 18px !important;
+    padding: 16px !important;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .05) !important;
+}
+html:not([data-theme="dark"]) .ch-level__rewards input {
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 10px !important;
+    padding: 5px 8px !important;
+    min-width: 60px !important;
+    color: #0f172a !important;
+    font-weight: 800 !important;
+}
+html:not([data-theme="dark"]) .ch-level__image {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 14px !important;
+    padding: 12px !important;
+}
+html:not([data-theme="dark"]) .ch-upload__zone {
+    background: #ffffff !important;
+    border: 1.5px dashed #94a3b8 !important;
+    border-radius: 12px !important;
+}
+html:not([data-theme="dark"]) .ch-level__q-row textarea,
+html:not([data-theme="dark"]) .ch-level__q-row input {
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 12px !important;
+    color: #0f172a !important;
+    padding: 10px 12px !important;
+}
+.ch-level__q-row button[class*="del"],
+.ch-level__q-row button[class*="remove"],
+.ch-level__q-remove {
+    background: #fee2e2 !important;
+    border: 1px solid #fca5a5 !important;
+    color: #b91c1c !important;
+    border-radius: 10px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    font-weight: 900 !important;
+    opacity: 1 !important;
+}
+html:not([data-theme="dark"]) .ch-level__add {
+    background: #eef6df !important;
+    border: 1.5px dashed #7ab648 !important;
+    color: #14532d !important;
+    border-radius: 12px !important;
+    padding: 9px 14px !important;
+    font-weight: 800 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   یکپارچه‌سازی کامل تمام کارت‌ها و آزمون‌ها با ۷ تم گالری + حالت تاریک/روشن
+   ═══════════════════════════════════════════════════════════════════════ */
+:root {
+    --sm-surface: color-mix(in srgb, var(--palette-15, #7ab648) 7%, #ffffff);
+    --sm-surface-2: #ffffff;
+    --sm-border: color-mix(in srgb, var(--palette-15, #7ab648) 34%, #cbd5e1);
+    --sm-ink: #0f172a;
+    --sm-muted: #475569;
+    --sm-accent-ink: color-mix(in srgb, var(--palette-navy, #3f6b25) 82%, #0f172a);
+    --sm-soft-bg: color-mix(in srgb, var(--palette-15, #7ab648) 14%, #ffffff);
+}
+html[data-theme="dark"] {
+    --sm-surface: color-mix(in srgb, var(--palette-15, #7ab648) 10%, #111827);
+    --sm-surface-2: color-mix(in srgb, var(--palette-15, #7ab648) 6%, #1e293b);
+    --sm-border: color-mix(in srgb, var(--palette-15, #7ab648) 32%, rgba(148, 163, 184, .32));
+    --sm-ink: #f8fafc;
+    --sm-muted: #cbd5e1;
+    --sm-accent-ink: color-mix(in srgb, var(--palette-lighter, #aed98a) 85%, #ffffff);
+    --sm-soft-bg: color-mix(in srgb, var(--palette-15, #7ab648) 18%, #1e293b);
+}
+
+/* کارت‌های اصلی در تمام تم‌ها */
+.aie-card,
+.ai-suggest,
+.duo-unit,
+.pd-lab,
+.pt-panel,
+.adm-card {
+    background: var(--sm-surface) !important;
+    border: 2px solid var(--sm-border) !important;
+    color: var(--sm-ink) !important;
+}
+.aie-card .aie-brief-item,
+.ai-suggest__card,
+.ch-level {
+    background: var(--sm-surface-2) !important;
+    border: 1.5px solid var(--sm-border) !important;
+    color: var(--sm-ink) !important;
+}
+.aie-card .aie-greet,
+.adm-bulk-count {
+    color: var(--sm-accent-ink) !important;
+}
+.ai-suggest__hint,
+.aie-card .aie-sub {
+    color: var(--sm-muted) !important;
+}
+.aie-stat-pill,
+.aie-act-btn--ghost,
+.ch-level__add,
+.adm-bulk-bar {
+    background: var(--sm-soft-bg) !important;
+    border-color: var(--sm-border) !important;
+    color: var(--sm-accent-ink) !important;
+}
+.aie-act-btn--primary,
+.live-ai-card__btn {
+    background: var(--gradient-btn, linear-gradient(135deg, #22c55e, #16a34a)) !important;
+    border-color: var(--palette-navy, #15803d) !important;
+    color: #ffffff !important;
+}
+.duo-unit--start {
+    border-color: var(--palette-15, #22c55e) !important;
+    box-shadow: 0 12px 30px color-mix(in srgb, var(--palette-15, #22c55e) 22%, transparent) !important;
+}
+.duo-unit--start .duo-unit-banner {
+    background: var(--gradient-btn, linear-gradient(135deg, #2f855a, #15803d)) !important;
+    border-bottom: 4px solid var(--palette-navy, #14532d) !important;
+}
+.adm-chk, .adm-chk-all {
+    accent-color: var(--palette-15, #16a34a);
+}
+.adm-row-selected td {
+    background: var(--sm-soft-bg) !important;
+}
+
+/* صفحهٔ آزمون: کارت سؤال، راهنما، دکمه‌ها و گزینه‌ها هماهنگ با همهٔ تم‌ها */
+#quiz-question-box,
+.quiz-question-box {
+    background: var(--sm-surface) !important;
+    border: 2px solid var(--sm-border) !important;
+    border-radius: 22px !important;
+    padding: 20px !important;
+    color: var(--sm-ink) !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, .08) !important;
+}
+.quiz-question-text,
+.quiz-question-meta {
+    color: var(--sm-ink) !important;
+}
+.quiz-question-text {
+    background: var(--sm-surface-2) !important;
+    border: 1.5px solid var(--sm-border) !important;
+    border-radius: 16px !important;
+    padding: 16px 18px !important;
+    margin: 12px 0 !important;
+    line-height: 1.85 !important;
+}
+.quiz-hint,
+.quiz-hint--ai {
+    background: var(--sm-soft-bg) !important;
+    border: 1.5px solid var(--sm-border) !important;
+    color: var(--sm-ink) !important;
+    border-radius: 14px !important;
+    padding: 12px 14px !important;
+    margin-top: 8px !important;
+}
+.quiz-hint-btn,
+.quiz-hint-ai-btn,
+.exam-teacher__btn {
+    background: var(--sm-surface-2) !important;
+    border: 1.5px solid var(--sm-border) !important;
+    color: var(--sm-accent-ink) !important;
+    border-radius: 12px !important;
+    padding: 8px 14px !important;
+    font-weight: 800 !important;
+}
+.quiz-hint-btn:hover,
+.quiz-hint-ai-btn:hover,
+.exam-teacher__btn:hover {
+    background: var(--sm-soft-bg) !important;
+}
+.quiz-option-btn {
+    background: var(--sm-surface-2) !important;
+    border: 1.5px solid var(--sm-border) !important;
+    color: var(--sm-ink) !important;
+    border-radius: 15px !important;
+    padding: 13px 16px !important;
+    font-weight: 700 !important;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, .04) !important;
+}
+.quiz-option-btn:hover:not(:disabled) {
+    border-color: var(--palette-15, #7ab648) !important;
+    background: var(--sm-soft-bg) !important;
+}
+.quiz-option-btn.quiz-option-selected {
+    background: color-mix(in srgb, var(--palette-15, #7ab648) 22%, var(--sm-surface-2)) !important;
+    border-color: var(--palette-15, #7ab648) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--palette-15, #7ab648) 35%, transparent) !important;
+}
+
+/* نتایج آزمون: نوار امتیازها، باکس تحلیل مبحث‌به‌مبحث و دکمه‌های پایین */
+.quiz-score-breakdown {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    justify-content: center !important;
+    margin-bottom: 14px !important;
+}
+.quiz-sb {
+    background: var(--sm-surface-2) !important;
+    border: 1.5px solid var(--sm-border) !important;
+    color: var(--sm-ink) !important;
+    border-radius: 999px !important;
+    padding: 6px 14px !important;
+    font-weight: 800 !important;
+    font-size: 13px !important;
+}
+.quiz-sb--ok {
+    background: rgba(34, 197, 94, .16) !important;
+    border-color: rgba(34, 197, 94, .45) !important;
+    color: #15803d !important;
+}
+html[data-theme="dark"] .quiz-sb--ok { color: #86efac !important; }
+.quiz-sb--err {
+    background: rgba(239, 68, 68, .15) !important;
+    border-color: rgba(239, 68, 68, .45) !important;
+    color: #b91c1c !important;
+}
+html[data-theme="dark"] .quiz-sb--err { color: #fca5a5 !important; }
+.quiz-tb-box {
+    background: var(--sm-surface) !important;
+    border: 2px solid var(--sm-border) !important;
+    border-radius: 20px !important;
+    padding: 18px 20px !important;
+    color: var(--sm-ink) !important;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, .07) !important;
+    margin: 12px 0 !important;
+}
+.quiz-tb-box h4 {
+    color: var(--sm-accent-ink) !important;
+    font-weight: 900 !important;
+    margin: 0 0 12px !important;
+}
+.quiz-tb-row {
+    color: var(--sm-ink) !important;
+    font-weight: 700 !important;
+}
+.quiz-reveal-note {
+    background: var(--sm-soft-bg) !important;
+    border: 1px solid var(--sm-border) !important;
+    color: var(--sm-accent-ink) !important;
+    border-radius: 12px !important;
+    padding: 9px 14px !important;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+    display: inline-block !important;
+    margin: 10px auto !important;
+}
+.quiz-res-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+    justify-content: center !important;
+    margin-top: 14px !important;
+}
+.quiz-ai-review-btn {
+    border-radius: 14px !important;
+    padding: 11px 18px !important;
+    font: inherit !important;
+    font-size: 13.5px !important;
+    font-weight: 800 !important;
+    cursor: pointer !important;
+    background: var(--gradient-btn, linear-gradient(135deg, #22c55e, #16a34a)) !important;
+    border: 1.5px solid var(--palette-navy, #15803d) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 0 var(--palette-navy, #15803d), 0 8px 18px rgba(15, 23, 42, .12) !important;
+    transition: transform .12s ease, filter .15s ease !important;
+}
+.quiz-ai-review-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+.quiz-ai-review-btn--sec {
+    background: var(--sm-surface-2) !important;
+    border: 1.5px solid var(--sm-border) !important;
+    color: var(--sm-accent-ink) !important;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, .06) !important;
+}
+.quiz-ai-review-btn--sec:hover {
+    background: var(--sm-soft-bg) !important;
+}
+
+/* ── پنل سلامت اتصالات و ترمیم سریع ادمین (Multi-theme) ── */
+.adm-health-card {
+    border: 1.5px solid var(--sm-border) !important;
+    background: var(--sm-surface) !important;
+    margin-bottom: 16px;
+}
+.adm-health-card.is-alert {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, .15);
+}
+.adm-health-card.is-warn {
+    border-color: #f59e0b !important;
+}
+.adm-health-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.adm-health-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+}
+.adm-health-item {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--sm-surface-2);
+    border: 1px solid var(--sm-border);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.adm-health-item.is-down { border-color: rgba(239, 68, 68, .65); }
+.adm-health-item.is-degraded { border-color: rgba(245, 158, 11, .65); }
+.adm-health-item__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: .92rem;
+}
+.adm-health-badge {
+    font-size: .78rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--sm-soft-bg);
+    color: var(--sm-accent-ink);
+}
+.adm-health-badge.is-down { background: rgba(239, 68, 68, .16); color: #ef4444; }
+.adm-health-badge.is-warn { background: rgba(245, 158, 11, .16); color: #d97706; }
+.adm-health-badge.is-ok { background: rgba(34, 197, 94, .16); color: #16a34a; }
+.adm-health-item__meta {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: .78rem;
+    opacity: .85;
+}
+.adm-health-item__err {
+    font-size: .78rem;
+    color: #ef4444;
+    font-weight: 700;
+    word-break: break-word;
+}
+.adm-health-item__rep {
+    font-size: .76rem;
+    color: #16a34a;
+    font-weight: 700;
+}
+.adm-health-incidents {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--sm-border);
+    display: grid;
+    gap: 6px;
+}
+.adm-health-incidents__title { font-size: .84rem; font-weight: 800; opacity: .9; }
+.adm-health-inc {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: .8rem;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: var(--sm-surface-2);
+}
+
+/* ── خوانایی و کنتراست بخش رقابت هفتگی، سکوی قهرمانی و دستاوردها در همه تم‌ها ── */
+.challenge-lb-block,
+.league-podium {
+    background: var(--sm-surface) !important;
+    border: 1.5px solid var(--sm-border) !important;
+    border-radius: 18px !important;
+    padding: 16px !important;
+    margin-bottom: 14px !important;
+    color: var(--sm-ink) !important;
+}
+.challenge-lb-head h3,
+.challenge-lb-meta,
+.league-podium__name,
+.league-podium__xp {
+    color: var(--sm-ink) !important;
+    opacity: 1 !important;
+}
+.challenge-lb-meta {
+    color: var(--sm-muted) !important;
+    font-weight: 700;
+}
+.zone-label {
+    padding: 6px 12px !important;
+    border-radius: 10px !important;
+    margin: 8px 0 10px !important;
+    font-weight: 800 !important;
+}
+.zone-label--promo {
+    color: var(--sm-accent-ink) !important;
+    background: var(--sm-soft-bg) !important;
+    border: 1px solid var(--sm-border) !important;
+}
+.zone-label--demo {
+    color: #dc2626 !important;
+    background: rgba(239, 68, 68, .12) !important;
+    border: 1px solid rgba(239, 68, 68, .35) !important;
+}
+.zone-label::after {
+    opacity: .35 !important;
+}

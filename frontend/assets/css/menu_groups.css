@@ -1,0 +1,114 @@
+/* ═══════════════ راند ۴۷ — منوی گروه‌بندی‌شدهٔ سایدبار ═══════════════
+ * جایگزین «⋯ سایر»: همهٔ بخش‌ها دیده می‌شوند، هر بخش زیر عنوان گروه خودش است
+ * و زیر نام هر دکمه یک خط توضیح کوتاه می‌آید (menu_groups.js آن را می‌سازد). */
+
+/* بخش بالای سایدبار در صفحه‌های کوتاه اسکرول می‌شود تا چیزی زیر نقطهٔ دید نماند */
+.sidebar-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--w, 174, 208, 234), 0.5) transparent;
+}
+
+/* خانه همیشه اول و بدون عنوان گروه */
+.sidebar .menu-btn--home {
+    margin-top: 10px;
+}
+
+.sidebar .menu-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.sidebar .menu-group-title {
+    padding: 14px 12px 5px;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.4;
+    color: var(--ink-muted, rgba(30, 41, 59, 0.62));
+}
+
+/* آیتم داخل گروه: نام + یک خط توضیح زیر آن */
+.sidebar .menu-group .menu-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    width: 100%;
+    margin: 0 0 3px;
+    padding: 7px 12px;
+    line-height: 1.4;
+    text-align: right;
+    white-space: normal;
+}
+
+.sidebar .menu-btn .menu-sub {
+    display: block;
+    width: 100%;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--ink, inherit);
+    opacity: 0.68;
+    text-align: right;
+    white-space: normal;
+}
+
+.sidebar .menu-btn .menu-home-sub {
+    display: block;
+    width: 100%;
+    margin-top: 2px;
+    padding: 0 12px 4px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.45;
+    opacity: 0.68;
+    text-align: right;
+}
+
+/* گروه «مدیریت» فقط وقتی دیده می‌شود که دکمهٔ معلم/مدیر قابل نمایش باشد */
+.sidebar .menu-group--auto {
+    display: none;
+}
+
+.sidebar .menu-group--auto:has(.menu-btn:not([hidden])) {
+    display: flex;
+}
+
+.sidebar .menu-group .menu-btn[hidden] {
+    display: none !important;
+}
+
+/* دکمه‌های غیر ناوبری (تم، گالری تم، صدا، تایمر، …) داخل «تنظیمات»: فشرده و یک‌خطی */
+.sidebar .menu-group--tools .menu-btn {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+}
+
+/* در حالت کشویی موبایل همین ساختار در کشو دیده می‌شود؛ عنوان‌ها کمی بزرگ‌تر */
+@media (max-width: 720px) {
+    .sidebar .menu-group-title {
+        padding: 12px 10px 6px;
+        font-size: 12px;
+    }
+    .sidebar .menu-group .menu-btn {
+        margin-bottom: 4px;
+        min-height: 44px;
+    }
+}
+
+/* حرکت کاهش‌یافته: بدون جابه‌جایی هاور */
+@media (prefers-reduced-motion: reduce) {
+    .sidebar .menu-group .menu-btn:hover {
+        transform: none;
+    }
+}

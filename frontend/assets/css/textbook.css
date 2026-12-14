@@ -1,0 +1,503 @@
+/* ═══ بخش «آموزش کتب درسی» — تب‌ها، کارت فصل‌ها، خوانندهٔ درسنامه ═══ */
+
+/* ---- تب‌های دوگانهٔ مسیر یادگیری ---- */
+.learn-tabs {
+    display: flex;
+    gap: 8px;
+    background: var(--duo-surface, rgb(var(--w)));
+    border: 2px solid var(--duo-border, #e5e5e5);
+    border-radius: 16px;
+    padding: 5px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 0 var(--duo-border, #e5e5e5);
+}
+.learn-tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--duo-text-dim, #777);
+    font: inherit;
+    font-weight: 800;
+    font-size: 14px;
+    padding: 10px 8px;
+    border-radius: 11px;
+    cursor: pointer;
+    transition: background .18s, color .18s, transform .12s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+.learn-tab:active { transform: scale(.97); }
+.learn-tab.active {
+    background: var(--duo-green, #58cc02);
+    color: rgb(var(--w));
+    box-shadow: 0 2px 0 var(--duo-green-deep, #46a302);
+}
+.learn-tab--book.active { background: var(--tb-blue, #4a90d9); box-shadow: 0 2px 0 var(--tb-blue-deep, #3272ab); }
+
+.learn-grade-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--duo-text-dim, #777);
+    background: var(--duo-surface, rgb(var(--w)));
+    border: 2px solid var(--duo-border, #e5e5e5);
+    border-radius: 999px;
+    padding: 5px 12px;
+    margin-inline-end: auto;
+}
+.learn-grade-badge .badge-dot { font-size: 14px; }
+
+/* ---- کارت فصل کتاب درسی ---- */
+.tb-chapter { margin-bottom: 14px; }
+.tb-chapter-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+}
+.tb-chip {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--duo-text-dim, #777);
+    background: var(--duo-surface-2, #f7f7f7);
+    border: 1.5px solid var(--duo-border, #e5e5e5);
+    border-radius: 999px;
+    padding: 2px 9px;
+    white-space: nowrap;
+}
+
+/* نشان درسنامه روی گره‌ها */
+.duo-node__book {
+    position: absolute;
+    top: -6px;
+    inset-inline-start: -8px;
+    font-size: 13px;
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,.18));
+}
+
+/* ---- خوانندهٔ درسنامه (Full-screen reader) ---- */
+.tb-reader {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal, 900);
+    background: var(--duo-bg, #f7f9fb);
+    display: flex;
+    flex-direction: column;
+    animation: tb-reader-in .22s ease;
+}
+@keyframes tb-reader-in {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+}
+.tb-reader__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: linear-gradient(135deg, var(--tb-accent, #4a90d9), var(--tb-accent-deep, #3272ab));
+    color: rgb(var(--w));
+    box-shadow: 0 2px 10px rgba(0,0,0,.14);
+    position: sticky;
+    top: 0;
+}
+.tb-reader__head-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.tb-reader__chapter { font-size: 12px; opacity: .85; font-weight: 700; }
+.tb-reader__title { font-size: 17px; font-weight: 900; line-height: 1.35; }
+.tb-reader__pages { font-size: 12px; opacity: .85; font-weight: 700; white-space: nowrap; }
+.tb-reader__close {
+    border: none;
+    background: rgba(var(--w),.2);
+    color: rgb(var(--w));
+    width: 36px; height: 36px;
+    border-radius: 12px;
+    font-size: 15px;
+    cursor: pointer;
+    flex: 0 0 auto;
+    transition: background .15s;
+}
+.tb-reader__close:hover { background: rgba(var(--w),.32); }
+
+.tb-reader__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 16px 120px;
+    max-width: 780px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.tb-reader__summary {
+    background: var(--duo-surface, rgb(var(--w)));
+    border: 2px solid var(--duo-border, #e5e5e5);
+    border-radius: 16px;
+    padding: 14px 16px;
+    font-weight: 700;
+    color: var(--duo-text, #3c3c3c);
+    line-height: 1.9;
+    box-shadow: 0 2px 0 var(--duo-border, #e5e5e5);
+    margin-bottom: 14px;
+}
+.tb-reader__objectives {
+    background: linear-gradient(135deg, var(--tb-accent-soft, #e8f2fc), var(--duo-surface, rgb(var(--w))));
+    border: 2px dashed var(--tb-accent, #4a90d9);
+    border-radius: 16px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+}
+.tb-reader__objectives h4 { margin: 0 0 8px; font-size: 14px; font-weight: 900; color: var(--tb-accent-deep, #3272ab); }
+.tb-reader__objectives li { font-size: 13.5px; line-height: 1.9; color: var(--duo-text, #3c3c3c); }
+
+.tb-section {
+    background: var(--duo-surface, rgb(var(--w)));
+    border: 2px solid var(--duo-border, #e5e5e5);
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 0 var(--duo-border, #e5e5e5);
+}
+.tb-section__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.tb-section__icon { font-size: 18px; }
+.tb-section__heading { font-size: 15px; font-weight: 900; color: var(--duo-text, #3c3c3c); }
+.tb-section__body {
+    font-size: 14.5px;
+    line-height: 2.05;
+    color: var(--duo-text, #3c3c3c);
+    word-break: break-word;
+}
+
+.tb-formulas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+.tb-formula {
+    background: linear-gradient(160deg, var(--tb-gold-soft, #fff8e1), var(--duo-surface, rgb(var(--w))));
+    border: 2px solid var(--tb-gold, #f2c94c);
+    border-radius: 14px;
+    padding: 10px 12px;
+    text-align: center;
+}
+.tb-formula__title { font-size: 12px; font-weight: 800; color: #8d6e00; margin-bottom: 6px; }
+.tb-formula__latex { font-size: 15px; direction: ltr; }
+
+.tb-example {
+    background: var(--duo-surface, rgb(var(--w)));
+    border: 2px solid var(--duo-border, #e5e5e5);
+    border-inline-start: 5px solid var(--tb-accent, #4a90d9);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 0 var(--duo-border, #e5e5e5);
+}
+.tb-example__title { font-weight: 900; font-size: 13.5px; color: var(--tb-accent-deep, #3272ab); margin-bottom: 6px; }
+.tb-example__q { font-size: 14px; font-weight: 700; line-height: 1.9; margin-bottom: 8px; }
+.tb-example__steps { margin: 0; padding-inline-start: 20px; }
+.tb-example__steps li { font-size: 13.5px; line-height: 2; color: var(--duo-text, #3c3c3c); margin-bottom: 4px; }
+.tb-example__answer {
+    margin-top: 8px;
+    font-weight: 800;
+    font-size: 13.5px;
+    color: var(--duo-green-deep, #46a302);
+    background: var(--duo-green-soft, #eaffdc);
+    border-radius: 10px;
+    padding: 6px 10px;
+    display: inline-block;
+}
+.tb-example__note { margin-top: 6px; font-size: 12.5px; color: var(--duo-text-dim, #777); }
+
+.tb-mistake {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    background: var(--duo-red-soft, #fff0f0);
+    border: 2px solid var(--duo-red, #ff4b4b);
+    border-radius: 12px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    font-size: 13.5px;
+    line-height: 1.9;
+    color: var(--duo-text, #3c3c3c);
+}
+.tb-mistake__icon { flex: 0 0 auto; font-size: 16px; }
+
+.tb-reader__cta {
+    position: fixed;
+    bottom: 0;
+    inset-inline: 0;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(to top, var(--duo-bg, #f7f9fb) 65%, transparent);
+    display: flex;
+    justify-content: center;
+}
+.tb-reader__cta button {
+    border: none;
+    background: var(--duo-green, #58cc02);
+    color: rgb(var(--w));
+    font: inherit;
+    font-weight: 900;
+    font-size: 16px;
+    padding: 13px 40px;
+    border-radius: 16px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 var(--duo-green-deep, #46a302);
+    transition: transform .1s, box-shadow .1s;
+}
+.tb-reader__cta button:hover { filter: brightness(1.05); }
+.tb-reader__cta button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--duo-green-deep, #46a302); }
+
+@media (max-width: 640px) {
+    .tb-reader__body { padding: 12px 12px 110px; }
+    .tb-reader__title { font-size: 15px; }
+    .tb-reader__pages { display: none; }
+}
+
+/* حالت تیره: سازگار با data-theme */
+[data-theme="dark"] .learn-tabs,
+[data-theme="dark"] .learn-grade-badge { border-color: var(--duo-border, #3a3f4b); box-shadow: none; }
+[data-theme="dark"] .tb-section,
+[data-theme="dark"] .tb-example,
+[data-theme="dark"] .tb-reader__summary { background: var(--duo-surface, #23283a); border-color: var(--duo-border, #3a3f4b); box-shadow: none; }
+[data-theme="dark"] .tb-section__body,
+[data-theme="dark"] .tb-example__steps li { color: var(--duo-text, #e8eaf2); }
+[data-theme="dark"] .tb-mistake { background: rgba(255,75,75,.12); }
+[data-theme="dark"] .tb-reader__cta { background: linear-gradient(to top, var(--duo-bg, #161a26) 65%, transparent); }
+[data-theme="dark"] .tb-reader__objectives { background: rgba(74,144,217,.12); }
+
+@media (prefers-reduced-motion: reduce) {
+    .tb-reader { animation: none; }
+    .learn-tab { transition: none; }
+}
+
+/* ---- سربرگ کتاب ---- */
+.tb-bookhead {
+    background: linear-gradient(135deg, var(--tb-head-a, #4a90d9), var(--tb-head-b, #67b26f));
+    border-radius: 18px;
+    padding: 14px 16px;
+    color: rgb(var(--w));
+    margin-bottom: 14px;
+    box-shadow: 0 3px 0 rgba(0,0,0,.12);
+}
+.tb-bookhead__title { font-size: 16.5px; font-weight: 900; line-height: 1.5; }
+.tb-bookhead__src { font-size: 12px; opacity: .85; margin-top: 4px; font-weight: 700; }
+.tb-bookhead__stat { font-size: 13px; margin-top: 8px; font-weight: 700; opacity: .95; }
+.tb-bookhead__stat b { font-size: 15px; }
+[data-theme="dark"] .tb-bookhead { box-shadow: none; }
+
+/* ---- راند ۷: سرصفحهٔ گروه ریزدرس‌ها (هر درس کتاب = یک خوشه) ---- */
+.tb-group-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin: 14px 0 4px;
+    direction: rtl;
+}
+.tb-group-head__line {
+    flex: 1;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, rgba(122, 182, 72, .5));
+}
+.tb-group-head__line:last-child {
+    background: linear-gradient(90deg, rgba(122, 182, 72, .5), transparent);
+}
+.tb-group-head__chip {
+    background: rgba(122, 182, 72, .14);
+    border: 1.5px dashed rgba(122, 182, 72, .55);
+    color: inherit;
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 12.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    max-width: 72%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: .95;
+}
+[data-theme="dark"] .tb-group-head__chip { background: rgba(122, 182, 72, .10); }
+
+/* ---- کتابخانهٔ PDF وزارتی و سمپاد + جست‌وجوی کتاب ---- */
+.tb-pdf-library {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.tb-pdf-card {
+    background: var(--duo-surface, rgb(var(--w)));
+    border: 2px solid var(--duo-border, #e5e5e5);
+    border-radius: 16px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 2px 0 var(--duo-border, #e5e5e5);
+}
+.tb-pdf-card--sampad {
+    border-color: rgba(139, 92, 246, .45);
+}
+.tb-pdf-card__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.tb-pdf-card__title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--duo-text, #333);
+}
+.tb-pdf-card__meta {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--duo-text-dim, #777);
+}
+.tb-pdf-card__actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 2px;
+}
+.tb-pdf-btn {
+    flex: 1;
+    border: none;
+    border-radius: 11px;
+    padding: 7px 10px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: center;
+    text-decoration: none;
+    transition: transform .1s, opacity .15s;
+}
+.tb-pdf-btn:active { transform: scale(.97); }
+.tb-pdf-btn--open {
+    background: var(--tb-blue, #4a90d9);
+    color: #fff;
+}
+.tb-pdf-card--sampad .tb-pdf-btn--open {
+    background: #7c3aed;
+}
+.tb-pdf-btn--dl {
+    background: var(--duo-surface-2, #f3f4f6);
+    color: var(--duo-text, #333);
+    border: 1.5px solid var(--duo-border, #e5e5e5);
+}
+[data-theme="dark"] .tb-pdf-btn--dl {
+    background: rgba(255,255,255,.08);
+    color: #e5e7eb;
+    border-color: rgba(255,255,255,.14);
+}
+
+.tb-kb-search {
+    background: var(--duo-surface, rgb(var(--w)));
+    border: 2px solid var(--duo-border, #e5e5e5);
+    border-radius: 14px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+}
+.tb-kb-search__input {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--duo-text, #333);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+.tb-kb-results {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 260px;
+    overflow-y: auto;
+}
+.tb-kb-hit {
+    background: var(--duo-surface-2, #f8fafc);
+    border: 1.5px solid var(--duo-border, #e5e5e5);
+    border-radius: 11px;
+    padding: 9px 11px;
+    font-size: 12.5px;
+    line-height: 1.65;
+}
+[data-theme="dark"] .tb-kb-hit {
+    background: rgba(255,255,255,.05);
+}
+.tb-kb-hit__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    margin-bottom: 4px;
+}
+.tb-kb-hit__badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(74, 144, 217, .16);
+    color: #2563eb;
+}
+.tb-kb-hit__badge--sampad {
+    background: rgba(124, 58, 237, .16);
+    color: #7c3aed;
+}
+
+.tb-pdf-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(15, 23, 42, .75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+.tb-pdf-modal__box {
+    width: min(1040px, 100%);
+    height: min(88vh, 860px);
+    background: var(--duo-surface, #fff);
+    border-radius: 18px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border: 2px solid var(--duo-border, #e5e5e5);
+}
+.tb-pdf-modal__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1.5px solid var(--duo-border, #e5e5e5);
+    font-weight: 800;
+    font-size: 14px;
+}
+.tb-pdf-modal__head > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tb-pdf-modal__head .tb-pdf-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+.tb-pdf-modal__frame {
+    flex: 1;
+    width: 100%;
+    border: none;
+    background: #1e293b;
+}

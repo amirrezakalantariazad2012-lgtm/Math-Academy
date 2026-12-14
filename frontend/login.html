@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ورود | آموزشگاه ریاضی</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg?v=56">
+    <link rel="icon" type="image/png" sizes="64x64" href="/assets/icons/favicon.png?v=56">
+    <link rel="stylesheet" href="/assets/css/auth.css">
+    <link rel="stylesheet" href="/assets/css/duo.css">
+    <link rel="stylesheet" href="/assets/css/logo.css?v=55">
+    <link rel="stylesheet" href="/assets/css/dialog.css?v=57">
+<!-- راند ۵۸: رفع باگ‌های ظاهری -->
+<link rel="stylesheet" href="/assets/css/ui_fix.css?v=58">
+</head>
+
+<body>
+
+    <div class="auth-container">
+        <div class="auth-card">
+
+            <div class="shine-sweep"></div>
+
+            <div class="logo"><img src="/assets/img/logo.png?v=55" alt="نشان آموزشگاه ریاضی هوشمند"></div>
+
+            <h1>آموزشگاه ریاضی هوشمند</h1>
+
+            <p class="subtitle">برای ادامه وارد حساب خود شوید</p>
+
+            <div class="auth-internet-notice auth-internet-notice--offline" id="auth-internet-notice" role="alert" hidden>
+                <strong>📡 اینترنت قطع است</strong>
+                <p>بدون اتصال اینترنت، <strong>ورود و ثبت‌نام (حتی برای ادمین)</strong> ممکن نیست و این بخش‌ها غیرفعال می‌مانند:</p>
+                <ul>
+                    <li>🔐 ورود حساب کاربری و ادمین</li>
+                    <li>💬 چت بات هوش مصنوعی</li>
+                    <li>🧠 حل هوشمند — دنباله</li>
+                    <li>🏆 چالش و لیدربورد آنلاین</li>
+                </ul>
+                <p class="auth-internet-notice__hint">فقط «ورود مهمان» بدون اینترنت برای بخش‌های آفلاین در دسترس است. داده‌ها با اتصال مجدد همگام می‌شوند.</p>
+            </div>
+
+            <input
+                type="text"
+                id="username"
+                placeholder="نام کاربری (انگلیسی)"
+                dir="ltr"
+                style="text-align:right"
+                autocomplete="username">
+
+            <input
+                type="password"
+                id="password"
+                placeholder="رمز عبور"
+                autocomplete="current-password">
+
+            <button onclick="login()">ورود</button>
+
+            <button class="secondary" onclick="window.location='/register-page'">
+                ثبت نام
+            </button>
+
+            <button class="guest" onclick="guestLogin()">
+                ورود مهمان
+            </button>
+
+            <div id="msg"></div>
+
+        </div>
+    </div>
+
+    <!-- نمادهای ریاضی شناور حاشیهٔ کارت -->
+    <span class="auth-sym auth-sym--1">π</span>
+    <span class="auth-sym auth-sym--2">√</span>
+    <span class="auth-sym auth-sym--3">∑</span>
+    <span class="auth-sym auth-sym--4">∞</span>
+    <span class="auth-sym auth-sym--5">Δ</span>
+    <span class="auth-sym auth-sym--6">÷</span>
+
+    <script src="/assets/js/device_info.js"></script>
+    <script src="/assets/js/keyboard_utils.js"></script>
+    <script src="/assets/js/auth.js?v=57"></script>
+
+    <script defer src="/assets/js/auth_fx.js"></script>
+    <!-- راند ۱۱-ب: طوطیِ دانا در همهٔ پنجره‌ها — حتی صفحهٔ ورود -->
+</body>
+</html>

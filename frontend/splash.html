@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>در حال بارگذاری…</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg?v=56">
+    <link rel="icon" type="image/png" sizes="64x64" href="/assets/icons/favicon.png?v=56">
+    <link rel="stylesheet" href="assets/css/splash.css">
+    <link rel="stylesheet" href="assets/css/mascot.css">
+    <link rel="stylesheet" href="assets/css/logo.css?v=55">
+    <link rel="stylesheet" href="assets/css/dialog.css?v=57">
+</head>
+<body>
+    <div class="splash">
+        <div class="splash__glow splash__glow--a"></div>
+        <div class="splash__glow splash__glow--b"></div>
+
+        <div class="splash__card">
+            <div class="splash__logo" aria-hidden="true">
+                <img class="splash__logo-img" src="/assets/img/logo.png?v=55" alt="">
+                <span class="splash__logo-ring"></span>
+            </div>
+
+            <h1 class="splash__title">آموزشگاه ریاضی هوشمند</h1>
+            <p class="splash__subtitle">پایه هشتم</p>
+
+            <div class="splash__progress-wrap">
+                <div class="splash__countdown" id="splash-countdown">
+                    <div class="splash-countdown__ring" aria-hidden="true">
+                        <span class="splash-countdown__num" id="splash-countdown-num">16</span>
+                    </div>
+                    <div class="splash-countdown__meta">
+                        <span class="splash-countdown__label" id="splash-countdown-label">حدوداً مانده تا آماده‌شدن</span>
+                        <span class="splash-countdown__unit">ثانیه</span>
+                    </div>
+                </div>
+                <div class="splash__progress-track">
+                    <div class="splash__progress-bar" id="splash-bar"></div>
+                </div>
+                <div class="splash__progress-meta">
+                    <span class="splash__percent" id="splash-percent">۶٪</span>
+                    <span class="splash__elapsed" id="splash-elapsed">زمان سپری‌شده: ۰ ثانیه</span>
+                </div>
+                <p class="splash__step" id="splash-step">در حال راه‌اندازی برنامه…</p>
+            </div>
+
+            <ul class="splash__checklist" id="splash-checklist">
+                <li data-key="core" class="is-active">هسته برنامه</li>
+                <li data-key="db">پایگاه داده</li>
+                <li data-key="ai">هوش مصنوعی</li>
+                <li data-key="ready">آماده ورود</li>
+            </ul>
+
+            <p class="splash__error" id="splash-error" hidden></p>
+            <div class="splash__controls">
+                <button id="splash-retry" class="btn" hidden>تلاش مجدد</button>
+                <div id="splash-server" class="splash__server" hidden></div>
+            </div>
+        </div>
+
+        <p class="splash__footer">لطفاً چند لحظه صبر کنید — برنامه به‌زودی آماده می‌شود</p>
+    </div>
+
+    <script src="assets/js/splash.js"></script>
+    <!-- راند ۱۱-ب: طوطیِ دانا در همهٔ پنجره‌ها — حتی اسپلش -->
+    <script defer src="assets/js/mascot.js"></script>
+</body>
+</html>

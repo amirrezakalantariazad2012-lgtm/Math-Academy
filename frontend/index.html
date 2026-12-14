@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>آموزشگاه ریاضی هوشمند</title>
+<!-- راند ۴۵: PWA — مانیفست و رنگ نوار (sw از /sw.js توسط notifications_bp سرو می‌شود) -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0c1429">
+<!-- راند ۵۶: فاوآیکون و آیکون نصب از نشان رسمی لوگو (قابل‌کش‌شکنی با ?v=) -->
+<link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg?v=56">
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/icons/favicon.png?v=56">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png?v=56">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png?v=56">
+<script>(function(){try{var m=localStorage.getItem('math-app-theme-mode');var t=localStorage.getItem('math-app-theme');if(m==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');var a=localStorage.getItem('math-app-accent')||'duo';if(a)document.documentElement.setAttribute('data-accent',a);}catch(e){}})();</script>
+<link rel="stylesheet" href="/assets/css/main.css?v=52">
+<!-- راند ۴۵: استایل ناوبری موبایل (نوار پایین + کشو) — قبلاً لینک نشده بود -->
+<link rel="stylesheet" href="/assets/css/mobile.css?v=50">
+<!-- راند ۳۸: حل‌گر هوشمند ترکیبی + رندررهای سؤال + چالش اثبات -->
+<link rel="stylesheet" href="/assets/css/hybrid_solver.css">
+<link rel="stylesheet" href="/assets/css/ai_everywhere.css">
+<link rel="stylesheet" href="/assets/css/history.css">
+<link rel="stylesheet" href="/assets/css/profile.css?v=53">
+<link rel="stylesheet" href="/assets/css/prediction.css">
+<link rel="stylesheet" href="/assets/css/scientists.css">
+<link rel="stylesheet" href="/assets/css/help.css">
+<link rel="stylesheet" href="/assets/css/about.css?v=55">
+<link rel="stylesheet" href="/assets/css/leaderboard.css">
+<link rel="stylesheet" href="/assets/css/learn.css?v=57">
+<link rel="stylesheet" href="/assets/css/textbook.css">
+<link rel="stylesheet" href="/assets/css/fx.css">
+<link rel="stylesheet" href="/assets/css/ultra.css?v=46">
+<link rel="stylesheet" href="/assets/css/ultra2.css?v=45">
+<link rel="stylesheet" href="/assets/css/mascot.css?v=57">
+<link rel="stylesheet" href="/assets/css/duo.css">
+<link rel="stylesheet" href="/assets/css/design.css">
+<link rel="stylesheet" href="/assets/css/mathlab.css">
+<link rel="stylesheet" href="/assets/css/readability.css?v=45">
+<link rel="stylesheet" href="/assets/css/chat_pro.css">
+<link rel="stylesheet" href="/assets/css/chat_beauty.css"><!-- راند ۳۳: زیباسازی چت‌بات — بعد از chat_pro لود می‌شود -->
+<link rel="stylesheet" href="/assets/css/chat_env.css?v=47"><!-- راند ۳۴: چت‌بات به‌عنوان محیط کامل یکپارچه داخل اپ (full-bleed) -->
+<link rel="stylesheet" href="/assets/css/admin.css">
+<link rel="stylesheet" href="/assets/css/exam.css"><!-- راند ۳۶: شکل هندسی GeoFigure + پنل آزمون بازطراحی‌شده -->
+<link rel="preload" href="/assets/fonts/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/Vazirmatn-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/assets/css/mathfrac.css">
+<link rel="stylesheet" href="/assets/css/perf.css?v=57">
+</head>
+
+<body>
+
+<div class="app">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+        <div class="sidebar-scroll">
+            <div class="logo"><span class="logo-title"><img class="logo-icon logo-icon--img" src="/assets/img/logo.png?v=55" alt="نشان آموزشگاه ریاضی هوشمند"> آموزشگاه ریاضی</span><span class="logo-tag">یاد بگیر · تمرین کن · برنده شو ⚡</span></div>
+
+            <!-- منوی گروه‌بندی‌شده: هر بخش با عنوان خودش؛ توضیح کوتاه زیر هر دکمه از menu_groups.js می‌آید -->
+            <button class="menu-btn menu-btn--home active" data-page="home">🏠 صفحه اصلی</button>
+
+            <div class="menu-group" data-menu-group="learn">
+                <div class="menu-group-title">یادگیری</div>
+                <button class="menu-btn" data-page="learn">🚀 مسیر یادگیری</button>
+                <button class="menu-btn" data-page="tasks">📋 تکالیف معلم</button>
+                <button class="menu-btn" data-page="myplanner">📅 برنامه و تسک‌های من</button>
+            </div>
+
+            <div class="menu-group" data-menu-group="assess">
+                <div class="menu-group-title">تمرین و سنجش</div>
+                <button class="menu-btn" data-page="quiz">📝 آزمون</button>
+                <button class="menu-btn" data-page="proofs">📐 اثبات‌ها</button>
+                <button class="menu-btn" data-page="prediction">🎓 گزارش تسلط</button>
+                <button class="menu-btn" data-page="challenges">🏆 چالش و لیدربورد</button>
+            </div>
+
+            <div class="menu-group" data-menu-group="tools">
+                <div class="menu-group-title">ابزار و بازی</div>
+                <button class="menu-btn" data-page="solver">🧮 ماشین حساب هوشمند مطالب</button>
+                <button class="menu-btn" data-page="games">🎮 بازی‌ها</button>
+                <button class="menu-btn" data-page="game">💬 گفت‌وگو با معلم</button>
+            </div>
+
+            <div class="menu-group" data-menu-group="more">
+                <div class="menu-group-title">بیشتر</div>
+                <button class="menu-btn" data-page="others">🧑‍🔬 دانشمندان</button>
+                <button class="menu-btn" data-page="help">❓ راهنما</button>
+                <button class="menu-btn" data-page="about">ℹ️ درباره ما</button>
+            </div>
+
+            <!-- راند ۲۸: «سوابق» به پروفایل منتقل شد -->
+            <!-- پنل معلم/مدیر: فقط برای کاربران دارای نقش دیده می‌شود -->
+            <div class="menu-group menu-group--auto" data-menu-group="manage">
+                <div class="menu-group-title">مدیریت</div>
+                <button class="menu-btn" data-page="teacherpanel" id="teacher-panel-btn" hidden>👨‍🏫 پنل معلم</button>
+                <button class="menu-btn" data-page="adminpanel" id="admin-panel-btn" hidden>🛡️ پنل مدیریت</button>
+            </div>
+
+            <div class="menu-group menu-group--tools" data-menu-group="prefs">
+                <div class="menu-group-title">تنظیمات</div>
+                <button class="menu-btn theme-toggle-btn" id="theme-toggle" type="button" aria-pressed="false">🌙 تم تیره</button>
+
+                <button class="menu-btn theme-toggle-btn" id="open-theme-gallery" type="button" title="انتخاب رنگ و حالت نمایش">🎨 گالری تم</button>
+                <button class="menu-btn theme-toggle-btn" id="sound-toggle" type="button" aria-pressed="true">🔊 افکت صدا</button>
+            </div>
+
+            <!-- پنل کاربری -->
+            <div class="user-info" id="user-info" title="ویرایش پروفایل">
+                <div class="user-avatar default-avatar" id="user-avatar"><span>👤</span></div>
+                    <div class="user-info-text">
+                        <div class="user-name" id="user-name">...</div>
+                        <div class="user-meta-row">
+                            <span class="user-grade" id="user-grade"></span>
+                            <span class="user-xp-badge" id="user-xp-badge"></span>
+                        </div>
+                        <div class="user-meta-row user-meta-row--gam" id="user-gamification"></div>
+                    </div>
+            </div>
+
+            <div id="sidebar-leaderboard" class="sidebar-lb" aria-label="لیدربورد"></div>
+
+            <button type="button" class="menu-btn web-open-btn" id="open-web-btn" onclick="openAppInBrowser()" title="باز کردن همین برنامه در مرورگر">🌐 نسخه وب</button>
+
+            <button class="menu-btn logout-btn" onclick="logout()">🚪 خروج</button>
+        </div>
+
+        <div class="clock-box">
+            <canvas id="clock" width="180" height="180"></canvas>
+            <div id="date"></div>
+        </div>
+    </div>
+
+    <!-- MAIN -->
+    <main class="main">
+
+        <header class="topbar">
+            <div class="topbar-actions">
+                <button id="sidebar-toggle" class="icon-btn" onclick="toggleSidebar()">☰ منو</button>
+                <button id="fullscreen-btn" class="icon-btn" onclick="toggleFullscreen()">⛶ تمام صفحه</button>
+            </div>
+            <div class="search" id="global-search-wrap">
+                <input id="global-search-input" type="search" dir="auto" autocomplete="off" spellcheck="false" placeholder="جستجو در همه بخش‌ها…" aria-label="جستجو در همه بخش‌ها" aria-controls="global-search-dropdown" aria-expanded="false" aria-autocomplete="list">
+                <div id="global-search-dropdown" class="global-search-dropdown" role="listbox" hidden></div>
+            </div>
+        </header>
+
+        <div id="page-header" class="page-header">
+            <div class="page-header-copy">
+                <span class="page-badge">پایه هشتم</span>
+                <h1>ریاضی پایه هشتم</h1>
+                <p>فهرست فصل‌ها — روی هر فصل بزنید تا به اثبات، حل هوشمند یا آزمون بروید</p>
+                <div class="welcome-inline">
+                    <h2 id="welcome-text">خوش آمدید!</h2>
+                    <p class="welcome-sub">تمرین کن، تحلیل کن و پیشرفت خودت را ببین</p>
+                </div>
+            </div>
+            <div class="page-breadcrumbs">خانه / پایه هشتم</div>
+        </div>
+
+        <div id="page-content" class="page-content">
+            <div id="main-lock" class="main-lock" style="display:none;">
+                <div class="lock-icon">🔒</div>
+                <div class="lock-text">لطفاً با حساب کاربر وارد شوید</div>
+            </div>
+
+            <section class="home-curriculum">
+                <h2 class="home-grade-title">ریاضی پایه هشتم</h2>
+                <div class="grid home-chapters-grid">
+                    <div class="card home-chapter-card" data-chapter="1"><span class="card-chapter">فصل ۱</span><span class="card-emoji">🧮</span><span class="card-title">عددهای صحیح و گویا</span></div>
+                    <div class="card home-chapter-card" data-chapter="2"><span class="card-chapter">فصل ۲</span><span class="card-emoji">🔢</span><span class="card-title">عددهای اول</span></div>
+                    <div class="card home-chapter-card" data-chapter="3"><span class="card-chapter">فصل ۳</span><span class="card-emoji">⬡</span><span class="card-title">چندضلعی‌ها</span></div>
+                    <div class="card home-chapter-card" data-chapter="4"><span class="card-chapter">فصل ۴</span><span class="card-emoji">➗</span><span class="card-title">جبر و معادله</span></div>
+                    <div class="card home-chapter-card" data-chapter="5"><span class="card-chapter">فصل ۵</span><span class="card-emoji">🧭</span><span class="card-title">بردار و مختصات</span></div>
+                    <div class="card home-chapter-card" data-chapter="6"><span class="card-chapter">فصل ۶</span><span class="card-emoji">🔺</span><span class="card-title">مثلث</span></div>
+                    <div class="card home-chapter-card" data-chapter="7"><span class="card-chapter">فصل ۷</span><span class="card-emoji">⚡</span><span class="card-title">توان و جذر</span></div>
+                    <div class="card home-chapter-card" data-chapter="8"><span class="card-chapter">فصل ۸</span><span class="card-emoji">📊</span><span class="card-title">آمار و احتمال</span></div>
+                    <div class="card home-chapter-card" data-chapter="9"><span class="card-chapter">فصل ۹</span><span class="card-emoji">🔵</span><span class="card-title">دایره</span></div>
+                </div>
+            </section>
+        </div>
+
+    </main>
+</div>
+
+<script defer src="/assets/vendor/katex/katex.min.js"></script>
+<script defer src="/assets/vendor/katex/auto-render.min.js"></script>
+<!-- راند ۱۷: پارسر کامل مارک‌داون (GFM) + ضدعفونی‌گر — باندل محلی، آفلاین -->
+<script defer src="/assets/vendor/marked/marked.umd.min.js"></script>
+<script defer src="/assets/vendor/dompurify/purify.min.js"></script>
+<script defer src="/assets/js/keyboard_utils.js"></script>
+<script defer src="/assets/js/locale_utils.js?v=53"></script>
+<script defer src="/assets/js/sound.js"></script>
+<script defer src="/assets/js/app_notify.js?v=57"></script>
+<script defer src="/assets/js/offline_sync.js"></script>
+<script defer src="/assets/js/user_session.js?v=82"></script>
+<script defer src="/assets/js/theme.js"></script>
+<script defer src="/assets/js/fx.js"></script>
+<script defer src="/assets/js/hud.js?v=68"></script>
+<!-- راند ۱۴: رندرر مشترک مارک‌داون — باید قبل از mascot و chatbot باشد -->
+<script defer src="/assets/js/md_render.js?v=69"></script>
+<!-- راند ۲۱: پیشنهادهای AI حالت معلم — باید قبل از learn/smart_solver/proofs باشد -->
+<script defer src="/assets/js/teacher_ai.js"></script>
+<script defer src="/assets/js/ai_everywhere.js?v=62"></script></script>
+<script defer src="/assets/js/mascot.js?v=57"></script>
+<script defer src="/assets/js/duo-ui.js?v=57"></script>
+<script defer src="/assets/js/design.js"></script>
+<script defer src="/assets/js/activity.js"></script>
+<script defer src="/assets/js/history.js?v=54"></script>
+<script defer src="/assets/js/profile.js?v=76"></script>
+<script defer src="/assets/js/prediction.js"></script>
+<script defer src="/assets/js/scientists_bios.js"></script>
+<script defer src="/assets/js/scientists.js"></script>
+<script defer src="/assets/js/clock.js"></script>
+<script defer src="/assets/js/app.js?v=57"></script>
+<script defer src="/assets/js/device_info.js"></script>
+<script defer src="/assets/js/global_search.js?v=47"></script>
+<script defer src="/assets/js/proofs_enhanced.js?v=56"></script>
+<script defer src="/assets/js/proofs_g7.js"></script>
+<script defer src="/assets/js/proofs_g9.js"></script>
+<script defer src="/assets/js/mathlab.js?v=56"></script>
+<script defer src="/assets/js/mathlab_scenes.js"></script>
+<script defer src="/assets/js/proofs_lab_g7.js"></script>
+<script defer src="/assets/js/proofs_lab_g8.js"></script>
+<script defer src="/assets/js/proofs_lab_g9.js"></script>
+<!-- راند ۲۴: اثبات‌های ویژهٔ سمپاد — فقط برای دانش‌آموز سمپاد در داشبورد دیده می‌شوند -->
+<script defer src="/assets/js/proofs_lab_sampad.js"></script>
+<!-- راند ۲۹: کتابخانهٔ «حل گام‌به‌گام» (solver_lab + g7/g8/g9) به درخواست کاربر از حل سوال هوشمند حذف شد -->
+<script defer src="/assets/js/mathlab_curated.js"></script>
+    <script defer src="/assets/js/mathlab_explore.js?v=58"></script>
+    <!-- راند ۱۶: حالت معلم سقراطی برای تک‌تک بخش‌های اثبات‌ها -->
+    <script defer src="/assets/js/proof_teacher.js"></script>
+<!-- راند ۳۶: اثبات‌های تعاملی عمیق — چیدمان Drag&Drop + دلیل هر گام -->
+<script defer src="/assets/js/proofs_interact.js"></script>
+<!-- راند ۳۸: چالش اثبات تعاملی — بعد از proofs_enhanced، قبل از smart_solver -->
+<script defer src="/assets/js/proofs_challenge.js"></script>
+<script defer src="/assets/js/proofs_discovery.js"></script>
+<script defer src="/assets/js/smart_solver.js"></script>
+<script defer src="/assets/js/my_questions.js"></script>
+<!-- راند ۳۶: رندر هندسهٔ data-driven برای آزمون و درس‌ها — قبل از quiz.js -->
+<script defer src="/assets/js/geometry_render.js"></script>
+<!-- راند ۵۷: شکل خودکار سؤال‌های بدون figure -->
+<script defer src="/assets/js/figure_auto.js?v=57"></script>
+<script defer src="/assets/js/quiz_math.js?v=57"></script>
+<!-- راند ۳۸: سیستم رندر سؤال — باید قبل از quiz.js باشد -->
+<script defer src="/assets/js/question_renderers.js?v=57"></script>
+<script defer src="/assets/js/quiz.js?v=44"></script>
+<script defer src="/assets/js/learn.js?v=57"></script>
+<script defer src="/assets/js/leaderboard.js"></script>
+<script defer src="/assets/js/chatbot.js?v=57"></script>
+<script defer src="/assets/js/help.js?v=47"></script>
+<!-- راند ۲۱: پنل مدیریت ادمین -->
+<script defer src="/assets/js/admin.js?v=57"></script>
+<!-- راند ۲۲ (نام جدید ر۳۶): بازی کن و سریع شو — هاب + بسته‌های بازی -->
+<link rel="stylesheet" href="/assets/css/games_hub.css?v=43"">
+<script defer src="/assets/js/games_hub.js"></script>
+<script defer src="/assets/js/games_pack6.js?v=77"></script>
+<script defer src="/assets/js/teacher_tasks.js?v=53"></script>
+<script defer src="/assets/js/personal_tasks.js?v=81"></script>
+<script defer src="/assets/js/pomodoro.js?v=81"></script>
+<script defer src="/assets/js/live_gemini.js?v=57"></script>
+<script defer src="/assets/js/social_community.js?v=81"></script>
+<script defer src="/assets/js/onboarding.js?v=48"></script>
+<!-- راند ۲۴: بستهٔ ویژهٔ سمپاد (۲۰۴۸ ادغام + کن‌کن) — فقط برای دانش‌آموز سمپاد دیده می‌شود -->
+
+  <link rel="stylesheet" href="/assets/css/quiz_history.css?v=46">
+  <script defer src="/assets/js/quiz_history.js?v=46"></script>
+    <script defer src="/assets/js/admin_questions.js?v=57"></script>
+<!-- راند ۴۵: بازطراحی آزمون — تب آزمون هوشمند، شروع یک‌کلیکی، نتایج تحلیلی -->
+  <link rel="stylesheet" href="/assets/css/quiz_redesign.css?v=50">
+  <script defer src="/assets/js/quiz_redesign.js?v=59"></script>
+<!-- راند ۴۵: مرکز اعلان‌ها — نقطهٔ اعلان، یادآور روزانه و ردیابی تمرین -->
+  <script defer src="/assets/js/notifications.js?v=45"></script>
+<!-- راند ۴۶: المپیاد ریاضی — تب المپیاد + آزمون هفته‌ای + لیدربورد ستاره‌ها -->
+  <link rel="stylesheet" href="/assets/css/olympiad.css?v=46a">
+  <script defer src="/assets/js/olympiad.js?v=57"></script>
+<!-- راند ۴۷: منوی گروه‌بندی‌شده با توضیح زیر هر دکمه (جایگزین «⋯ سایر») -->
+  <link rel="stylesheet" href="/assets/css/menu_groups.css?v=47">
+<!-- راند ۵۴: صیقل موبایل (لمس ریز، قلم ریز، اسلایدر) — باید آخرین استایل باشد -->
+  <link rel="stylesheet" href="/assets/css/mobile_polish.css?v=54">
+<!-- راند ۵۵: نشان رسمی لوگو در سایدبار/اسپلش/لاگین/ثبت‌نام/درباره -->
+  <link rel="stylesheet" href="/assets/css/logo.css?v=55">
+<!-- راند ۵۷: پنل گفت‌وگوی سفارشی (اعلان/تأیید/ورودی) به‌جای alert، prompt و confirm بومی -->
+  <link rel="stylesheet" href="/assets/css/dialog.css?v=57">
+  <link rel="stylesheet" href="/assets/css/polish.css?v=57">
+<!-- راند ۵۸: رفع باگ‌های ظاهری — باید آخرین استایل باشد -->
+<link rel="stylesheet" href="/assets/css/ui_fix.css?v=58">
+<script defer src="/assets/js/ui_fix.js?v=58"></script>
+  <script defer src="/assets/js/menu_groups.js?v=48"></script>
+<!-- راند ۴۶: کارت مدیریت المپیاد — تزریق به پنل مدیریت بدون دست‌زدن به admin.js -->
+  <script defer src="/assets/js/admin_olympiad.js?v=47"></script>
+<!-- راند ۴۵: ناوبری موبایل — نوار پایین + کشوی سایدبار؛ المپیاد در گروه «سنجش» (sweep دیرتزریق) -->
+  <script defer src="/assets/js/mobile_nav.js?v=51"></script>
+  </body>
+</html>
