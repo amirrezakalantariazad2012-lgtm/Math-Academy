@@ -176,6 +176,8 @@
         }
     }
     window.initLearnPanel = initLearnPanel;
+    /* قلاب تست E2E — وضعیت پلیر کارت‌به‌کارت (فقط خواندنی برای تست‌ها) */
+    window.__learnPlayer = function () { return player; };
     /* راند ۱۱: بازکردن درسنامهٔ کامل کتب درسی از پنل‌های اثبات/حل‌گر (پیوند درسنامهٔ مختصر) */
     window.openTbLesson = function (lessonId) {
         try {
@@ -205,15 +207,15 @@
             <div class="learn-panel">
                 <div id="learn-ai-suggest" class="learn-ai-suggest" hidden></div>
                 <div class="learn-stats" id="learn-stats">
-                    <span class="learn-stat learn-stat--streak"><span class="ico">🔥</span><span id="ls-streak">۰</span></span>
-                    <span class="learn-stat learn-stat--xp" id="ls-level" title="سطح"><span class="ico">⭐</span><span id="ls-xp">—</span></span>
-                    <span class="learn-stat learn-stat--gems"><span class="ico">💎</span><span id="ls-gems">۰</span></span>
+                    <span class="learn-stat learn-stat--streak" title="زنجیرهٔ روزانه"><span class="ico">${ico('flame')}</span><span id="ls-streak">۰</span></span>
+                    <span class="learn-stat learn-stat--xp" id="ls-level" title="سطح و امتیاز"><span class="ico">${ico('star')}</span><span id="ls-xp">—</span></span>
+                    <span class="learn-stat learn-stat--gems" title="جواهر"><span class="ico">${ico('gem')}</span><span id="ls-gems">۰</span></span>
                     <span class="learn-stat"><span class="ico">🎯</span><span id="ls-goal">—</span></span>
                 </div>
                 <div class="learn-tabs" id="learn-tabs">
-                    <button type="button" class="learn-tab learn-tab--path active" data-tab="path">🚀 مسیر یادگیری</button>
-                    <button type="button" class="learn-tab learn-tab--sampad" data-tab="sampad">🏅 سمپاد${isSampad() ? '' : ' <span class="learn-tab__lock">🔒</span>'}</button>
-                    <button type="button" class="learn-tab learn-tab--book" data-tab="textbook">📗 کتاب درسی</button>
+                    <button type="button" class="learn-tab learn-tab--path active" data-tab="path">مسیر یادگیری</button>
+                    <button type="button" class="learn-tab learn-tab--sampad" data-tab="sampad">سمپاد${isSampad() ? '' : ' <span class="learn-tab__lock"></span>'}</button>
+                    <button type="button" class="learn-tab learn-tab--book" data-tab="textbook">کتاب درسی</button>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
                     <span class="learn-grade-badge" id="learn-grade-badge" style="display:none"></span>
@@ -1075,7 +1077,28 @@
             const url = uid ? `/api/textbook/lesson/${encodeURIComponent(lessonId)}?user_id=${uid}` : `/api/textbook/lesson/${encodeURIComponent(lessonId)}`;
             const info = await api(url);
             if (!info.success || !info.lesson) { toast('درس یافت نشد'); return; }
-            showTbReader(info);
+            /* راند ۳: درس کتاب هم کارت‌به‌کارت است (نه طومار بلند) */
+            const L = info.lesson;
+            try {
+                window.__tbLessonContext = {
+                    id: L.id || '', title: L.title || '',
+                    chTitle: (info.chapter && info.chapter.title) || '',
+                };
+            } catch (_) { }
+            startPlayer({
+                kind: 'textbook',
+                lessonId: L.id,
+                title: L.title,
+                summary: L.summary || '',
+                objectives: L.objectives || [],
+                theory: (L.sections || []).map(sec => ({
+                    icon: sec.icon || '', title: sec.heading || '', body: sec.body || '',
+                })),
+                formulas: L.formulas || [],
+                mistakes: L.mistakes || [],
+                examples: L.examples || [],
+                exercises: L.exercises || [],
+            });
         } catch (e) { toast(faErr(e)); }
     }
 
@@ -1252,9 +1275,9 @@
     function tutorBarHtml() {
         return `
             <div class="duo-tutor-bar">
-                <button type="button" class="duo-tutor-btn" data-act="teach">🧑‍🏫 از اول درسم بده</button>
-                <button type="button" class="duo-tutor-btn" data-act="example">✏️ مثال جدید بساز</button>
-                <button type="button" class="duo-tutor-btn" data-act="advanced">🚀 عمیق‌ترش کن</button>
+                <button type="button" class="duo-tutor-btn" data-act="teach">${ico('users')} از اول درسم بده</button>
+                <button type="button" class="duo-tutor-btn" data-act="example">${ico('pencil')} مثال جدید بساز</button>
+                <button type="button" class="duo-tutor-btn" data-act="advanced">${ico('zap')} عمیق‌ترش کن</button>
             </div>
             <div class="duo-tutor-out" id="duo-tutor-out" hidden></div>`;
     }
@@ -1322,7 +1345,7 @@
         const wrap = document.createElement('div');
         wrap.className = 'duo-mistake-help';
         wrap.innerHTML = `
-            <button type="button" class="duo-tutor-btn duo-tutor-btn--mistake" id="duo-mistake-btn">🤔 چرا اشتباه کردم؟</button>
+            <button type="button" class="duo-tutor-btn duo-tutor-btn--mistake" id="duo-mistake-btn">${ico('help')} چرا اشتباه کردم؟</button>
             <div class="duo-tutor-out" id="duo-mistake-out" hidden></div>`;
         zone.appendChild(wrap);
         const btn = document.getElementById('duo-mistake-btn');
@@ -1401,10 +1424,112 @@
         } catch (e) { toast(faErr(e)); }
     }
 
+    /* ═══ راند ۳: ساخت توالی کارت‌های درس ═══
+       قلاب ← (مفهوم/مثال ← «خودت امتحان کن»)… ← جمع‌بندی ← تمرین‌های باقی‌مانده.
+       آزمون‌ها/مرور/تعیین سطح: فقط کارت تمرین (رفتار قبلی). */
+    function splitBody(body) {
+        const text = String(body || '').trim();
+        if (!text) return [];
+        if (text.length <= 560) return [text];
+        const paras = text.split(/\n{2,}|\n/).map(t => t.trim()).filter(Boolean);
+        const chunks = [];
+        let cur = '';
+        const push = () => { if (cur.trim()) chunks.push(cur.trim()); cur = ''; };
+        (paras.length > 1 ? paras : [text]).forEach(par => {
+            if (par.length > 560) {
+                push();
+                const sentences = par.split(/(?<=[.؟!؛])\s+/);
+                sentences.forEach(sen => {
+                    if ((cur + ' ' + sen).length > 520 && cur) push();
+                    cur = cur ? cur + ' ' + sen : sen;
+                });
+                push();
+            } else if ((cur + '\n' + par).length > 560 && cur) { push(); cur = par; }
+            else cur = cur ? cur + '\n' + par : par;
+        });
+        push();
+        return chunks.length ? chunks : [text];
+    }
+
+    function buildCards(cfg) {
+        const exercises = cfg.exercises || [];
+        const isLesson = cfg.kind === 'lesson' || cfg.kind === 'textbook';
+        const theory = cfg.theory || [];
+        const examples = cfg.examples || [];
+        if (!isLesson || (!theory.length && !examples.length && !cfg.summary)) {
+            return exercises.map((_, i) => ({ kind: 'exercise', exIdx: i }));
+        }
+        const cards = [{ kind: 'hook' }];
+        const units = [];
+        theory.forEach(card => {
+            splitBody(card.body).forEach((chunk, ci) => {
+                units.push({ kind: 'concept', icon: card.icon || '', title: card.title || '', body: chunk, part: ci });
+            });
+        });
+        (cfg.formulas || []).forEach(f => units.push({ kind: 'formula', title: f.title || '', latex: f.latex || '' }));
+        examples.forEach(ex => units.push({ kind: 'example', example: ex }));
+        let exIdx = 0;
+        units.forEach((unit, ui) => {
+            cards.push(unit);
+            /* بعد از هر واحد آموزشی یک «خودت امتحان کن» — تا وقتی تمرین مانده
+               و برای جمع‌بندی/پایان دست‌کم چیزی نمی‌ماند، همه را پخش می‌کنیم */
+            const unitsLeft = units.length - ui - 1;
+            if (exIdx < exercises.length && (ui % 1 === 0) && exercises.length - exIdx > 0 && (unitsLeft === 0 || exIdx < exercises.length)) {
+                if (exIdx < exercises.length && (exercises.length - exIdx) >= 1 && ui < exercises.length + unitsLeft) {
+                    /* فقط وقتی تمرین‌ها از واحدها کمتر نیستند یا اوایل مسیر هستیم */
+                    if (exercises.length >= units.length || ui < exercises.length) {
+                        cards.push({ kind: 'exercise', exIdx: exIdx++ });
+                    }
+                }
+            }
+        });
+        cards.push({ kind: 'recap' });
+        while (exIdx < exercises.length) cards.push({ kind: 'exercise', exIdx: exIdx++ });
+        return cards;
+    }
+
+    function resumeKey(cfg) {
+        const id = cfg.lessonId || cfg.chapterId || cfg.unitId || '';
+        return id ? 'ds-resume:' + cfg.kind + ':' + id : null;
+    }
+    function saveResume() {
+        if (!player || player._finished) return;
+        const key = resumeKey(player.cfg);
+        const at = player.phase === 'next' ? player.cardIdx + 1 : player.cardIdx;
+        if (!key || at <= 0) return;
+        try {
+            localStorage.setItem(key, JSON.stringify({
+                v: 1, cardIdx: at, results: player.results,
+                hearts: player.hearts, combo: player.combo, maxCombo: player.maxCombo,
+                ts: Date.now(),
+            }));
+        } catch (e) { /* noop */ }
+    }
+    function clearResume(cfg) {
+        const key = resumeKey(cfg || (player && player.cfg) || {});
+        if (key) { try { localStorage.removeItem(key); } catch (e) { /* noop */ } }
+    }
+    function loadResume(cfg, cards) {
+        const key = resumeKey(cfg);
+        if (!key) return null;
+        try {
+            const raw = localStorage.getItem(key);
+            if (!raw) return null;
+            const data = JSON.parse(raw);
+            if (!data || data.v !== 1 || !(data.cardIdx > 0) || data.cardIdx >= cards.length) return null;
+            if (Date.now() - (data.ts || 0) > 7 * 24 * 3600 * 1000) return null;
+            if (!Array.isArray(data.results)) return null;
+            return data;
+        } catch (e) { return null; }
+    }
+
     function startPlayer(cfg) {
         closePlayer();
+        const cards = buildCards(cfg);
         player = {
             cfg: cfg,
+            cards: cards,
+            cardIdx: 0,
             idx: 0,
             results: [],
             hearts: (cfg.kind === 'lesson' || cfg.kind === 'textbook') ? MAX_HEARTS : null,
@@ -1414,7 +1539,14 @@
             lessonStartAt: Date.now(),
             combo: 0,
             maxCombo: 0,
+            phase: 'card',
+            _retried: false,
         };
+        const saved = loadResume(cfg, cards);
+        if (saved) {
+            player._resume = saved;
+            player.cards = [{ kind: 'resume' }].concat(cards);
+        }
         renderPlayer();
         document.body.style.overflow = 'hidden';
     }
@@ -1426,10 +1558,11 @@
             player._dead = true;
             (player._timers || []).forEach(t => { try { clearTimeout(t); } catch (e) { /* noop */ } });
         }
+        saveResume();
+        closeScratch();
         const el = document.getElementById('duo-player');
         if (el) el.remove();
-        const comp = document.getElementById('duo-complete');
-        if (comp) comp.remove();
+        document.querySelectorAll('#duo-complete').forEach(n => n.remove());
         document.body.style.overflow = '';
         player = null;
     }
@@ -1448,39 +1581,216 @@
         return t;
     }
 
+    function ico(name, cls) {
+        return (typeof window.DSIcon === 'function') ? window.DSIcon(name, cls) : '';
+    }
+
     function renderPlayer() {
         const el = document.createElement('div');
         el.id = 'duo-player';
         el.className = 'duo-player';
+        el.setAttribute('role', 'dialog');
+        el.setAttribute('aria-label', player.cfg.title || 'درس');
         el.innerHTML = `
             <div class="duo-player__head">
-                <button type="button" class="duo-player__close" id="duo-close" title="خروج" aria-label="خروج از درس">✖</button>
+                <button type="button" class="duo-player__close" id="duo-close" title="خروج از درس" aria-label="خروج از درس">${ico('x')}</button>
                 <div class="duo-progress" role="progressbar" aria-label="پیشرفت درس" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="duo-progress"><div class="duo-progress__fill" id="duo-progress-fill"></div></div>
                 <span id="duo-combo-zone"></span>
+                <button type="button" class="duo-player__tool" id="duo-scratch-btn" title="چرک‌نویس" aria-label="باز و بسته کردن چرک‌نویس" aria-pressed="false">${ico('pen')}</button>
                 ${player.cfg.kind === 'lesson' || player.cfg.kind === 'textbook'
                     ? `<span class="duo-player__hearts" id="duo-hearts" role="img" aria-label="قلب‌های باقی‌مانده">${heartsHtml()}</span>`
                     : (player.cfg.kind === 'placement'
-                        ? `<span class="duo-badge duo-badge--order">🎯 تعیین سطح</span>`
-                        : `<span class="duo-badge duo-badge--order">${player.cfg.kind === 'review' ? '🔁 مرور هوشمند' : (player.cfg.kind === 'tb-test' ? 'آزمون فصل' : 'آزمون فصل')}</span>`)}
+                        ? `<span class="duo-badge">تعیین سطح</span>`
+                        : `<span class="duo-badge">${player.cfg.kind === 'review' ? 'مرور هوشمند' : 'آزمون فصل'}</span>`)}
             </div>
             <div class="duo-player__body"><div class="duo-player__inner" id="duo-body"></div></div>
             <div class="duo-checkbar" id="duo-checkbar">
                 <div class="duo-checkbar__inner">
                     <span class="duo-checkbar__feedback" id="duo-feedback" role="status" aria-live="polite"></span>
+                    <button type="button" class="duo-btn" id="duo-check" disabled>ادامه</button>
                     <span class="duo-checkbar__explain" id="duo-explain"></span>
-                    <button type="button" class="duo-btn" id="duo-check" disabled>بررسی</button>
                 </div>
             </div>`;
         document.body.appendChild(el);
         el.querySelector('#duo-close').addEventListener('click', closePlayer);
-        el.querySelector('#duo-check').addEventListener('click', onCheck);
+        el.querySelector('#duo-check').addEventListener('click', onPrimary);
+        el.querySelector('#duo-scratch-btn').addEventListener('click', toggleScratch);
+        document.addEventListener('keydown', playerKeys);
         renderCurrentExercise();
+    }
+
+    function playerKeys(e) {
+        if (!player || !document.getElementById('duo-player')) {
+            document.removeEventListener('keydown', playerKeys);
+            return;
+        }
+        if (e.key === 'Escape') {
+            if (document.getElementById('ds-scratch')) closeScratch();
+            else closePlayer();
+        } else if (e.key === 'Enter' && player.phase !== 'check') {
+            const tag = (e.target && e.target.tagName) || '';
+            if (tag !== 'TEXTAREA' && tag !== 'SELECT') {
+                const btn = document.getElementById('duo-check');
+                if (btn && !btn.disabled) { e.preventDefault(); onPrimary(); }
+            }
+        }
+    }
+
+    /* دکمهٔ اصلی پلیر — رفتار بر اساس فاز کارت جاری */
+    function onPrimary() {
+        if (!player) return;
+        if (player.phase === 'check') { onCheck(); return; }
+        if (player.phase === 'example') { revealExampleStep(); return; }
+        if (player.phase === 'resume') { applyResume(); return; }
+        advanceCard();
+    }
+
+    function setPrimary(label, enabled) {
+        const btn = document.getElementById('duo-check');
+        if (btn) { btn.textContent = label; btn.disabled = !enabled; }
+    }
+
+    function advanceCard() {
+        if (!player) return;
+        player.cardIdx += 1;
+        saveResume();
+        renderCurrentExercise();
+        const body = document.querySelector('.duo-player__body');
+        if (body) body.scrollTop = 0;
+    }
+
+    function applyResume() {
+        const saved = player._resume;
+        if (saved) {
+            player.results = saved.results || [];
+            if (saved.hearts != null) player.hearts = saved.hearts;
+            player.combo = saved.combo || 0;
+            player.maxCombo = saved.maxCombo || 0;
+            updateHearts(false);
+            updateCombo(false);
+            /* کارت resume در ابتدای فهرست است؛ شاخص ذخیره‌شده نسبت به فهرست اصلی است */
+            player.cardIdx = saved.cardIdx + 1;
+        } else {
+            player.cardIdx += 1;
+        }
+        renderCurrentExercise();
+    }
+
+    /* ═══ چرک‌نویس: بوم لمسی/ماوسی با پاک‌کن، برگشت و پاک‌کردن ═══ */
+    let scratch = null;
+    function toggleScratch() {
+        if (document.getElementById('ds-scratch')) closeScratch();
+        else openScratch();
+    }
+    function closeScratch() {
+        const el = document.getElementById('ds-scratch');
+        if (el) el.remove();
+        const btn = document.getElementById('duo-scratch-btn');
+        if (btn) btn.setAttribute('aria-pressed', 'false');
+        scratch = null;
+    }
+    function openScratch() {
+        closeScratch();
+        const btn = document.getElementById('duo-scratch-btn');
+        if (btn) btn.setAttribute('aria-pressed', 'true');
+        const el = document.createElement('div');
+        el.id = 'ds-scratch';
+        el.className = 'ds-scratch';
+        el.setAttribute('role', 'region');
+        el.setAttribute('aria-label', 'چرک‌نویس');
+        el.innerHTML = `
+            <div class="ds-scratch__bar">
+                <span class="ds-scratch__title">${ico('pen')} چرک‌نویس</span>
+                <button type="button" class="ds-scratch__btn" id="ds-scratch-pen" aria-pressed="true">${ico('pen')} قلم</button>
+                <button type="button" class="ds-scratch__btn" id="ds-scratch-eraser" aria-pressed="false">${ico('eraser')} پاک‌کن</button>
+                <button type="button" class="ds-scratch__btn" id="ds-scratch-undo">${ico('undo')} برگشت</button>
+                <button type="button" class="ds-scratch__btn" id="ds-scratch-clear">${ico('trash')} پاک کن</button>
+                <button type="button" class="ds-scratch__btn" id="ds-scratch-close" aria-label="بستن چرک‌نویس">${ico('x')}</button>
+            </div>
+            <canvas class="ds-scratch__canvas" id="ds-scratch-canvas" aria-label="بوم چرک‌نویس؛ با انگشت یا ماوس بنویس"></canvas>`;
+        document.body.appendChild(el);
+        const canvas = el.querySelector('#ds-scratch-canvas');
+        scratch = { canvas, strokes: [], tool: 'pen', drawing: null };
+        const fit = () => {
+            const r = canvas.getBoundingClientRect();
+            const dpr = Math.min(2, window.devicePixelRatio || 1);
+            canvas.width = Math.max(1, Math.round(r.width * dpr));
+            canvas.height = Math.max(1, Math.round(r.height * dpr));
+            redrawScratch();
+        };
+        requestAnimationFrame(fit);
+        const pos = (e) => {
+            const r = canvas.getBoundingClientRect();
+            return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+        };
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
+            scratch.drawing = { tool: scratch.tool, points: [pos(e)] };
+            scratch.strokes.push(scratch.drawing);
+            redrawScratch();
+        });
+        canvas.addEventListener('pointermove', (e) => {
+            if (!scratch || !scratch.drawing) return;
+            e.preventDefault();
+            scratch.drawing.points.push(pos(e));
+            redrawScratch();
+        });
+        const end = () => { if (scratch) scratch.drawing = null; };
+        canvas.addEventListener('pointerup', end);
+        canvas.addEventListener('pointercancel', end);
+        const penBtn = el.querySelector('#ds-scratch-pen');
+        const eraserBtn = el.querySelector('#ds-scratch-eraser');
+        const setTool = (tool) => {
+            scratch.tool = tool;
+            penBtn.setAttribute('aria-pressed', String(tool === 'pen'));
+            eraserBtn.setAttribute('aria-pressed', String(tool === 'eraser'));
+        };
+        penBtn.addEventListener('click', () => setTool('pen'));
+        eraserBtn.addEventListener('click', () => setTool('eraser'));
+        el.querySelector('#ds-scratch-undo').addEventListener('click', () => {
+            scratch.strokes.pop();
+            redrawScratch();
+        });
+        el.querySelector('#ds-scratch-clear').addEventListener('click', () => {
+            scratch.strokes = [];
+            redrawScratch();
+        });
+        el.querySelector('#ds-scratch-close').addEventListener('click', closeScratch);
+    }
+    function redrawScratch() {
+        if (!scratch) return;
+        const { canvas, strokes } = scratch;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const scale = canvas.width / Math.max(1, canvas.getBoundingClientRect().width);
+        strokes.forEach(stroke => {
+            ctx.save();
+            ctx.globalCompositeOperation = stroke.tool === 'eraser' ? 'destination-out' : 'source-over';
+            ctx.strokeStyle = dark ? '#edf3ee' : '#17211b';
+            ctx.lineWidth = (stroke.tool === 'eraser' ? 26 : 2.6) * scale;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            stroke.points.forEach((pt, i) => {
+                const x = pt.x * canvas.width, y = pt.y * canvas.height;
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            });
+            if (stroke.points.length === 1) {
+                const pt = stroke.points[0];
+                ctx.lineTo(pt.x * canvas.width + 0.1, pt.y * canvas.height + 0.1);
+            }
+            ctx.stroke();
+            ctx.restore();
+        });
     }
 
     function heartsHtml() {
         let h = '';
         for (let i = 0; i < MAX_HEARTS; i++) {
-            h += `<span class="duo-heart ${i >= player.hearts ? 'duo-heart--lost' : ''}">❤️</span>`;
+            h += `<span class="duo-heart ${i >= player.hearts ? 'duo-heart--lost' : ''}">${ico('heart')}</span>`;
         }
         return h;
     }
@@ -1499,91 +1809,219 @@
     function updateProgress() {
         const fill = document.getElementById('duo-progress-fill');
         if (fill) {
-            const pct = Math.round((player.idx) / Math.max(1, player.cfg.exercises.length) * 100);
+            const total = Math.max(1, (player.cards || []).length);
+            const done = Math.min(player.cardIdx, total);
+            const pct = Math.round(done / total * 100);
             fill.style.width = pct + '%';
             const bar = document.getElementById('duo-progress');
             if (bar) bar.setAttribute('aria-valuenow', String(pct));
         }
     }
 
+    /* ═══ راند ۳: رندر کارت جاری (قلاب/مفهوم/مثال/تمرین/جمع‌بندی) ═══ */
+    function kicker(kind, label) {
+        const map = {
+            hook: ['sparkles', ''], concept: ['book', ''], tip: ['sparkles', 'ds-card__kicker--sky'],
+            warn: ['eye', 'ds-card__kicker--amber'], example: ['pencil', 'ds-card__kicker--sky'],
+            formula: ['target', 'ds-card__kicker--violet'], recap: ['check', ''],
+            resume: ['refresh', 'ds-card__kicker--sky'],
+        };
+        const m = map[kind] || map.concept;
+        return `<span class="ds-card__kicker ${m[1]}">${ico(m[0])}${esc(label)}</span>`;
+    }
+
     function renderCurrentExercise() {
         const body = document.getElementById('duo-body');
+        if (!body || !player) return;
         const cfg = player.cfg;
         player.answered = false;
         player.orderState = null;
         player.stepState = null;
-        player.qStartAt = Date.now(); /* راند ۳۶: زمان پاسخ برای تعیین سطح */
-
-        let html = `<h2 class="duo-section-title">${esc(cfg.title)}</h2>`;
-
-        // theory & examples phase (before first exercise)
-        const curEx = cfg.exercises[player.idx];
-        if (player.idx === 0 && cfg.theory && cfg.theory.length) {
-            html += cfg.theory.map((card, ci) => `
-                <div class="duo-theory-card ${card.icon === '⚠️' ? 'duo-theory-card--warn' : (card.icon === '💡' ? 'duo-theory-card--tip' : '')}">
-                    <div class="duo-theory-card__head">
-                        <span class="duo-theory-card__icon">${card.icon || '📘'}</span>
-                        <span class="duo-theory-card__title">${esc(card.title || '')}</span>
-                    </div>
-                    <div class="duo-theory-card__body">${ci === 0 ? '<div class="duo-lesson-figure" id="duo-lesson-figure"></div>' : ''}${fmt(card.body)}</div>
-                </div>`).join('');
-            (cfg.examples || []).forEach(ex => {
-                html += `<div class="duo-example">
-                    <div class="duo-example__title">✏️ مثال حل‌شده</div>
-                    <div class="duo-example__q">${fmt(ex.q)}</div>
-                    <ol class="duo-example__steps">${(ex.steps || []).map(s => `<li>${fmt(s.text)}</li>`).join('')}</ol>
-                    ${ex.answer ? `<div class="duo-example__answer">✅ جواب: ${fmt(ex.answer)}</div>` : ''}
-                </div>`;
-            });
-        }
-
-        // راند ۳۲: نوار معلم AI — فقط درس‌های واقعی (مسیر + کتاب درسی)
-        if (player.idx === 0 && (cfg.kind === 'lesson' || cfg.kind === 'textbook') && cfg.lessonId) {
-            html += tutorBarHtml();
-        }
-
-        const ex = cfg.exercises[player.idx];
-        if (ex) {
-            html += `<div class="duo-exercise" id="duo-exercise">
-                <span class="duo-badge ${ex.type === 'steps' ? 'duo-badge--steps' : (ex.type === 'order' ? 'duo-badge--order' : '')}">${exerciseBadge(ex.type)}</span>
-                ${ex._reviewReason ? `<div class="duo-review-reason">🔁 ${esc(ex._reviewReason)}</div>` : ''}
-                <div class="duo-exercise__q">${fmt(ex.q)}</div>
-                ${(ex.figure || (window.AutoFigure && window.AutoFigure.specFor(ex))) ? '<div class="duo-lesson-figure" id="duo-q-figure"></div>' : ''}
-                <div id="duo-answer-zone"></div>
-                <div class="duo-answer-line" id="duo-answer-line"></div>
-            </div>`;
-        }
-
-        body.innerHTML = html;
-        /* راند ۴۵: شکلِ درس (LearnFigures) و شکلِ سؤال (GeoFigure) بعد از پرشدن DOM سوار می‌شوند */
-        const figHost = document.getElementById('duo-lesson-figure');
-        if (figHost && window.LearnFigures) { try { window.LearnFigures.mount(figHost, { id: cfg.lessonId, title: cfg.title }); } catch (e) { figHost.remove(); } }
-        const qFig = document.getElementById('duo-q-figure');
-        const exFig = curEx && (curEx.figure || (window.AutoFigure ? window.AutoFigure.specFor(curEx) : null));
-        if (qFig && exFig && typeof GeoFigure !== 'undefined') { try { GeoFigure.render(qFig, exFig); } catch (e) { qFig.remove(); } }
-        renderTex(body);
-        updateProgress();
-        wireTutorBar(); // راند ۳۲: اتصال دکمه‌های معلم AI
-
-        const checkBtn = document.getElementById('duo-check');
-        if (checkBtn) checkBtn.disabled = true;
+        player._picked = undefined;
+        player._retried = false;
+        player.qStartAt = Date.now();
         setFeedback('', '');
+        const bar = document.getElementById('duo-checkbar');
+        if (bar) bar.className = 'duo-checkbar';
+        updateProgress();
 
-        if (ex) {
-            if (ex.type === 'mcq') renderMcq(ex);
-            else if (ex.type === 'tf') renderTf(ex);
-            else if (ex.type === 'input') renderInput(ex);
-            else if (ex.type === 'order') renderOrder(ex);
-            else if (ex.type === 'steps') renderSteps(ex);
-            else renderMcq(ex);
-        } else {
-            finishPlayer();
+        const card = (player.cards || [])[player.cardIdx];
+        if (!card) { finishPlayer(); return; }
+
+        if (card.kind === 'resume') {
+            player.phase = 'resume';
+            const done = (player._resume && player._resume.results || []).length;
+            body.innerHTML = `<div class="ds-card">
+                ${kicker('resume', 'ادامهٔ درس')}
+                <h2 class="ds-card__title">${esc(cfg.title)}</h2>
+                <div class="ds-card__body">دفعهٔ قبل وسط این درس ماندی${done ? ` و ${fa(done)} تمرین را حل کرده بودی` : ''}. از همان‌جا ادامه بده؛ پیشرفتت حفظ شده است.</div>
+                <div class="ds-card__meta"><button type="button" class="duo-tutor-btn" id="ds-restart">${ico('refresh')} از اول شروع کن</button></div>
+            </div>`;
+            const restart = document.getElementById('ds-restart');
+            if (restart) restart.addEventListener('click', () => {
+                clearResume(cfg);
+                player._resume = null;
+                player.cards = player.cards.slice(1);
+                player.cardIdx = 0;
+                player.results = [];
+                player.hearts = (cfg.kind === 'lesson' || cfg.kind === 'textbook') ? MAX_HEARTS : null;
+                updateHearts(false);
+                renderCurrentExercise();
+            });
+            setPrimary('ادامه از همین‌جا', true);
             return;
+        }
+
+        if (card.kind === 'hook') {
+            player.phase = 'card';
+            const totalEx = (cfg.exercises || []).length;
+            const objectives = cfg.objectives || [];
+            body.innerHTML = `<div class="ds-card">
+                ${kicker('hook', cfg.kind === 'textbook' ? 'درس کتاب' : 'درس جدید')}
+                <h2 class="ds-card__title">${esc(cfg.title)}</h2>
+                ${cfg.summary ? `<div class="ds-card__body">${fmt(cfg.summary)}</div>` : ''}
+                <div class="duo-lesson-figure" id="duo-lesson-figure"></div>
+                ${objectives.length ? `<ul class="ds-objectives">${objectives.map(o => `<li>${ico('check')}<span>${esc(o)}</span></li>`).join('')}</ul>` : ''}
+                <div class="ds-card__meta">${totalEx ? `${fa(totalEx)} تمرین کوتاه در این درس` : ''}${player.hearts != null ? ` · ${fa(player.hearts)} قلب` : ''}</div>
+                ${(cfg.kind === 'lesson' || cfg.kind === 'textbook') && cfg.lessonId ? tutorBarHtml() : ''}
+            </div>`;
+            const figHost = document.getElementById('duo-lesson-figure');
+            if (figHost && window.LearnFigures) {
+                try { window.LearnFigures.mount(figHost, { id: cfg.lessonId, title: cfg.title }); }
+                catch (e) { figHost.remove(); }
+                if (figHost && !figHost.innerHTML.trim()) figHost.remove();
+            } else if (figHost) figHost.remove();
+            renderTex(body);
+            wireTutorBar();
+            setPrimary('شروع کنیم', true);
+            return;
+        }
+
+        if (card.kind === 'concept') {
+            player.phase = 'card';
+            const isWarn = card.icon === '⚠️';
+            const isTip = card.icon === '💡';
+            body.innerHTML = `<div class="ds-card">
+                ${kicker(isWarn ? 'warn' : isTip ? 'tip' : 'concept', isWarn ? 'مراقب این اشتباه باش' : isTip ? 'نکتهٔ کلیدی' : 'مفهوم')}
+                ${card.title && !card.part ? `<h2 class="ds-card__title">${esc(card.title)}</h2>` : ''}
+                <div class="ds-card__body">${fmt(card.body)}</div>
+            </div>`;
+            renderTex(body);
+            setPrimary('فهمیدم، ادامه', true);
+            return;
+        }
+
+        if (card.kind === 'formula') {
+            player.phase = 'card';
+            body.innerHTML = `<div class="ds-card">
+                ${kicker('formula', 'فرمول مهم')}
+                ${card.title ? `<h2 class="ds-card__title">${esc(card.title)}</h2>` : ''}
+                <div class="ds-formula">${fmt(card.latex)}</div>
+            </div>`;
+            renderTex(body);
+            setPrimary('فهمیدم، ادامه', true);
+            return;
+        }
+
+        if (card.kind === 'example') {
+            player.phase = 'example';
+            const ex = card.example || {};
+            const steps = ex.steps || [];
+            player._exampleShown = 0;
+            body.innerHTML = `<div class="ds-card">
+                ${kicker('example', 'مثال حل‌شده')}
+                <div class="ds-example__q">${fmt(ex.q)}</div>
+                <ol class="ds-steps">${steps.map((st, i) => `
+                    <li class="ds-step ds-step--hidden" data-step="${i}">
+                        <span class="ds-step__num">${fa(i + 1)}</span><span>${fmt(st.text)}</span>
+                    </li>`).join('')}</ol>
+                ${ex.answer ? `<div class="ds-example__answer" id="ds-example-answer" hidden>${ico('check')}<span>جواب: ${fmt(ex.answer)}</span></div>` : ''}
+                ${ex.note ? `<div class="ds-example__note" id="ds-example-note" hidden>${esc(ex.note)}</div>` : ''}
+            </div>`;
+            renderTex(body);
+            setPrimary(steps.length ? 'گام اول را نشان بده' : 'ادامه', true);
+            if (!steps.length) revealExampleStep();
+            return;
+        }
+
+        if (card.kind === 'recap') {
+            player.phase = 'card';
+            const titles = [];
+            (cfg.theory || []).forEach(t => { if (t.title && !titles.includes(t.title)) titles.push(t.title); });
+            const formulas = cfg.formulas || [];
+            const mistakes = cfg.mistakes || [];
+            body.innerHTML = `<div class="ds-card">
+                ${kicker('recap', 'جمع‌بندی')}
+                <h2 class="ds-card__title">آنچه یاد گرفتی</h2>
+                ${titles.length ? `<ul class="ds-objectives">${titles.map(t => `<li>${ico('check')}<span>${esc(t)}</span></li>`).join('')}</ul>` : ''}
+                ${formulas.map(f => `<div class="ds-formula">${f.title ? `<div class="ds-formula__title">${esc(f.title)}</div>` : ''}${fmt(f.latex)}</div>`).join('')}
+                ${mistakes.map(m => `<div class="ds-mistake">${ico('eye')}<span>${fmt(String(m).replace(/^⚠️\s*/, ''))}</span></div>`).join('')}
+                ${!titles.length && !formulas.length && !mistakes.length && cfg.summary ? `<div class="ds-card__body">${fmt(cfg.summary)}</div>` : ''}
+            </div>`;
+            renderTex(body);
+            const hasMore = player.cardIdx < player.cards.length - 1;
+            setPrimary(hasMore ? 'حالا تمرین‌ها' : 'پایان درس', true);
+            return;
+        }
+
+        /* کارت تمرین */
+        player.phase = 'check';
+        player.idx = card.exIdx;
+        const ex = cfg.exercises[card.exIdx];
+        if (!ex) { advanceCard(); return; }
+        body.innerHTML = `<div class="ds-card"><div class="duo-exercise" id="duo-exercise">
+            <span class="duo-badge">${exerciseBadge(ex.type)}</span>
+            ${ex._reviewReason ? `<div class="duo-review-reason">${esc(ex._reviewReason)}</div>` : ''}
+            <div class="duo-exercise__q">${fmt(ex.q)}</div>
+            ${(ex.figure || (window.AutoFigure && window.AutoFigure.specFor(ex))) ? '<div class="duo-lesson-figure" id="duo-q-figure"></div>' : ''}
+            <div id="duo-answer-zone"></div>
+            <div class="duo-answer-line" id="duo-answer-line"></div>
+        </div></div>`;
+        const qFig = document.getElementById('duo-q-figure');
+        const exFig = ex.figure || (window.AutoFigure ? window.AutoFigure.specFor(ex) : null);
+        if (qFig && exFig && typeof GeoFigure !== 'undefined') {
+            try { GeoFigure.render(qFig, exFig); } catch (e) { qFig.remove(); }
+        }
+        renderTex(body);
+        setPrimary('بررسی', false);
+        if (ex.type === 'mcq') renderMcq(ex);
+        else if (ex.type === 'tf') renderTf(ex);
+        else if (ex.type === 'input') renderInput(ex);
+        else if (ex.type === 'order') renderOrder(ex);
+        else if (ex.type === 'steps') renderSteps(ex);
+        else renderMcq(ex);
+    }
+
+    function revealExampleStep() {
+        const card = (player.cards || [])[player.cardIdx];
+        if (!card || card.kind !== 'example') { advanceCard(); return; }
+        const steps = (card.example && card.example.steps) || [];
+        const shown = player._exampleShown || 0;
+        if (shown < steps.length) {
+            const el = document.querySelector(`.ds-step[data-step="${shown}"]`);
+            if (el) {
+                el.classList.remove('ds-step--hidden');
+                try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { }
+            }
+            player._exampleShown = shown + 1;
+            if (player._exampleShown >= steps.length) {
+                const ans = document.getElementById('ds-example-answer');
+                const note = document.getElementById('ds-example-note');
+                if (ans) ans.hidden = false;
+                if (note) note.hidden = false;
+                player.phase = 'card';
+                setPrimary('فهمیدم، ادامه', true);
+            } else {
+                setPrimary('گام بعدی', true);
+            }
+        } else {
+            player.phase = 'card';
+            setPrimary('فهمیدم، ادامه', true);
         }
     }
 
     function exerciseBadge(type) {
-        return { mcq: '✅ چهارگزینه‌ای', tf: '⚖️ درست / غلط', input: '⌨️ جواب کوتاه', order: '🔀 مرتب‌سازی', steps: '🧭 گام‌به‌گام کشف' }[type] || '✅ تمرین';
+        return { mcq: 'خودت امتحان کن · چهارگزینه‌ای', tf: 'خودت امتحان کن · درست یا غلط', input: 'خودت امتحان کن · جواب کوتاه', order: 'خودت امتحان کن · مرتب‌سازی', steps: 'گام‌به‌گام کشف کن' }[type] || 'خودت امتحان کن';
     }
 
     /* راند ۴۵: زیرمجموعهٔ امن HTML برای متن درس‌ها (کتاب درسی متنش تگ دارد) */
@@ -1639,12 +2077,15 @@
     function setFeedback(kind, text) {
         const fb = document.getElementById('duo-feedback');
         const ex = document.getElementById('duo-explain');
+        const bar = document.getElementById('duo-checkbar');
+        if (bar) bar.className = 'duo-checkbar' + (kind ? ' duo-checkbar--' + kind : '');
         // 2.8: bidi-safe rendering — numbers like «-۱» / «۰/۳۰» stay intact
         if (fb) {
             fb.className = 'duo-checkbar__feedback ' + (kind || '');
-            if (text && /\$[^$\n]+\$/.test(text)) { fb.innerHTML = fmt(text); renderTex(fb); }
-            else if (typeof fixBidiText === 'function' && text) fb.textContent = fixBidiText(text);
-            else fb.textContent = text || '';
+            const iconName = kind === 'ok' ? 'check' : kind === 'no' ? 'x' : kind === 'retry' ? 'refresh' : '';
+            if (text && /\$[^$\n]+\$/.test(text)) { fb.innerHTML = ico(iconName) + '<span>' + fmt(text) + '</span>'; renderTex(fb); }
+            else if (text) fb.innerHTML = ico(iconName) + '<span>' + esc(typeof fixBidiText === 'function' ? fixBidiText(text) : text) + '</span>';
+            else fb.textContent = '';
         }
         if (ex) ex.textContent = '';
     }
@@ -1673,8 +2114,8 @@
         zone.querySelectorAll('.duo-option').forEach(btn => {
             btn.addEventListener('click', () => {
                 if (player.answered) return;
-                zone.querySelectorAll('.duo-option').forEach(b => b.style.borderColor = '');
-                btn.style.borderColor = 'var(--duo-blue)';
+                zone.querySelectorAll('.duo-option').forEach(b => b.classList.remove('ds-picked'));
+                btn.classList.add('ds-picked');
                 player._picked = Number(btn.dataset.i);
                 enableCheck();
             });
@@ -1684,14 +2125,14 @@
     function renderTf(ex) {
         const zone = document.getElementById('duo-answer-zone');
         zone.innerHTML = `<div class="duo-tf">
-            <button type="button" class="duo-option" data-v="1">✔️ درست</button>
-            <button type="button" class="duo-option" data-v="0">✖️ غلط</button>
+            <button type="button" class="duo-option" data-v="1">درست</button>
+            <button type="button" class="duo-option" data-v="0">غلط</button>
         </div>`;
         zone.querySelectorAll('.duo-option').forEach(btn => {
             btn.addEventListener('click', () => {
                 if (player.answered) return;
-                zone.querySelectorAll('.duo-option').forEach(b => b.style.borderColor = '');
-                btn.style.borderColor = 'var(--duo-blue)';
+                zone.querySelectorAll('.duo-option').forEach(b => b.classList.remove('ds-picked'));
+                btn.classList.add('ds-picked');
                 player._picked = btn.dataset.v === '1';
                 enableCheck();
             });
@@ -1715,7 +2156,7 @@
         player.orderState = { remaining: items.slice(), chosen: [] };
         zone.innerHTML = `
             <div class="duo-order" id="order-chosen"></div>
-            <div class="duo-order__hint">👆 به ترتیب درست روی مراحل بزن</div>
+            <div class="duo-order__hint">به ترتیب درست روی مراحل بزن</div>
             <div class="duo-order" id="order-pool"></div>`;
         drawOrder();
     }
@@ -1774,9 +2215,10 @@
             player.results.push({ index: player.idx, correct: st.allCorrect, mis: ex.mis || null, difficulty: ex.difficulty || 'متوسط' });
             if (!st.allCorrect) loseHeart();
             setFeedback(st.allCorrect ? 'ok' : 'no',
-                st.allCorrect ? 'همه‌ی گام‌ها را خودت کشف کردی! 🧭' : 'چند گام اشتباه شد — توضیح‌ها را بخوان 💡');
+                st.allCorrect ? 'همهٔ گام‌ها را خودت کشف کردی!' : 'چند گام اشتباه شد — توضیح‌ها را بخوان');
             setExplain(ex.explain || '');
-            playerTimer(() => { player.idx += 1; renderCurrentExercise(); }, st.allCorrect ? 1100 : 2000);
+            player.phase = 'next';
+            setPrimary('ادامه', true);
             return;
         }
         const step = ex.steps[st.idx];
@@ -1799,14 +2241,14 @@
                 if (picked === step.answer) {
                     btn.classList.add('duo-option--correct');
                     fb.className = 'duo-sstep__feedback ok';
-                    fb.textContent = '✅ ' + (typeof fixBidiText === 'function' ? fixBidiText(step.explain || 'درست بود!') : (step.explain || 'درست بود!'));
+                    fb.textContent = 'درست بود. ' + (typeof fixBidiText === 'function' ? fixBidiText(step.explain || 'درست بود!') : (step.explain || 'درست بود!'));
                     st.idx += 1;
                     playerTimer(drawCurrentStep, 900);
                 } else {
                     btn.classList.add('duo-option--wrong');
                     if (correctBtn) correctBtn.classList.add('duo-option--correct');
                     fb.className = 'duo-sstep__feedback no';
-                    fb.textContent = '❌ ' + (typeof fixBidiText === 'function' ? fixBidiText(step.explain || 'این قدم درست نبود.') : (step.explain || 'این قدم درست نبود.'));
+                    fb.textContent = 'نه، این قدم درست نبود. ' + (typeof fixBidiText === 'function' ? fixBidiText(step.explain || 'این قدم درست نبود.') : (step.explain || 'این قدم درست نبود.'));
                     st.allCorrect = false;
                     st.wrongCount += 1;
                     st.idx += 1;
@@ -1878,7 +2320,12 @@
     }
 
     function onCheck() {
-        if (!player || player.answered) return;
+        if (!player || player.answered || player.phase !== 'check') return;
+        const _ex0 = player.cfg.exercises[player.idx];
+        if (_ex0 && _ex0.type === 'input') {
+            const _inp = document.getElementById('duo-input');
+            if (!_inp || !_inp.value.trim()) return;
+        }
         const ex = player.cfg.exercises[player.idx];
         if (ex.type === 'steps') return; // steps self-advance
 
@@ -1892,7 +2339,7 @@
                 if (inp) inp.disabled = true;
             }
             document.querySelectorAll('#duo-answer-zone .duo-option').forEach(b => { b.disabled = true; });
-            setFeedback('ok', 'ثبت شد ✓');
+            setFeedback('ok', 'ثبت شد');
             setExplain('');
             player.results.push({
                 index: player.idx, correct: false, chosen,
@@ -1900,14 +2347,41 @@
                 ms: Math.max(0, Date.now() - (player.qStartAt || Date.now())),
                 q: ex.q || '',
             });
-            const pbtn = document.getElementById('duo-check');
-            if (pbtn) { pbtn.textContent = 'ادامه ➜'; pbtn.disabled = false; }
-            pbtn && pbtn.removeEventListener('click', onCheck);
-            pbtn && pbtn.addEventListener('click', onNextClick, { once: true });
+            player.phase = 'next';
+            setPrimary('ادامه', true);
             return;
         }
 
         const correct = currentAnswerCorrect();
+        /* راند ۳: تلاش دوبارهٔ مهربان — اولین اشتباه در درس قلب نمی‌سوزاند؛
+           گزینهٔ غلط قفل می‌شود، راهنما می‌آید و دانش‌آموز دوباره فکر می‌کند. */
+        const canRetry = !correct && !player._retried
+            && (player.cfg.kind === 'lesson' || player.cfg.kind === 'textbook')
+            && ['mcq', 'tf', 'input'].includes(ex.type)
+            && (player.hearts == null || player.hearts > 1);
+        if (canRetry) {
+            player._retried = true;
+            player.answered = false;
+            if (ex.type === 'mcq' || ex.type === 'tf') {
+                const zone = document.getElementById('duo-answer-zone');
+                const picked = zone && zone.querySelector('.duo-option.ds-picked');
+                if (picked) {
+                    picked.disabled = true;
+                    picked.classList.remove('ds-picked');
+                    picked.classList.add('duo-option--retry');
+                }
+                player._picked = undefined;
+            } else if (ex.type === 'input') {
+                const input = document.getElementById('duo-input');
+                if (input) { input.classList.add('duo-option--retry'); input.select(); }
+            }
+            setFeedback('retry', 'نزدیک بودی! یک بار دیگر فکر کن');
+            const hint = ex.hint || (ex.explain ? String(ex.explain).split(/(?<=[.؟!])\s+/)[0] : '');
+            setExplain(hint ? 'راهنما: ' + hint : '');
+            setPrimary('بررسی دوباره', false);
+            try { if (window.Hoosha) window.Hoosha.sad(700); } catch (e) { }
+            return;
+        }
         player.answered = true;
         if (!correct) {
             loseHeart();
@@ -1922,8 +2396,8 @@
         // visual marking
         markAnswer(correct, ex);
 
-        setFeedback(correct ? 'ok' : 'no', correct ? pickPraise() : 'چرا اشتباه شد؟ دلیلش را بخوان 👇');
-        setExplain(correct ? (ex.explain || '') : (ex.explain ? '💡 ' + ex.explain : ''));
+        setFeedback(correct ? 'ok' : 'no', correct ? pickPraise() : 'اشتباه شد — دلیلش را بخوان');
+        setExplain(ex.explain || '');
         if (!correct) showMistakeHelp(ex); // راند ۳۲: تحلیل شخصی خطا با معلم AI
 
         // mascot reactions
@@ -1934,10 +2408,8 @@
             }
         } catch (e) {}
 
-        const btn = document.getElementById('duo-check');
-        if (btn) { btn.textContent = 'ادامه ➜'; btn.disabled = false; }
-        btn && btn.removeEventListener('click', onCheck);
-        btn && btn.addEventListener('click', onNextClick, { once: true });
+        player.phase = 'next';
+        setPrimary('ادامه', true);
         player.results.push({
             index: player.idx, correct, mis: ex.mis || null,
             difficulty: ex.difficulty || 'متوسط',
@@ -1949,7 +2421,7 @@
         const ansLine = document.getElementById('duo-answer-line');
         if (ansLine && !correct && ex.answer != null && String(ex.answer) !== ''
             && ex.type !== 'order' && ex.type !== 'steps') {
-            ansLine.innerHTML = '✅ پاسخ درست: ' + fmt(String(ex.answer));
+            ansLine.innerHTML = 'پاسخ درست: ' + fmt(String(ex.answer));
             renderTex(ansLine);
         }
     }
@@ -1959,25 +2431,18 @@
         if (!zone) return;
         if (player.combo >= 2) {
             const hot = player.combo >= 5 ? ' duo-combo--hot' : '';
-            zone.innerHTML = `<span class="duo-combo${hot}">${grew ? '🔥' : '❄️'} ×${fa(player.combo)}</span>`;
+            zone.innerHTML = `<span class="duo-combo${hot}">${ico('flame')} ${fa(player.combo)} پشت سر هم</span>`;
         } else {
             zone.innerHTML = '';
         }
     }
 
-    function onNextClick() {
-        const btn = document.getElementById('duo-check');
-        btn && btn.removeEventListener('click', onNextClick);
-        btn && btn.addEventListener('click', onCheck);
-        if (btn) btn.textContent = 'بررسی';
-        player.idx += 1;
-        renderCurrentExercise();
-    }
+    function onNextClick() { advanceCard(); }
 
     function pickPraise() {
         const hot = player && player.combo >= 5;
-        const normal = ['عالی! 🎉', 'درسته! 💪', 'آفرین! ⭐', 'دقیقاً! 🎯'];
-        const fire = ['آتش شدی! 🔥×5', 'بی‌نظیر! 🚀', 'قهرمان کمبو! 🔥', 'مات و مبهوت! 🤯'];
+        const normal = ['عالی بود!', 'درست است!', 'آفرین!', 'دقیقاً همین است!'];
+        const fire = ['پنج پاسخ درست پشت سر هم!', 'بی‌نظیر!', 'داری می‌درخشی!', 'تسلط کامل!'];
         const pool = hot ? fire : normal;
         return pool[Math.floor(Math.random() * pool.length)];
     }
@@ -2052,8 +2517,8 @@
             }
             if (hintEl) {
                 hintEl.textContent = correct
-                    ? '🎉 ترتیب کاملاً درست بود!'
-                    : '👇 ترتیبِ درست این بود — آیتم‌های ✖ سر جای خودشان نبودند';
+                    ? 'ترتیب کاملاً درست بود!'
+                    : 'ترتیب درست این بود — آیتم‌های علامت‌خورده سر جای خودشان نبودند';
             }
         }
     }
@@ -2100,12 +2565,13 @@
         const wrong = ctx.results.filter(r => !r.correct).length;
         const total = ctx.results.length;
         const weakMis = (ctx.serverOut && ctx.serverOut.weakMis) || [];
+        document.querySelectorAll('#duo-complete').forEach(n => n.remove());
         const wrap = document.createElement('div');
         wrap.id = 'duo-complete';
         wrap.className = 'duo-complete duo-complete--fail r36-fail';
         wrap.innerHTML = `
             <div class="duo-complete__card">
-                <div class="r36-fail__emoji">💔</div>
+                <div class="duo-complete__emoji"><span class="ds-medal">${ico('heart')}</span></div>
                 <h2>جان‌های این مرحله تمام شد</h2>
                 <p class="r36-fail__sub">تلاش این مرحله <b>بسته شد</b> — اشتباه‌هایت (${fa(wrong)} از ${fa(total)}) ثبت شد و دقیقاً همان‌جا تمرکز خواهیم کرد.</p>
                 ${weakMis.length ? `<div class="r36-fail__chips">${weakMis.slice(0, 4).map(m => `<span class="r36-fail__chip">🎯 ${esc(m)}</span>`).join('')}</div>` : ''}
@@ -2171,6 +2637,7 @@
         if (el) el.remove();
         document.body.style.overflow = 'hidden';
         const units = (pathData && pathData.units) || [];
+        document.querySelectorAll('#duo-complete').forEach(n => n.remove());
         const wrap = document.createElement('div');
         wrap.id = 'duo-complete';
         wrap.className = 'duo-complete r36-plreport';
@@ -2230,7 +2697,12 @@
 
     // ---- finish flow ----
     async function finishPlayer() {
+        if (!player || player._finished) return;
+        player._finished = true; clearResume(player.cfg);
+        closeScratch();
         const fill = document.getElementById('duo-progress-fill');
+        const barEl = document.getElementById('duo-progress');
+        if (barEl) barEl.setAttribute('aria-valuenow', '100');
         if (fill) fill.style.width = '100%';
         const bar = document.getElementById('duo-checkbar');
         if (bar) bar.style.display = 'none';
@@ -2383,11 +2855,12 @@
     }
 
     function showComplete(res) {
+        document.querySelectorAll('#duo-complete').forEach(n => n.remove());
         const el = document.createElement('div');
         el.id = 'duo-complete';
         el.className = 'duo-complete';
         const failed = res.success === false;
-        const starsHtml = [1, 2, 3].map(i => `<span class="${i <= (res.stars || 0) ? '' : 'star--off'}">⭐</span>`).join('');
+        const starsHtml = [1, 2, 3].map(i => `<span class="ds-star ${i <= (res.stars || 0) ? '' : 'star--off'}">${ico('star')}</span>`).join('');
         // client-side session stats (round 3)
         const elapsedSec = player ? Math.round((Date.now() - player.lessonStartAt) / 1000) : 0;
         const timeTxt = elapsedSec >= 60 ? `${fa(Math.floor(elapsedSec / 60))}:${fa(String(elapsedSec % 60).padStart(2, '0'))} دقیقه` : `${fa(elapsedSec)} ثانیه`;
@@ -2395,11 +2868,11 @@
         const answeredCount = player ? player.results.length : 0;
         el.innerHTML = `
             <div class="duo-complete__card">
-                <div class="duo-complete__emoji">${failed ? '💔' : (res.kind === 'review' ? '🔁' : (res.kind === 'unit-test' ? '🏆' : '🎉'))}</div>
+                <div class="duo-complete__emoji"><span class="ds-medal">${ico(failed ? 'heart' : (res.kind === 'review' ? 'refresh' : 'trophy'))}</span></div>
                 <div class="duo-complete__title">${failed ? 'قلب‌ها تمام شد!' : (res.passed === false ? 'نزدیک بودی!' : (res.kind === 'review' ? 'مرور تمام شد!' : 'درس تمام شد!'))}</div>
                 <div class="duo-complete__sub">${failed
                     ? esc(res.message || 'دوباره تلاش کن — این بار راهنماها را با دقت بخوان.')
-                    : (res.guest ? 'برای ذخیره‌ی XP وارد شو 💾' : `دقت تو: ${fa(Math.round(res.accuracy || 0))}٪`)}${(!failed && res.passed === false && res.message) ? `<div style="margin-top:6px;font-size:.85em;color:var(--duo-orange)">${esc(res.message)}</div>` : ''}</div>
+                    : (res.guest ? 'برای ذخیرهٔ XP وارد شو' : `دقت تو: ${fa(Math.round(res.accuracy || 0))}٪`)}${(!failed && res.passed === false && res.message) ? `<div style="margin-top:6px;font-size:.85em;color:var(--duo-orange)">${esc(res.message)}</div>` : ''}</div>
                 ${!failed ? `<div class="duo-complete__stars">${starsHtml}</div>` : ''}
                 ${!failed ? `
                     <div class="duo-stats-grid">
@@ -2408,13 +2881,13 @@
                         <div class="duo-stat-card"><b>${fa(maxCombo)}</b><span>کمبو بیشینه</span></div>
                         <div class="duo-stat-card"><b>${timeTxt}</b><span>زمان</span></div>
                         <div class="duo-stat-card"><b>${fa(answeredCount)}</b><span>تمرین</span></div>
-                        ${res.resolvedMistakes ? `<div class="duo-stat-card"><b>✅ ${fa(res.resolvedMistakes)}</b><span>اشتباه رفع‌شده</span></div>` : ''}
-                        ${res.remainingDue != null && res.kind === 'review' ? `<div class="duo-stat-card"><b>⏳ ${fa(res.remainingDue)}</b><span>در انتظار مرور بعدی</span></div>` : ''}
+                        ${res.resolvedMistakes ? `<div class="duo-stat-card"><b>${fa(res.resolvedMistakes)}</b><span>اشتباه رفع‌شده</span></div>` : ''}
+                        ${res.remainingDue != null && res.kind === 'review' ? `<div class="duo-stat-card"><b>${fa(res.remainingDue)}</b><span>در انتظار مرور بعدی</span></div>` : ''}
                         ${res.gems ? `<div class="duo-stat-card"><b>+${fa(res.gems)}</b><span>جواهر</span></div>` : ''}
-                        ${res.streak != null ? `<div class="duo-stat-card"><b>🔥 ${fa(res.streak)}</b><span>استریک</span></div>` : ''}
+                        ${res.streak != null ? `<div class="duo-stat-card"><b>${fa(res.streak)} روز</b><span>زنجیرهٔ روزانه</span></div>` : ''}
                     </div>` : ''}
                 <div style="display:flex;gap:10px;justify-content:center;margin-top:6px;flex-wrap:wrap">
-                    ${!failed ? (res.nextLessonId ? `<button type="button" class="duo-btn duo-btn--blue" id="duo-next-lesson">درس بعدی ➜</button>` : '') : ''}
+                    ${!failed ? (res.nextLessonId ? `<button type="button" class="duo-btn duo-btn--blue" id="duo-next-lesson">درس بعدی</button>` : '') : ''}
                     <button type="button" class="duo-btn ${failed ? '' : 'duo-btn--ghost'}" id="duo-done">بازگشت به مسیر</button>
                 </div>
                 ${res.kind === 'review' && !failed ? '<div class="aie-review-slot" id="aie-review-note" hidden></div>' : ''}

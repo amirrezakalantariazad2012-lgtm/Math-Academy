@@ -111,6 +111,8 @@
         backdrop.type = 'button';
         backdrop.setAttribute('aria-label', 'بستن منو');
         backdrop.setAttribute('aria-hidden', 'true');
+        backdrop.tabIndex = -1; /* بسته: خارج از ترتیب تب (QA P2-7) */
+        backdrop.inert = true;
         backdrop.addEventListener('click', () => setDrawer(false));
         document.body.appendChild(backdrop);
     }
@@ -119,7 +121,11 @@
     function setDrawer(open) {
         if (!isMobile()) open = false;
         document.body.classList.toggle('mnav-drawer-open', open);
-        if (backdrop) backdrop.setAttribute('aria-hidden', open ? 'false' : 'true');
+        if (backdrop) {
+            backdrop.setAttribute('aria-hidden', open ? 'false' : 'true');
+            backdrop.tabIndex = open ? 0 : -1;
+            backdrop.inert = !open;
+        }
         if (open) {
             groupSidebar();
             ensureFoot(document.querySelector('.sidebar'));   // راند ۴۸: مستقل از قفل grouped

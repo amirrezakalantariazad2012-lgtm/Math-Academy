@@ -949,6 +949,10 @@ def init_db():
 
         _ensure_column_exists(conn, "chat_conversations", "device_id", "TEXT")
         _ensure_column_exists(conn, "chat_messages", "device_id", "TEXT")
+        # راند ۳: chat_service ستون‌های attachment/meta_json را می‌خواند/می‌نویسد؛
+        # بدون این مهاجرت، فهرست پیام‌ها روی دیتابیس تازه/قدیمی ۵۰۰ می‌داد.
+        _ensure_column_exists(conn, "chat_messages", "attachment", "TEXT")
+        _ensure_column_exists(conn, "chat_messages", "meta_json", "TEXT")
 
         conn.execute("CREATE INDEX IF NOT EXISTS idx_chat_conversations_user ON chat_conversations(user_id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_chat_messages_conversation ON chat_messages(conversation_id)")

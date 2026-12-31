@@ -82,7 +82,7 @@ def build_ai_teacher_plan(user_id: int, title: str, ch_title: str, step_headers:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user_msg},
             ],
-            reasoning_effort="low",
+            reasoning_effort="low", feature="explain",
         )
         if err:
             return None

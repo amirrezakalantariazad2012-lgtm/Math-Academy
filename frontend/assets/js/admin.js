@@ -1136,7 +1136,7 @@
                             <p>• رمز پیش‌فرض «admin» را هرچه‌زودتر عوض کنید<br>
                                • به کاربران دیگر فقط در صورت نیاز ادمین بدهید<br>
                                • حساب‌های مشکوک را موقتاً مسدود و نشست‌هایشان را ببندید<br>
-                               • کلید API هوش مصنوعی را از تب مخصوصش مدیریت کنید</p>
+                               • کلید هوش مصنوعی فقط در محیط سرور (GEMINI_API_KEY) باشد، نه در پنل یا دیتابیس</p>
                         </div>
                     </div>
                 </div>
@@ -1150,128 +1150,48 @@
         }
     }
 
-    /* ─── هوش مصنوعی ───────────────────────────────────────── */
+    /* ─── هوش مصنوعی — فقط وضعیت (راند ۳) ─────────────────────
+       یک مدل، یک کلید: gemini-3.5-flash-lite و کلید فقط از محیط سرور
+       (GEMINI_API_KEY) خوانده می‌شود؛ پنل کلید نمی‌گیرد و مدل عوض نمی‌کند. */
     async function loadAi() {
         stopPolling();
         const seq = tabTicket();
         const content = $('#adm-content');
         content.innerHTML = `<div class="adm-loading"><div class="spin"></div>در حال بارگذاری…</div>`;
         try {
-            const me = currentUser() || {};
-            const cfg = await api(`/api/admin/ai-config?user_id=${me.id || 0}`);
-            if (!tabIsCurrent(seq)) return; /* راند ۲۳: پاسخِ کهنه */
-            const providers = cfg.providers || {};
-            /* راند ۶۰: فقط گوگل */
-            const activeProv = 'google_ai_studio';
-            const curMeta = providers[activeProv] || {};
-
-            const modelOptions = (curMeta.models || [cfg.model || '']).map(m =>
-                `<option value="${esc(m)}" ${m === (curMeta.selected_model || cfg.model) ? 'selected' : ''}>${esc(m)}</option>`
-            ).join('');
-
-            /* راند ۶۰: لیست کلیدهای گوگل (چرخش خودکار) */
-            const gKeys = cfg.google_keys || [];
-            const keyRows = gKeys.map(k => `
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border:1px solid rgba(128,128,128,.25);border-radius:10px;margin-top:6px">
-                    <span>🔑 <b>${esc(k.masked_key || '—')}</b> ${k.is_primary ? '<span style="opacity:.7;font-size:.78rem">(کلید اصلی)</span>' : '<span style="opacity:.7;font-size:.78rem">(پشتیبان)</span>'}</span>
-                    <button class="adm-btn ghost adm-gk-del" data-key="${esc(k.masked_key || '')}" style="padding:4px 10px;font-size:.8rem">حذف</button>
-                </div>`).join('') || '<div style="opacity:.6;font-size:.85rem;margin-top:6px">هیچ کلیدی ذخیره نشده است.</div>';
-
+            const cfg = await api('/api/admin/ai-config');
+            if (!tabIsCurrent(seq)) return;
+            const configured = !!cfg.configured;
             content.innerHTML = `
                 <div class="adm-section">
-                    <div class="adm-section-title">🤖 تنظیمات هوش مصنوعی — Google AI Studio (برای همهٔ کاربران)</div>
-                    <div class="adm-ai-status" id="adm-ai-status-box">
-                        سرویس: <b>${esc(cfg.platform || 'Google AI Studio (Gemini)')}</b> · مدل: <b>${esc(cfg.model || '—')}</b><br>
-                        کلیدهای ذخیره‌شده: <b>${gKeys.length}</b> (چرخش خودکار هنگام خطای هر کلید)
-                        ${cfg.updated_at ? ` · آخرین تغییر: ${timeAgo(cfg.updated_at)}` : ''}
+                    <div class="adm-section-title">🤖 وضعیت هوش مصنوعی</div>
+                    <div class="adm-ai-status" id="adm-ai-status-box" role="status">
+                        مدل: <b dir="ltr">${esc(cfg.model || 'gemini-3.5-flash-lite')}</b><br>
+                        وضعیت کلید: <b>${configured ? '✅ تنظیم شده است' : '⚠️ تنظیم نشده است'}</b><br>
+                        ${esc(cfg.message || 'کلید فقط از محیط سرور (GEMINI_API_KEY) خوانده می‌شود؛ از پنل قابل ثبت یا تغییر نیست.')}
                     </div>
-                    <div class="adm-ai-key-row" style="margin-top:12px; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-                        <div>
-                            <label style="display:block;font-size:.82rem;margin-bottom:4px;opacity:.85">مدل سریع (چت)</label>
-                            <select id="adm-ai-model" style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid rgba(128,128,128,.35);background:var(--card-bg,#fff);color:inherit">
-                                ${modelOptions}
-                            </select>
-                        </div>
-                        <div style="font-size:.8rem;opacity:.75;align-self:end">
-                            مدل باهوش (حل‌گر) به‌صورت خودکار gemini-3.8-flash است و در صورت خطا به مدل سبک برمی‌گردد.
-                        </div>
-                    </div>
-                    <div class="adm-section" style="margin-top:14px;padding:12px;border-radius:12px">
-                        <div style="font-weight:600;margin-bottom:6px">🔑 کلیدهای Google AI Studio</div>
-                        <div id="adm-gk-list">${keyRows}</div>
-                        <div class="adm-ai-key-row" style="margin-top:10px">
-                            <input id="adm-ai-key" type="text" placeholder="${esc(curMeta.placeholder || 'AIzaSy... / AQ...')}" autocomplete="off">
-                            <button class="adm-btn" id="adm-ai-save">افزودن کلید و اعتبارسنجی</button>
-                            <button class="adm-btn ghost" id="adm-ai-switch">فقط تغییر مدل</button>
-                            <button class="adm-btn ghost" id="adm-ai-reset">پاک‌کردن همهٔ کلیدها</button>
-                        </div>
-                        <div class="adm-ai-status" id="adm-ai-prov-hint" style="margin-top:8px">
-                            💡 می‌توانید چند کلید Google AI Studio ذخیره کنید؛ اگر یکی خطا داد (سهمیه/محدودیت)، برنامه خودکار با کلید بعدی ادامه می‌دهد.
-                        </div>
-                    </div>
+                    <p style="opacity:.75;font-size:.85rem;margin-top:10px">
+                        برای فعال‌سازی یا تعویض کلید، روی سرور متغیر محیطی
+                        <code dir="ltr">GEMINI_API_KEY</code> را تنظیم و سرویس را ری‌استارت کنید.
+                    </p>
+                    <button type="button" class="adm-btn ghost" id="adm-ai-refresh" style="min-height:40px">🔄 بررسی دوبارهٔ وضعیت</button>
                 </div>
                 <div class="adm-section" id="adm-ai-insights-wrap">
                     <div class="adm-section-title">📊 بینش هوشمند پلتفرم — آمار مصرف و توصیهٔ AI</div>
                     <div id="adm-ai-insights"><div class="adm-loading"><div class="spin"></div>در حال بارگذاری…</div></div>
                 </div>`;
-            /* راند ۳۹: بینش هوشمند ادمین */
+            const refreshBtn = $('#adm-ai-refresh');
+            if (refreshBtn) refreshBtn.addEventListener('click', () => {
+                refreshBtn.disabled = true;
+                refreshBtn.textContent = '⏳ در حال بررسی…';
+                loadAi();
+            });
             if (window.AIEverywhere) {
                 const insEl = document.getElementById('adm-ai-insights');
                 if (insEl) window.AIEverywhere.mountAdminInsights(insEl);
             }
-            const modelSel = $('#adm-ai-model');
-            const keyInp = $('#adm-ai-key');
-            document.querySelectorAll('.adm-gk-del').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    try {
-                        const res = await api('/api/admin/ai-config', {
-                            method: 'POST',
-                            body: { user_id: me.id, action: 'remove_key', masked_key: btn.dataset.key },
-                        });
-                        toast(res.message || 'کلید حذف شد ✅');
-                        loadAi();
-                    } catch (e) { toast(e.message || 'خطا', true); }
-                });
-            });
-            $('#adm-ai-save').addEventListener('click', async () => {
-                const key = keyInp.value.trim();
-                const mod = modelSel.value;
-                if (!key) {
-                    toast('کلید API را وارد کنید', true);
-                    return;
-                }
-                try {
-                    const res = await api('/api/admin/ai-config', {
-                        method: 'POST',
-                        body: { user_id: me.id, action: 'add_key', api_key: key, model: mod },
-                    });
-                    toast(res.message || 'کلید ذخیره شد ✅');
-                    keyInp.value = '';
-                    loadAi();
-                } catch (e) { toast(e.message || 'خطا', true); }
-            });
-            $('#adm-ai-switch').addEventListener('click', async () => {
-                const mod = modelSel.value;
-                try {
-                    const res = await api('/api/admin/ai-config', {
-                        method: 'POST',
-                        body: { user_id: me.id, action: 'switch', provider: 'google_ai_studio', model: mod },
-                    });
-                    toast(res.message || 'تغییر یافت ✅');
-                    loadAi();
-                } catch (e) { toast(e.message || 'خطا', true); }
-            });
-            $('#adm-ai-reset').addEventListener('click', async () => {
-                try {
-                    const res = await api('/api/admin/ai-config', {
-                        method: 'POST',
-                        body: { user_id: me.id, action: 'reset', provider: 'google_ai_studio' },
-                    });
-                    toast(res.message || 'پاک شد ✅');
-                    loadAi();
-                } catch (e) { toast(e.message || 'خطا', true); }
-            });
         } catch (e) {
+            if (!tabIsCurrent(seq)) return;
             content.innerHTML = errBlock(e);
         }
     }

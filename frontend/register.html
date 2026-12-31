@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="/assets/css/logo.css?v=85">
 <link rel="stylesheet" href="/assets/css/dialog.css?v=57">
 <link rel="stylesheet" href="/assets/css/fonts.css?v=87">
+    <link rel="stylesheet" href="/assets/css/ds.css?v=102">
 <script defer src="/assets/js/app_notify.js?v=57"></script>
 </head>
 
@@ -46,10 +47,10 @@
             <p>بدون اینترنت <strong>ثبت‌نام و ورود (حتی ادمین)</strong> ممکن نیست. برای چت بات، حل دنباله، چالش و لیدربورد هم اینترنت پایدار (بدون VPN) لازم است.</p>
         </div>
 
-        <input id="fullname" placeholder="نام کامل">
-        <input id="username" placeholder="نام کاربری (فقط انگلیسی)" dir="ltr" autocomplete="username" pattern="[A-Za-z0-9_.\-]{3,32}">
+        <input id="fullname" aria-label="نام کامل" autocomplete="name" placeholder="نام کامل">
+        <input id="username" aria-label="نام کاربری" placeholder="نام کاربری (فقط انگلیسی)" dir="ltr" autocomplete="username" pattern="[A-Za-z0-9_.\-]{3,32}">
 
-        <input id="password"
+        <input id="password" aria-label="رمز عبور" autocomplete="new-password"
                type="password"
                placeholder="رمز عبور"
                oninput="checkPasswordStrength()">

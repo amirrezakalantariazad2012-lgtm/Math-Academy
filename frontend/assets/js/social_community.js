@@ -163,8 +163,8 @@
             const duels = data.duels || [];
             pane.innerHTML = `
                 <div class="soc-duel-bar">
-                    <input id="duel-title-inp" type="text" placeholder="عنوان دوئل (اختیاری — مثلاً نبرد جبر)">
-                    <select id="duel-grade-sel">
+                    <input id="duel-title-inp" type="text" aria-label="عنوان دوئل" placeholder="عنوان دوئل (اختیاری — مثلاً نبرد جبر)">
+                    <select id="duel-grade-sel" aria-label="پایهٔ دوئل">
                         <option value="7" ${activeGrade === '7' ? 'selected' : ''}>پایه هفتم</option>
                         <option value="8" ${activeGrade === '8' || !['7', '9'].includes(activeGrade) ? 'selected' : ''}>پایه هشتم</option>
                         <option value="9" ${activeGrade === '9' ? 'selected' : ''}>پایه نهم</option>

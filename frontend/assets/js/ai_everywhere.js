@@ -103,7 +103,32 @@
         const url = forceRefresh ? '/api/ai/briefing?refresh=1' : '/api/ai/briefing';
         const data = await call(url);
         if (data._guest) { container.innerHTML = ''; container.dataset.aieBusy = '0'; return; }
-        if (!data || !data.success || !data.briefing) { container.innerHTML = ''; container.dataset.aieBusy = '0'; return; }
+        if (!data || !data.success || !data.briefing) {
+            container.dataset.aieBusy = '0';
+            const locked = !!(data && data.exam_locked);
+            container.innerHTML = frame({
+                icon: locked ? '🔒' : '🌅',
+                title: 'بریفینگ امروزِ مربی هوشمند',
+                subtitle: locked ? 'در طول آزمون غیرفعال است' : 'الان در دسترس نیست',
+                bodyHtml: `<p role="status">${locked
+                    ? 'آزمون در جریان است؛ اول آزمون را تمام یا خارج شو'
+                    : 'تحلیل تازه‌ای دریافت نشد — اتصال یا وضعیت هوش مصنوعی را بررسی کن و دوباره تلاش کن.'}</p>
+                    <div class="aie-brief-actions">
+                        ${locked
+                            ? '<button type="button" class="aie-act-btn aie-act-btn--primary" data-aie-exam-back="1">بازگشت به آزمون</button>'
+                            : '<button type="button" class="aie-act-btn aie-act-btn--ghost" data-aie-refresh="1">🔄 تحلیل مجدد</button>'}
+                    </div>`,
+            });
+            container.querySelector('[data-aie-refresh]')?.addEventListener('click', (ev) => {
+                ev.currentTarget.disabled = true;
+                ev.currentTarget.textContent = '⏳ در حال تحلیل…';
+                mountBriefing(container, true);
+            });
+            container.querySelector('[data-aie-exam-back]')?.addEventListener('click', () => {
+                if (typeof window.navigateToPage === 'function') window.navigateToPage('quiz');
+            });
+            return;
+        }
         const b = data.briefing;
         const st = b.stats || {};
         const fa = (n) => Number(n || 0).toLocaleString('fa-IR');
@@ -155,7 +180,11 @@
         });
         const refBtn = container.querySelector('[data-aie-refresh]');
         if (refBtn) {
-            refBtn.addEventListener('click', () => mountBriefing(container, true));
+            refBtn.addEventListener('click', () => {
+                refBtn.disabled = true;
+                refBtn.textContent = '⏳ در حال تحلیل…';
+                mountBriefing(container, true);
+            });
         }
     }
 
@@ -264,8 +293,11 @@
         if (!data || !data.success) {
             // راند ۵۳: کارت خالی، کاربر را گمراه می‌کند — علتِ قطعِ حین آزمون را صریح بگو
             container.innerHTML = (data && data.exam_locked)
-                ? '<p style="margin:0;font-size:12px;opacity:.75">در طول آزمون، تحلیل هوشمند غیرفعال است؛ بعد از پایان آزمون دوباره این‌جا را ببین.</p>'
+                ? '<p style="margin:0;font-size:12px;opacity:.85" role="status">🔒 آزمون در جریان است؛ اول آزمون را تمام یا خارج شو <button type="button" class="aie-act-btn" data-aie-exam-back="1" style="min-height:40px">بازگشت به آزمون</button></p>'
                 : '';
+            container.querySelector('[data-aie-exam-back]')?.addEventListener('click', () => {
+                if (typeof window.navigateToPage === 'function') window.navigateToPage('quiz');
+            });
             return;
         }
         container.innerHTML = frame({

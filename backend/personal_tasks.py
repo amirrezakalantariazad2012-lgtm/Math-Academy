@@ -421,7 +421,7 @@ def ai_generate_personal_plan():
                 {"role": "user", "content": prompt},
             ],
             timeout=18,
-            retries=1,
+            retries=1, feature="explain",
             max_tokens=800,
         )
         if not err and raw:

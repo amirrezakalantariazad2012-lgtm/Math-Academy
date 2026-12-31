@@ -259,8 +259,7 @@ class Config:
     
     # Chat & AI
     CHAT_ENABLED = os.getenv("CHAT_ENABLED", "true").lower() == "true"
-    CHAT_MODEL = os.getenv("CHAT_MODEL", "gpt-3.5-turbo")
-    OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+    # مدل AI ثابت است (backend/gemini_api.py) و کلید فقط GEMINI_API_KEY است
     
     # Storage Configuration
     UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")

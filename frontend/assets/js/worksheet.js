@@ -199,6 +199,14 @@
     mount(overlay.querySelector('.ws-overlay-card'));
   }
   function closeOverlay() { if (overlay) overlay.hidden = true; }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeOverlay();
+  });
+  window.addEventListener('hashchange', closeOverlay);
+  document.addEventListener('click', function (e) {
+    if (overlay && !overlay.hidden && e.target.closest &&
+        e.target.closest('[data-page], .bottom-nav button, .menu-btn')) closeOverlay();
+  }, true);
 
   function injectNavButton() {
     if (document.querySelector('[data-page="worksheet"]')) return;

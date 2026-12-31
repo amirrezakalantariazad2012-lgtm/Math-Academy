@@ -370,7 +370,16 @@ function initMyQuestionsPanel() {
             }
             if (!data.questions.length) {
                 myQuestionsCache = [];
-                listEl.innerHTML = '<p class="myq-empty">هنوز سوالی اضافه نکرده‌اید.</p>';
+                listEl.innerHTML = `<div class="myq-empty" role="status">
+                    <p>هنوز سوالی در بانک شخصی‌ات نداری 📝</p>
+                    <p>از فرم بالا مبحث و پاسخ صحیح را انتخاب و تصویر سؤال و گزینه‌ها را بارگذاری کن؛ بعد می‌توانی در آزمون از «فقط سوالات من» استفاده کنی.</p>
+                    <button type="button" class="quiz-start-btn" id="myq-empty-cta" style="min-height:44px">➕ ساخت اولین سؤال من</button>
+                </div>`;
+                listEl.querySelector('#myq-empty-cta')?.addEventListener('click', () => {
+                    const form = panel.querySelector('.myq-form-card');
+                    if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    panel.querySelector('#myq-topic-picker .myq-picker-trigger')?.focus();
+                });
                 return;
             }
             myQuestionsCache = data.questions;
@@ -551,6 +560,7 @@ function initQuizTabs() {
     tabs.forEach(tab => {
         tab.addEventListener('click', () => {
             const name = tab.getAttribute('data-quiz-tab');
+            if (name !== 'setup' && name !== 'my') return; /* تب هوشمند/تاریخچه مال ماژول خودش است */
             tabs.forEach(t => t.classList.toggle('active', t === tab));
             const isSetup = name === 'setup';
             setupPanel.classList.toggle('quiz-panel-hidden', !isSetup);
@@ -558,7 +568,10 @@ function initQuizTabs() {
             if (isSetup && typeof window.refreshQuizTopics === 'function') {
                 window.refreshQuizTopics();
             }
-            if (!isSetup) initMyQuestionsPanel();
+            if (!isSetup) {
+                initMyQuestionsPanel();
+                myPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
             if (typeof window.persistQuizSetupState === 'function') {
                 window.persistQuizSetupState();
             }

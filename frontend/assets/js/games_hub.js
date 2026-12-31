@@ -1206,10 +1206,15 @@ function shake(stage, power = 1) {
             </div>
             <h2>بازی کن و سریع شو ⚡</h2>
             <p>بازی‌های سریع، رقابتی و تکرارشدنی — هر دور چند دقیقه؛ رکوردت را بشکن، سریع‌تر شو و XP بگیر!</p>
-            <div class="gh-filters">
-                <button type="button" class="gh-filter${hubFilter === 'mine' ? ' is-on' : ''}" data-filter="mine">🎯 مخصوص پایهٔ ${gradeFa}</button>
-                <button type="button" class="gh-filter${hubFilter === 'all' ? ' is-on' : ''}" data-filter="all">🗂️ همهٔ بازی‌ها</button>
+            <div class="gh-filters" role="group" aria-label="فیلتر بازی‌ها بر اساس پایه">
+                <button type="button" class="gh-filter${hubFilter === 'mine' ? ' is-on' : ''}" data-filter="mine" aria-pressed="${hubFilter === 'mine'}">🎯 مخصوص پایهٔ ${gradeFa} (${faNum(mine.length)})</button>
+                <button type="button" class="gh-filter${hubFilter === 'all' ? ' is-on' : ''}" data-filter="all" aria-pressed="${hubFilter === 'all'}">🗂️ همهٔ بازی‌ها (${faNum(allowed.length)})</button>
             </div>
+            <p class="gh-filter-note" role="status">${hubFilter === 'all'
+                ? (allowed.length === mine.length
+                    ? `همهٔ ${faNum(allowed.length)} بازی برای پایهٔ ${gradeFa} مناسب‌اند؛ برای همین فهرست عوض نمی‌شود.`
+                    : `الان همهٔ ${faNum(allowed.length)} بازی همهٔ پایه‌ها را می‌بینی.`)
+                : `الان فقط ${faNum(mine.length)} بازی مخصوص پایهٔ ${gradeFa} را می‌بینی.`}</p>
         </div>
         <div class="gh-side">
             <div class="gh-quest">

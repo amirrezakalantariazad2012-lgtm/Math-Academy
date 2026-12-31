@@ -72,6 +72,18 @@ AI_SOLVE_SYSTEM = (
     "مرحله‌ها را کامل و قابل فهم برای دانش‌آموز بنویس و محاسبات را درست انجام بده."
 )
 
+AI_SOLVE_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "answer": {"type": "STRING"},
+        "steps": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "explanation": {"type": "STRING"},
+        "hints": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "commonMistakes": {"type": "ARRAY", "items": {"type": "STRING"}},
+    },
+    "required": ["answer", "steps", "explanation", "hints", "commonMistakes"],
+}
+
 
 # ═══ وضعیت AI ═══
 
@@ -117,11 +129,7 @@ def ai_status(probe: bool = False) -> dict:
 def _probe_network(timeout: float = 3.0) -> bool:
     """Health check واقعی شبکه (نه navigator.onLine!) — اتصال TCP به API host."""
     try:
-        from backend.chat_ai import get_chat_config
-        base = get_chat_config().get("api_base") or ""
-        host = urlparse(base).hostname
-        if not host:
-            return False
+        host = "generativelanguage.googleapis.com"
         # timeout فقط برای همین اتصال — setdefaulttimeoutِ سراسری فرایند تغییر نمی‌کند
         socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
         s = socket.create_connection((host, 443), timeout=timeout)
@@ -150,10 +158,7 @@ def _try_ai(grade: str, profile: dict, user_id: int) -> dict | None:
     if not ai_configured() or ai_recently_failed():
         return None
     try:
-        from backend.chat_ai import _api_post_json, _runinfra_headers, get_chat_config
-        cfg = get_chat_config()
-        url = f"{cfg['api_base']}/chat/completions"
-        headers = _runinfra_headers(cfg["api_key"])
+        from backend.chat_ai import _ai_chat
 
         kb_block = ""
         try:
@@ -168,7 +173,6 @@ def _try_ai(grade: str, profile: dict, user_id: int) -> dict | None:
             f"پایهٔ دانش‌آموز: {grade_label_fa(grade)} — فقط مطابق سرفصل همین پایه حل کن.\n"
             f"سرفصل: {CURRICULUM.get(grade, '')}\n"
         )
-        # راند ۴۱ — لنگرِ محتوای کتاب‌محور (شناسهٔ پایدار معنایی، همان پایه)
         try:
             from backend.content_map import resolve_context
             ctx = resolve_context(grade, profile.get("text", "")) or {}
@@ -185,29 +189,18 @@ def _try_ai(grade: str, profile: dict, user_id: int) -> dict | None:
             user_prompt += kb_block + "\n"
         user_prompt += "پاسخ را فقط به صورت JSON طبق قالب گفته‌شده بده."
 
-        payload = {
-            "model": cfg.get("model") or "",
-            "messages": [
+        # راند ۳: خروجی ساخت‌یافتهٔ Gemini + فکر عمیق + کش قطعی؛
+        # اعتبارسنجی پایین (از جمله چک sympy گام‌ها) جواب غلط را رد می‌کند.
+        content, err, model_used = _ai_chat(
+            [
                 {"role": "system", "content": AI_SOLVE_SYSTEM},
                 {"role": "user", "content": user_prompt},
             ],
-            "temperature": 0.3,
-            "max_tokens": 4096,
-        }
-        # reasoning_effort فقط برای ارائه‌دهندهٔ runinfra معتبر است (منطق مشترک با chat_ai._ai_chat)
-        if cfg.get("provider") == "runinfra":
-            payload["reasoning_effort"] = "medium"
-        body = _api_post_json(
-            url, payload, headers,
-            timeout=SOLVER_AI_TIMEOUT_SEC, retries=SOLVER_AI_RETRIES,
+            reasoning_effort="high", feature="solver",
+            timeout=SOLVER_AI_TIMEOUT_SEC, retries=1, max_tokens=3000,
+            json_schema=AI_SOLVE_SCHEMA, cache_ttl=3600,
         )
-        content = ""
-        choices = body.get("choices") or []
-        if choices and isinstance(choices[0], dict):
-            msg = choices[0].get("message") or {}
-            content = (msg.get("content") or "").strip()
-        model_used = body.get("model") or cfg.get("model") or ""
-        if not content:
+        if err or not content:
             _mark_ai_fail()
             return None
         parsed = _parse_ai_json(content)
@@ -326,6 +319,14 @@ def _validate_ai_result(result: dict, grade: str, profile: dict) -> bool:
     for word in forbidden:
         if word in text_blob:
             return False
+    # چک گام‌ها با sympy: برابریِ قطعاً غلط (مثل 2+2=5) کل پاسخ را رد می‌کند
+    try:
+        from backend.ai_tutor import _steps_have_false_equality
+        if _steps_have_false_equality(result.get("steps") or []):
+            logger.info("AI steps contain a false equality (sympy) → reject")
+            return False
+    except Exception:
+        pass
     # چک عددی متقاطع: اگر موتور محلی هم جواب عددی دارد، باید سازگار باشد
     try:
         from backend.local_solvers import solve_locally

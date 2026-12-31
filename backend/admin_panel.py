@@ -14,7 +14,6 @@ from backend.chat_access import (
 )
 from backend.chat_limit_credits import add_user_limit_bonus, get_user_limit_bonus
 from backend.chat_limits import get_user_chat_usage
-from backend.chat_image_limits import get_image_usage
 from backend.database import get_db
 from backend.user_delete import delete_user_account
 from backend.user_device import device_id_for_user
@@ -64,7 +63,7 @@ def list_admin_users() -> list[dict]:
         uid = int(row["id"])
         usage = get_user_chat_usage(uid)
         device_id = device_id_for_user(uid)
-        image_usage = get_image_usage(uid, device_id)
+        image_usage = {"enabled": False}  # ساخت تصویر در مدل واحد فعال نیست
         bonus = get_user_limit_bonus(uid)
         out.append({
             "id": uid,

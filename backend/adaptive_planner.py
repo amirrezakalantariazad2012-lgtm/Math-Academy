@@ -161,7 +161,7 @@ def _ai_plan(stats: list[dict], titles: dict[int, str], grade: str) -> dict | No
             {"role": "system", "content": system},
             {"role": "user", "content": user_msg},
         ],
-        reasoning_effort="low",
+        reasoning_effort="low", feature="explain",
     )
     if err:
         return None

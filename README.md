@@ -17,14 +17,17 @@
 - **آزمایشگاه ریاضی تعاملی** — نمودار تابع با تجزیه‌گر امن (بدون eval)، مثلث قابل‌کشیدن با اندازه‌های زنده و دایرهٔ محیطی/محاطی، و دست‌ورزی کسر و محور اعداد؛ لمس‌محور برای گوشی (`frontend/assets/js/mathlab_tools.js`). صفحه‌های کشف اثبات و دانشمندان هم هستند (`mathlab*.js`، `scientists.js`).
 - **کاربرگ و آزمون چاپی** — ساخت برگهٔ A4 از بانک سؤال بر اساس پایه و مبحث و سختی، با کلید پاسخ جداگانه (`backend/worksheet.py`، `frontend/assets/js/worksheet.js`).
 - **PWA و آفلاین** — نصب روی صفحهٔ اصلی گوشی، کش پوستهٔ برنامه و محتوای عمومی درس‌ها برای اینترنت ضعیف؛ پاسخ‌های خصوصی هرگز کش نمی‌شوند (`frontend/assets/sw.js`).
-- **پنل معلم و پنل مدیریت** — تکالیف معلم، مدیریت کاربران و سؤال‌ها، تنظیمات AI و آمار مصرف (`backend/teacher_tasks.py`، `backend/admin_panel.py`).
+- **درس‌های کارتی دولینگویی** — هر درس کارت‌های خرد است: قلاب، مفهوم، مثال گام‌به‌گام، تمرین با بازخورد فوری، تلاش دوبارهٔ ملایم بدون سوختن قلب در اشتباه اول، بوم چرک‌نویس لمسی، ادامه از همان‌جا و جشن پایان با XP و دقت.
+- **طوطی زنده (صدای روی دستگاه)** — با طوطی حرف بزنید تا بخش‌ها را باز کند، درس/آزمون/مرور را شروع کند، صفحه را بلند بخواند و به سؤال‌ها جواب متنی و صوتی بدهد. تشخیص گفتار TinyASR (بستهٔ فارسی‌ـ‌انگلیسی حدود ۲۹ مگابایت، Apache-2.0) و خواندن Piper فارسی‌ـ‌انگلیسی (حدود ۶۰ مگابایت) در مرورگر خود کاربر اجرا می‌شوند؛ دانلود فقط با انتخاب کاربر و با نمایش پیشرفت، بعد از آن آفلاین، و صوت هرگز به سرور نمی‌رود. فرمان‌های ناوبری بدون کلید AI هم کار می‌کنند. جزئیات در `docs/voice.md`.
+- **طراحی حرفه‌ای** — سیستم طراحی یکپارچه (`frontend/assets/css/ds.css`): پس‌زمینهٔ خنثی، سبز طوطی فقط لهجه، تایپوگرافی وزیرمتن، آیکون‌های SVG به‌جای ایموجی در قاب برنامه، حالت تیره و احترام به کاهش حرکت.
+- **پنل معلم و پنل مدیریت** — تکالیف معلم، مدیریت کاربران و سؤال‌ها، وضعیت AI و آمار مصرف (`backend/teacher_tasks.py`، `backend/admin_panel.py`).
 - **حساب کاربری** — ثبت‌نام و ورود با نشست سمت سرور؛ رمزها هش‌شده ذخیره می‌شوند (`backend/auth_session.py`، `backend/security.py`).
 
 ## پیش‌نیازها
 
 - Python نسخهٔ 3.10 یا بالاتر
 - برای حالت سرور: PostgreSQL
-- برای قابلیت‌های هوش مصنوعی (اختیاری): کلید API یک سرویس سازگار با OpenAI (پیش‌فرض فعلی RunInfra است؛ تصویر آموزشی از OpenRouter)
+- برای قابلیت‌های هوش مصنوعی (اختیاری): فقط یک کلید Google Gemini در متغیر محیطی `GEMINI_API_KEY` (مدل ثابت `gemini-3.5-flash-lite`، دروازهٔ واحد `backend/gemini_api.py`)
 
 ## نصب
 
@@ -91,11 +94,9 @@ gunicorn -w 1 --threads 24 -b 127.0.0.1:8000 --timeout 120 backend.app:app
 | `FLASK_ENV` | محیط Flask (پیش‌فرض: `production`). |
 | `LOCAL_SQLITE_PATH` | مسیر فایل SQLite در اجرای محلی. |
 | `API_SERVER_URL` | آدرس سرور مرکزی برای همگام‌سازی کلاینت دسکتاپ (اختیاری). |
-| `AI_API_KEY` | کلید سرویس هوش مصنوعی چت/معلم (اختیاری؛ بدون آن قابلیت‌های AI غیرفعال‌اند). |
-| `AI_API_BASE` | آدرس پایهٔ سرویس AI (پیش‌فرض در `.env.example`: ‏`https://api.runinfra.ai/v1`). |
-| `AI_MODEL` | نام مدل چت (پیش‌فرض در `.env.example`: ‏`glm-5-3-flash`). |
-| `OPENROUTER_API_KEY` | کلید OpenRouter برای ساخت تصویر آموزشی (اختیاری). |
-| `OPENROUTER_API_BASE` / `OPENROUTER_MODEL` | آدرس و مدل تصویرساز OpenRouter. |
+| `GEMINI_API_KEY` | تنها کلید AI برنامه (اختیاری؛ بدون آن برنامه کامل کار می‌کند و فقط پاسخ‌های AI غیرفعال‌اند). مدل ثابت `gemini-3.5-flash-lite` است و همهٔ AI از `backend/gemini_api.py` می‌گذرد. |
+| `GEMINI_MAX_RPM` / `GEMINI_MAX_RPD` | سقف اختیاری درخواست AI در دقیقه/روز (پیش‌فرض ۶۰ و ۵۰۰۰). |
+| `HTTPS_PROXY` | پروکسی استاندارد، فقط اگر سرور به googleapis دسترسی مستقیم ندارد. |
 | `FAIL_ON_DB_FAILURE` | اگر `true` باشد و دیتابیس در شروع در دسترس نباشد، فرایند سرور متوقف می‌شود. |
 | `LOG_LEVEL` | سطح گزارش‌گیری (پیش‌فرض: `INFO`). |
 
@@ -105,11 +106,15 @@ gunicorn -w 1 --threads 24 -b 127.0.0.1:8000 --timeout 120 backend.app:app
 python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
+## هوش مصنوعی (یک مدل، یک کلید)
+
+همهٔ قابلیت‌های AI — طوطی دانا (`POST /api/parrot/ask` با اکشن‌های ناوبری whitelist)، چت، معلم سقراطی، حل‌گر، هینت، تولید سؤال و تبدیل گفتار به متن — فقط از `backend/gemini_api.py` و فقط با مدل `gemini-3.5-flash-lite` کار می‌کنند. (نام فایل با آندرلاین است، چون نام خط‌تیره‌دار در پایتون import نمی‌شود.) تنها تنظیم لازم `GEMINI_API_KEY` در محیط سرور است؛ بدون آن برنامه کامل کار می‌کند و AI پیام فارسی «فعال نشده» می‌دهد. ساخت تصویر و TTS ابری وجود ندارد: خواندن صوتی با صدای مرورگر است و درخواست تصویر به توضیح متنی تبدیل می‌شود.
+
 ## امنیت
 
 - `ADMIN_PASSWORD`، `SECRET_KEY` و `JWT_SECRET` را حتماً با مقدارهای قوی و یکتا تنظیم کنید؛ برنامه رمز پیش‌فرض ندارد و نباید هم داشته باشد.
 - فایل‌های `.env`، `.env.server` و `.env.desktop` و کلیدهای داخل `data/` (مثل `data/secret.key` و `data/ai_keys.key`) هرگز نباید commit یا منتشر شوند؛ در `.gitignore` پوشش داده شده‌اند. اگر کلیدی جایی لو رفت، همان‌جا باطلش کنید و کلید تازه بسازید.
-- کلیدهای AI را فقط از متغیر محیطی یا پنل مدیریت بدهید، نه داخل کد.
+- کلید AI فقط `GEMINI_API_KEY` در محیط سرور است؛ نه داخل کد، نه دیتابیس، نه پنل مدیریت.
 - در استقرار واقعی، برنامه را پشت HTTPS بگذارید و پورت Gunicorn را مستقیم به اینترنت باز نکنید.
 
 ## ساختار پروژه
@@ -134,6 +139,8 @@ Math-Academy/
 │   ├── questionbank/        # بانک سؤال (JSON)
 │   └── solver_knowledge/    # دانش حل‌گر و اثبات‌ها به تفکیک پایه
 ├── deploy/                  # نمونهٔ systemd و اسکریپت همگام‌سازی سرور
+├── docs/                    # voice.md، qa-r3.md، اسناد فارسی (fa/)، آرشیو (archive/)
+├── ARCHITECTURE.md          # نقشهٔ معماری و اصول پروژه
 ├── tests/                   # تست‌های pytest
 ├── Dockerfile.smartmath     # ایمیج Docker
 └── docker-compose.smartmath.yml
@@ -151,7 +158,7 @@ docker compose -f docker-compose.smartmath.yml up -d --build
 
 ایمیج (`Dockerfile.smartmath`) بر پایهٔ `python:3.12-slim` است و برنامه را با Gunicorn روی پورت 8000 اجرا می‌کند. توجه کنید فایل compose فعلی برای سرور خود پروژه تنظیم شده: از `network_mode: host` استفاده می‌کند تا به PostgreSQL محلی همان سرور وصل شود. برای سرور دیگری باید شبکه، پورت و `DATABASE_URL` را با محیط خودتان هماهنگ کنید.
 
-اسکریپت `deploy_one.sh` هم برای بالا آوردن سریع روی یک سرور لینوکسی هست (`bash deploy_one.sh --check` برای بررسی پیش‌نیازها، `bash deploy_one.sh` برای اجرا، `bash deploy_one.sh --stop` برای توقف؛ پورت پیش‌فرض 5000 و با `SMARTMATH_PORT` قابل تغییر). جزئیات انتقال به سرور در `README_انتقال_سرور.md` آمده است.
+اسکریپت `deploy_one.sh` هم برای بالا آوردن سریع روی یک سرور لینوکسی هست (`bash deploy_one.sh --check` برای بررسی پیش‌نیازها، `bash deploy_one.sh` برای اجرا، `bash deploy_one.sh --stop` برای توقف؛ پورت پیش‌فرض 5000 و با `SMARTMATH_PORT` قابل تغییر). جزئیات انتقال به سرور در `docs/fa/README_انتقال_سرور.md` آمده است.
 
 ## تست‌ها
 
@@ -171,7 +178,7 @@ python3 -m pytest tests/
 
 **Smart Math Academy** (آموزشگاه ریاضی هوشمند) is a Persian, right-to-left web app for teaching math to grades 7–9, aligned with the official Iranian textbooks and the Sampad supplementary books. The backend is Flask (PostgreSQL on a server, SQLite for local runs); the frontend is plain HTML/CSS/JavaScript with no build step, designed mobile-first in a Duolingo-like, path-based style.
 
-Features include a textbook-aligned learning path with in-app textbook PDFs, quizzes with server-side grading, interactive step-by-step proofs, an AI tutor/chat (optional, via an OpenAI-compatible API), educational games, challenges/leagues/leaderboards, an olympiad section, and teacher/admin panels. There are no default credentials: the admin user is only created when a strong `ADMIN_PASSWORD` is set in the environment, and secrets must never be committed.
+Features include a textbook-aligned learning path with in-app textbook PDFs, quizzes with server-side grading, interactive step-by-step proofs, an AI parrot tutor/chat (optional, single Gemini model via `GEMINI_API_KEY`), educational games, challenges/leagues/leaderboards, an olympiad section, and teacher/admin panels. There are no default credentials: the admin user is only created when a strong `ADMIN_PASSWORD` is set in the environment, and secrets must never be committed.
 
 Quick start (local, SQLite):
 

@@ -47,9 +47,9 @@
 
 :root {
     --font-body: 'Vazirmatn', Tahoma, system-ui, sans-serif;
-    --font-display: 'Lalezar', 'Sahel', 'Vazirmatn', sans-serif;
-    --font-ui: 'Sahel', 'Vazirmatn', sans-serif;
-    --font-editorial: 'Samim', 'Vazirmatn', sans-serif;
+    --font-display: 'Vazirmatn', Tahoma, sans-serif;
+    --font-ui: 'Vazirmatn', Tahoma, sans-serif;
+    --font-editorial: 'Vazirmatn', Tahoma, sans-serif;
 }
 
 /* متن پایهٔ خواندنی */
@@ -72,7 +72,7 @@ h1,
 .challenge-lb-head h3,
 .logo-title {
     font-family: var(--font-display) !important;
-    font-weight: 400 !important;
+    font-weight: 800 !important;
     letter-spacing: 0;
 }
 

@@ -130,7 +130,6 @@ def _run_startup_once() -> None:
     from backend.database import init_db, seed_admin_user, get_db
     from backend.chat_access import ensure_access_schema, warm_access_block_cache
     from backend.challenges import ensure_challenges_schema
-    from backend.chat_image_limits import ensure_chat_image_schema
 
     logger.info('startup: calling init_db')
     init_db()
@@ -159,9 +158,6 @@ def _run_startup_once() -> None:
     ensure_challenges_schema()
     logger.info('startup: ensure_challenges_schema complete')
 
-    logger.info('startup: calling ensure_chat_image_schema')
-    ensure_chat_image_schema()
-    logger.info('startup: ensure_chat_image_schema complete')
 
     from backend.chat_limit_credits import ensure_limit_credits_schema
     logger.info('startup: calling ensure_limit_credits_schema')
@@ -246,8 +242,7 @@ def _run_startup_once() -> None:
     except Exception:
         logger.exception("Prediction warmup failed (app remains usable)")
 
-    # راند ۱۷: پلتفرم هوش مصنوعی به RunInfra (همیشه‌در‌دسترس) منتقل شد —
-    # نخِ پروبِ هر ۶۰ ثانیه‌ای راند ۱۴ دیگر لازم نیست و کامل حذف شده است.
+    # راند ۳: AI فقط Gemini از راه gemini_api است؛ پروب دوره‌ای لازم نیست.
 
 
 def start_background() -> None:

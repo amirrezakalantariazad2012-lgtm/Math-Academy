@@ -1,3 +1,74 @@
+/* ═══ راند ۳: قفل آزمون — پیام مرکزی ═══
+   هر پاسخ 403 با exam_locked از API یعنی آزمون در جریان است؛ به‌جای
+   حالت‌های خالی گمراه‌کننده در هر بخش، یک بنر روشن با دکمهٔ بازگشت
+   به آزمون نشان داده می‌شود. */
+(function installExamLockNotice() {
+    if (window.__examLockNoticeInstalled) return;
+    window.__examLockNoticeInstalled = true;
+    const MSG = 'آزمون در جریان است؛ اول آزمون را تمام یا خارج شو';
+    window.EXAM_LOCK_MESSAGE = MSG;
+    let lastShownAt = 0;
+
+    window.showExamLockNotice = function showExamLockNotice() {
+        let banner = document.getElementById('exam-lock-banner');
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'exam-lock-banner';
+            banner.className = 'exam-lock-banner';
+            banner.setAttribute('role', 'alert');
+            banner.style.cssText = 'position:fixed;inset-inline:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));'
+                + 'z-index:10050;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;'
+                + 'padding:12px 16px;border-radius:16px;background:#7c2d12;color:#fff;'
+                + 'box-shadow:0 14px 36px rgba(0,0,0,.35);font-weight:800;text-align:center';
+            const text = document.createElement('span');
+            text.textContent = '🔒 ' + MSG;
+            const back = document.createElement('button');
+            back.type = 'button';
+            back.className = 'exam-lock-banner__back';
+            back.textContent = 'بازگشت به آزمون';
+            back.style.cssText = 'min-height:44px;padding:8px 18px;border:0;border-radius:999px;'
+                + 'background:#fff;color:#7c2d12;font-weight:900;cursor:pointer;font-family:inherit';
+            back.addEventListener('click', () => {
+                banner.hidden = true;
+                if (typeof window.navigateToPage === 'function') window.navigateToPage('quiz');
+            });
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'exam-lock-banner__close';
+            close.setAttribute('aria-label', 'بستن پیام قفل آزمون');
+            close.textContent = '✕';
+            close.style.cssText = 'min-width:44px;min-height:44px;border:0;border-radius:999px;'
+                + 'background:rgba(255,255,255,.18);color:#fff;cursor:pointer;font-family:inherit';
+            close.addEventListener('click', () => { banner.hidden = true; });
+            banner.append(text, back, close);
+            document.body.appendChild(banner);
+        }
+        banner.hidden = false;
+        lastShownAt = Date.now();
+        return MSG;
+    };
+
+    window.hideExamLockNotice = function hideExamLockNotice() {
+        const banner = document.getElementById('exam-lock-banner');
+        if (banner) banner.hidden = true;
+    };
+
+    const origFetch = window.fetch.bind(window);
+    window.fetch = async function examLockAwareFetch(...args) {
+        const res = await origFetch(...args);
+        try {
+            const url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
+            if (res.status === 403 && url.includes('/api/')
+                    && document.body.dataset.activePage !== 'quiz'
+                    && Date.now() - lastShownAt > 4000) {
+                const data = await res.clone().json().catch(() => ({}));
+                if (data && data.exam_locked) window.showExamLockNotice();
+            }
+        } catch (_) { /* بنر هرگز درخواست اصلی را خراب نمی‌کند */ }
+        return res;
+    };
+})();
+
 // ====================================
 // Fullscreen & Window Management
 // ====================================
@@ -65,13 +136,12 @@ async function exitFullscreen() {
 function updateFullscreenButtonState() {
     const btn = document.getElementById('fullscreen-btn');
     if (btn) {
-        if (document.fullscreenElement || (window.pywebview && window.innerHeight === screen.height)) {
-            btn.classList.add('active');
-            btn.textContent = '⛶ خروج تمام صفحه';
-        } else {
-            btn.classList.remove('active');
-            btn.textContent = '⛶ تمام صفحه';
-        }
+        const isFs = document.fullscreenElement || (window.pywebview && window.innerHeight === screen.height);
+        btn.classList.toggle('active', !!isFs);
+        const label = isFs ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه';
+        btn.innerHTML = (typeof window.DSIcon === 'function'
+            ? '<span class="ds-ico-wrap">' + window.DSIcon('maximize') + '</span>' : '') + label;
+        btn.dataset.dsIcon = 'maximize';
     }
 }
 
@@ -465,7 +535,7 @@ function renderHomePageContentHtml() {
     const gradeInfo = HOME_GRADES[gradeKey];
     const chapters = gradeInfo.chapters;
     const cards = chapters.map(ch => `
-        <div class="card home-chapter-card" data-chapter="${ch.num}">
+        <div class="card home-chapter-card" data-chapter="${ch.num}" role="button" tabindex="0" aria-label="فصل ${typeof faNum === 'function' ? faNum(ch.num) : ch.num}: ${ch.title}">
             <span class="card-chapter">فصل ${typeof faNum === 'function' ? faNum(ch.num) : ch.num}</span>
             <span class="card-emoji">${ch.emoji}</span>
             <span class="card-title">${ch.title}</span>
@@ -663,6 +733,15 @@ function initHomeChapterInteractions() {
 
         const card = e.target.closest('.home-chapter-card');
         if (!card) return;
+        const chapterNum = parseInt(card.dataset.chapter, 10);
+        if (chapterNum) openChapterNavModal(chapterNum);
+    });
+
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const card = e.target.closest && e.target.closest('.home-chapter-card');
+        if (!card) return;
+        e.preventDefault();
         const chapterNum = parseInt(card.dataset.chapter, 10);
         if (chapterNum) openChapterNavModal(chapterNum);
     });
@@ -1031,51 +1110,51 @@ function getPageTemplate(page) {
                             <div class="pred-card">
                                 <h3>📋 اطلاعات تکمیلی <span style="font-size:11px;opacity:.6">(اختیاری — فقط برای توصیه‌ها؛ در تخمین نمره نقش ندارد)</span></h3>
                                 <div class="pred-field">
-                                    <label>ساعات مطالعه هفتگی (خارج از اپ) <span data-range-label="pred-weekly-hours" data-suffix=" ساعت"></span></label>
-                                    <input type="range" id="pred-weekly-hours" min="1" max="30" step="1" value="8">
+                                    <label for="pred-weekly-hours">ساعات مطالعه هفتگی (خارج از اپ) <span data-range-label="pred-weekly-hours" data-suffix=" ساعت"></span></label>
+                                    <input type="range" id="pred-weekly-hours" aria-label="ساعات مطالعه هفتگی خارج از اپ" min="1" max="30" step="1" value="8">
                                 </div>
                                 <div class="pred-field">
-                                    <label>اعتماد به نفس <span data-range-label="pred-confidence" data-suffix="/۵"></span></label>
-                                    <input type="range" id="pred-confidence" min="1" max="5" step="1" value="3">
+                                    <label for="pred-confidence">اعتماد به نفس <span data-range-label="pred-confidence" data-suffix="/۵"></span></label>
+                                    <input type="range" id="pred-confidence" aria-label="اعتماد به نفس" min="1" max="5" step="1" value="3">
                                 </div>
                                 <div class="pred-field">
-                                    <label>میانگین خواب شبانه <span data-range-label="pred-sleep" data-suffix=" ساعت"></span></label>
-                                    <input type="range" id="pred-sleep" min="4" max="10" step="0.5" value="7">
+                                    <label for="pred-sleep">میانگین خواب شبانه <span data-range-label="pred-sleep" data-suffix=" ساعت"></span></label>
+                                    <input type="range" id="pred-sleep" aria-label="میانگین خواب شبانه" min="4" max="10" step="0.5" value="7">
                                 </div>
                                 <div class="pred-field">
-                                    <label>نمره ترم قبل (از ۲۰) <span data-range-label="pred-prev-grade"></span></label>
-                                    <input type="range" id="pred-prev-grade" min="5" max="20" step="0.5" value="14">
+                                    <label for="pred-prev-grade">نمره ترم قبل (از ۲۰) <span data-range-label="pred-prev-grade"></span></label>
+                                    <input type="range" id="pred-prev-grade" aria-label="نمره ترم قبل از ۲۰" min="5" max="20" step="0.5" value="14">
                                 </div>
                                 <div class="pred-field">
-                                    <label>درصد انجام تکالیف <span data-range-label="pred-homework" data-suffix="٪"></span></label>
-                                    <input type="range" id="pred-homework" min="20" max="100" step="5" value="70">
+                                    <label for="pred-homework">درصد انجام تکالیف <span data-range-label="pred-homework" data-suffix="٪"></span></label>
+                                    <input type="range" id="pred-homework" aria-label="درصد انجام تکالیف" min="20" max="100" step="5" value="70">
                                 </div>
                                 <div class="pred-field">
-                                    <label>میزان استرس امتحان (۱=کم، ۵=زیاد) <span data-range-label="pred-anxiety" data-suffix="/۵"></span></label>
-                                    <input type="range" id="pred-anxiety" min="1" max="5" step="1" value="3">
+                                    <label for="pred-anxiety">میزان استرس امتحان (۱=کم، ۵=زیاد) <span data-range-label="pred-anxiety" data-suffix="/۵"></span></label>
+                                    <input type="range" id="pred-anxiety" aria-label="میزان استرس امتحان" min="1" max="5" step="1" value="3">
                                 </div>
                                 <div class="pred-field">
-                                    <label>کیفیت مطالعه (۱=ضعیف، ۵=عالی) <span data-range-label="pred-quality" data-suffix="/۵"></span></label>
-                                    <input type="range" id="pred-quality" min="1" max="5" step="1" value="3">
+                                    <label for="pred-quality">کیفیت مطالعه (۱=ضعیف، ۵=عالی) <span data-range-label="pred-quality" data-suffix="/۵"></span></label>
+                                    <input type="range" id="pred-quality" aria-label="کیفیت مطالعه" min="1" max="5" step="1" value="3">
                                 </div>
                                 <div class="pred-field">
-                                    <label>حواس‌پرتی گوشی (۱=کم، ۵=زیاد) <span data-range-label="pred-phone" data-suffix="/۵"></span></label>
-                                    <input type="range" id="pred-phone" min="1" max="5" step="1" value="3">
+                                    <label for="pred-phone">حواس‌پرتی گوشی (۱=کم، ۵=زیاد) <span data-range-label="pred-phone" data-suffix="/۵"></span></label>
+                                    <input type="range" id="pred-phone" aria-label="حواس‌پرتی گوشی" min="1" max="5" step="1" value="3">
                                 </div>
                                 <div class="pred-field">
-                                    <label>حمایت خانواده در درس <span data-range-label="pred-family" data-suffix="/۵"></span></label>
-                                    <input type="range" id="pred-family" min="1" max="5" step="1" value="3">
+                                    <label for="pred-family">حمایت خانواده در درس <span data-range-label="pred-family" data-suffix="/۵"></span></label>
+                                    <input type="range" id="pred-family" aria-label="حمایت خانواده در درس" min="1" max="5" step="1" value="3">
                                 </div>
                                 <div class="pred-field">
-                                    <label>ساعات فعالیت فوق‌برنامه <span data-range-label="pred-extra" data-suffix=" ساعت"></span></label>
-                                    <input type="range" id="pred-extra" min="0" max="15" step="1" value="2">
+                                    <label for="pred-extra">ساعات فعالیت فوق‌برنامه <span data-range-label="pred-extra" data-suffix=" ساعت"></span></label>
+                                    <input type="range" id="pred-extra" aria-label="ساعات فعالیت فوق‌برنامه" min="0" max="15" step="1" value="2">
                                 </div>
                                 <label class="pred-check">
-                                    <input type="checkbox" id="pred-attends" checked>
+                                    <input type="checkbox" id="pred-attends" aria-label="در کلاس‌ها حاضر می‌شوم" checked>
                                     <span>در کلاس حضور منظم دارم</span>
                                 </label>
                                 <label class="pred-check">
-                                    <input type="checkbox" id="pred-tutor">
+                                    <input type="checkbox" id="pred-tutor" aria-label="معلم خصوصی دارم">
                                     <span>معلم خصوصی / کلاس تقویتی دارم</span>
                                 </label>
                                 <button type="button" id="pred-run-btn" class="pred-run-btn">🎓 ساخت گزارش تسلط</button>
@@ -1117,7 +1196,7 @@ function getPageTemplate(page) {
                                 <h3>🏆 لیدربورد <span class="challenge-lb-head__sub">(همه دستگاه‌ها)</span></h3>
                                 <div class="challenge-lb-head__actions">
                                     <span class="challenge-lb-meta" id="challenge-lb-meta"></span>
-                                    <button type="button" id="challenge-lb-refresh" class="ch-admin__refresh">🔄</button>
+                                    <button type="button" id="challenge-lb-refresh" class="ch-admin__refresh" aria-label="تازه‌سازی لیدربورد" title="تازه‌سازی لیدربورد" style="min-width:44px;min-height:44px">🔄</button>
                                 </div>
                             </div>
                             <div id="challenge-leaderboard-full"></div>
@@ -1159,7 +1238,7 @@ function getPageTemplate(page) {
                                     <span>گفتگوی جدید</span>
                                 </button>
                                 <div class="chat-conv-search">
-                                    <input type="text" id="chat-conv-search-input" placeholder="جست‌وجوی گفتگوها…" autocomplete="off">
+                                    <input type="text" id="chat-conv-search-input" placeholder="جست‌وجوی گفتگوها…" autocomplete="off" aria-label="جست‌وجوی گفتگوها">
                                 </div>
                             </div>
                             <div id="chat-conv-list" class="chat-conv-list"></div>
@@ -1197,10 +1276,10 @@ function getPageTemplate(page) {
                                             <span class="chat-hero__orb chat-hero__orb--3">🧮</span>
                                         </div>
                                         <h3 class="chat-hero__title">دستیار هوشمند ریاضی</h3>
-                                        <p class="chat-hero__sub">یک گفتگو را انتخاب کن یا گفتگوی تازه بساز — حل تمرین، تحلیل آزمون و ساخت تصویر آموزشی</p>
+                                        <p class="chat-hero__sub">یک گفتگو را انتخاب کن یا گفتگوی تازه بساز — حل تمرین و تحلیل آزمون</p>
                                         <div class="chat-hero__feats">
                                             <span class="chat-hero__feat">🧠 حل گام‌به‌گام</span>
-                                            <span class="chat-hero__feat">🖼️ تصویر آموزشی</span>
+                                            <span class="chat-hero__feat">📐 توضیح مفهوم‌ها</span>
                                             <span class="chat-hero__feat">📎 خواندن فایل</span>
                                             <span class="chat-hero__feat">📊 تحلیل نقاط ضعف</span>
                                         </div>
@@ -1215,13 +1294,13 @@ function getPageTemplate(page) {
                                     <div class="chat-composer__inner">
                                         <input type="file" id="chat-attach-input" accept="image/*,.txt,.md,.csv,.json,.py,.js,.html,.css,.xml,.log" hidden>
                                         <button type="button" id="chat-attach-btn" class="chat-attach-btn" title="پیوست تصویر یا فایل" aria-label="پیوست تصویر یا فایل">📎</button>
-                                        <textarea id="chat-input" class="chat-input" rows="1" placeholder="سوال ریاضی‌ات را بنویس یا فایل بفرست… (Enter ارسال، Shift+Enter خط جدید)"></textarea>
+                                        <textarea id="chat-input" class="chat-input" rows="1" aria-label="پیام به دستیار ریاضی" placeholder="سوال ریاضی‌ات را بنویس یا فایل بفرست… (Enter ارسال، Shift+Enter خط جدید)"></textarea>
                                         <button type="button" id="chat-send-btn" class="chat-send-btn" aria-label="ارسال">➤</button>
                                     </div>
                                 </div>
                                 <div id="chat-attach-preview" class="chat-attach-preview" hidden></div>
                                 <p class="chat-composer__hint">پاسخ‌ها توسط هوش مصنوعی تولید می‌شوند · 📎 تصویر یا فایل متنی بفرست</p>
-                                <p id="chat-waiting-hint" class="chat-composer__waiting" hidden>⏳ تا دریافت پاسخ هوش مصنوعی (و ساخت تصویر در صورت نیاز) نمی‌توانید پیام بفرستید.</p>
+                                <p id="chat-waiting-hint" class="chat-composer__waiting" hidden>⏳ تا دریافت پاسخ هوش مصنوعی نمی‌توانید پیام بفرستید.</p>
                                 <p id="chat-remaining-hint" class="chat-composer__limits" hidden></p>
                             </div>
                         </div>
@@ -1521,7 +1600,7 @@ function animatePageSwap(page, pageData) {
             window.initReviewPanel();
         }
         if (page === 'proofs') {
-            initProofsInteractions();
+            if (typeof initProofsInteractions === 'function') initProofsInteractions();
             if (typeof window.mountProofsDiscovery === 'function') {
                 setTimeout(() => window.mountProofsDiscovery(), 60);
             }
@@ -1652,6 +1731,7 @@ function navigateToPage(page, options = {}) {
     if (page === 'notes') page = 'home';
     /* پروفایل و سوابق: مودال روی صفحهٔ فعلی + هش #/profile */
     if (page === 'profile' || page === 'history') {
+        document.body.dataset.activePage = 'profile';
         if (!options.fromPop) {
             try {
                 history.pushState({ mathPage: 'profile', t: Date.now() }, '', '#/profile');
@@ -1724,6 +1804,9 @@ function navigateToPage(page, options = {}) {
 
     currentPage = page;
     document.body.dataset.activePage = page;  // 2.10: mascot auto-hides on dense pages
+    if (page === 'quiz' && typeof window.hideExamLockNotice === 'function') {
+        window.hideExamLockNotice();
+    }
     if (typeof patchUserState === 'function') {
         patchUserState({ currentPage: page });
     }
@@ -1780,7 +1863,7 @@ function syncHistory(options) {
 }
 function onPopState(ev) {
     const target = (ev && ev.state && ev.state.mathPage) || currentHistoryPage() || 'home';
-    if (target === 'profile') { openProfileRoute(null); return; }
+    if (target === 'profile') { document.body.dataset.activePage = 'profile'; openProfileRoute(null); return; }
     if (typeof window.closeProfileModal === 'function'
             && !document.getElementById('profile-modal')?.hidden) {
         window.closeProfileModal();
@@ -1808,6 +1891,7 @@ function initHistoryNavigation(initialRoute) {
     /* ورود اولیه: اگر مسیر مستقیم (/proofs, /learn, ...) یا هش پنل داشت، همان پنل باز شود */
     const initial = initialRoute || currentHistoryPage();
     if (initial === 'profile') {
+        document.body.dataset.activePage = 'profile';
         /* /profile یا #/profile: خانه زیر مودال می‌ماند، هش همان #/profile */
         try { history.replaceState({ mathPage: 'profile', t: Date.now() }, '', '#/profile'); } catch (e) {}
         return;
@@ -1839,11 +1923,13 @@ window.navigateToPage = navigateToPage;
 /* همگام‌سازی هش با مودال پروفایل: بازشدن از سایدبار → #/profile،
    بستن → برگشت به هش صفحهٔ فعلی (Back مرورگر هم مودال را می‌بندد). */
 window.addEventListener('profile:opened', () => {
+    document.body.dataset.activePage = 'profile';
     if (currentHistoryPage() !== 'profile') {
         try { history.pushState({ mathPage: 'profile', t: Date.now() }, '', '#/profile'); } catch (e) {}
     }
 });
 window.addEventListener('profile:closed', () => {
+    document.body.dataset.activePage = currentPage || 'home';
     if (currentHistoryPage() === 'profile') {
         try {
             history.replaceState({ mathPage: currentPage, t: Date.now() }, '', pageHash(currentPage));

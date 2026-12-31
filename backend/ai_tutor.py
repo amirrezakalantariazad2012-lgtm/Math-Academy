@@ -23,8 +23,8 @@
   قوی/ضعیف + اشتباهات اخیر (mistake_log) + دانش مرتبط KB (retriever).
   هیچ‌وقت کل PDF ارسال نمی‌شود.
 
-زیرساخت AI تغییری نمی‌کند: همان `_ai_chat` از `chat_ai.py`
-(RunInfra / glm-5-3-flash / timeout 90s / ۲ retry).
+زیرساخت AI: همان `_ai_chat` از `chat_ai.py` روی gemini_api
+(gemini-3.5-flash-lite، یک کلید GEMINI_API_KEY).
 """
 from __future__ import annotations
 
@@ -288,7 +288,7 @@ def build_tutor_context(user_id: int, lesson_id: str | None = None,
 # ───────────────────────── هسته‌ی اجرای نقش‌ها ─────────────────────────
 
 def _run_role(role: str, context: str, task: str, *, max_len: int = 6000,
-              reasoning_effort: str = "low", max_tokens: int | None = None) -> dict:
+              reasoning_effort: str = "medium", max_tokens: int | None = None) -> dict:
     """اجرای یک نقش با _ai_chat موجود. هرگز exception نمی‌دهد.
 
     راند ۳۳: گارد زبان فارسی — قانون «فقط فارسی» به همهٔ ۱۲ نقش الصاق
@@ -327,7 +327,7 @@ def _run_role(role: str, context: str, task: str, *, max_len: int = 6000,
             {"role": "system", "content": prompt},
             {"role": "user", "content": f"{context}\n\n─── درخواست ───\n{task}"[:max_len]},
         ]
-        text, err, model = _ai_chat(messages, reasoning_effort=reasoning_effort,
+        text, err, model = _ai_chat(messages, reasoning_effort=reasoning_effort, feature="tutor",
                                     max_tokens=max_tokens or 1500)
         cleaned = _clean(text)
         # تلاش دوم فقط وقتی مدل «متن واقعی» داده که فارسی/تمیز نبوده

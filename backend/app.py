@@ -188,6 +188,10 @@ app.register_blueprint(ai_memory_bp)
 from backend.ai_everywhere import ai_everywhere_bp
 app.register_blueprint(ai_everywhere_bp)
 
+# راند ۳: طوطی دانا — دستیار یکپارچه (POST /api/parrot/ask)
+from backend.parrot import parrot_bp
+app.register_blueprint(parrot_bp)
+
 # ═══ پنل معلم و تکالیف + جامعه (اطلاع‌رسانی، دوئل ۱ به ۱، چت دوستانه) ═══
 from backend.teacher_tasks import teacher_tasks_bp
 app.register_blueprint(teacher_tasks_bp)
@@ -259,8 +263,7 @@ app.register_blueprint(health_bp)
 # راند ۴۵: مرکز اعلان‌ها + سرویس PWA (sw.js با هدر Service-Worker-Allowed)
 from backend.notifications import notifications_bp
 app.register_blueprint(notifications_bp)
-# راند ۶۰: کشف مدل OpenRouter حذف شد (فقط Google AI Studio باقی است؛
-# مدل‌ها استاتیک از PROVIDERS می‌آیند)
+# راند ۳: مدل AI ثابت است (gemini_api) — کشف/انتخاب مدل وجود ندارد
 # راند ۴۶: المپیاد ریاضی — هفته‌های المپیاد + ستاره + لیدربورد
 from backend.olympiad import create_olympiad_blueprint
 app.register_blueprint(create_olympiad_blueprint())
@@ -330,7 +333,7 @@ _PUBLIC_API_PREFIXES = (
     "/api/textbook/pdf/",     # سرو فایل PDF کتاب درسی و تکمیلی
     "/api/textbook/search",   # جست‌وجو در متن کتاب‌های درسی و تکمیلی
     "/api/ai/live-assist",    # دستیار زندهٔ صفحه (بینایی + صوتی جمنای با فالبک)
-    "/api/ai/tts",            # تبدیل متن به صوت فارسی (Neural TTS)
+    "/api/ai/tts",            # خواندن صوتی مرورگر (سرور صوت ابری ندارد)
     "/api/ai/stt",            # راند ۵۷: گفتار به متن میکروفون طوطی (عمومی، حین آزمون قفل)
     "/api/personal-tasks/ai-plan",  # پیشنهاد برنامهٔ تسک شخصی با AI (برای همه از جمله مهمان)
     "/api/tasks/attachment/", # دانلود/نمایش فایل پیوست تکالیف معلم
@@ -543,6 +546,7 @@ _R21_ACTIVITY_SKIP_PATHS = {
 # معلم — چون همه‌شان روی blueprint هستند، این before_request تنها نقطهٔ تمیزِ گیت است.
 _EXAM_LOCKED_PREFIXES = (
     "/api/ai/",
+    "/api/parrot/",
     "/api/chat",
     "/api/solve",
     "/api/solver/",
@@ -3244,19 +3248,12 @@ def _normalize_persian_tts(raw_text: str) -> str:
     return s[:650]
 
 
-_TTS_CACHE: dict[tuple[str, str], bytes] = {}
-_TTS_CACHE_MAX = 250
-
-
 @app.route("/api/ai/tts", methods=["POST"])
 def ai_tts_route():
-    """تبدیل متن فارسی به صوت طبیعی با edge-tts (کش‌شده + پروکسی مستقیم HTTP)."""
-    import asyncio
-    from flask import Response
+    """خواندن صوتی سمت مرورگر است؛ سرور هیچ سرویس TTS ابری ندارد.
 
-    guard = _public_ai_rate_guard("tts", 30)
-    if guard:
-        return guard
+    متن نرمال‌شدهٔ فارسی برگردانده می‌شود تا کلاینت با speechSynthesis
+    بخواند (قرارداد راند ۳: یک مدل AI، بدون سرویس صوتی دوم)."""
     data = request.json or {}
     raw_text = str(data.get("text") or "").strip()
     if not raw_text:
@@ -3264,45 +3261,12 @@ def ai_tts_route():
     clean = _normalize_persian_tts(raw_text)
     if not clean:
         return jsonify({"success": False, "error": "متن خالی است"}), 400
-    voice = str(data.get("voice") or "fa-IR-DilaraNeural").strip()
-    if voice not in ("fa-IR-DilaraNeural", "fa-IR-FaridNeural"):
-        voice = "fa-IR-DilaraNeural"
-
-    cache_key = (voice, clean)
-    cached = _TTS_CACHE.get(cache_key)
-    if cached:
-        return Response(cached, mimetype="audio/mpeg")
-
-    raw_proxy = (os.environ.get("AI_PROXY_URL") or "").strip()
-    http_proxy = (
-        f"http://{raw_proxy.split('://', 1)[1]}"
-        if raw_proxy.startswith(("socks5h://", "socks5://"))
-        else (raw_proxy or None)
-    )
-
-    async def _synth() -> bytes:
-        import edge_tts
-        kwargs = {"rate": "+8%"}
-        if http_proxy:
-            kwargs["proxy"] = http_proxy
-        cm = edge_tts.Communicate(clean, voice, **kwargs)
-        buf = bytearray()
-        async for chunk in cm.stream():
-            if chunk.get("type") == "audio":
-                buf.extend(chunk.get("data") or b"")
-        return bytes(buf)
-
-    try:
-        audio_bytes = asyncio.run(_synth())
-        if not audio_bytes:
-            return jsonify({"success": False, "error": "خروجی صوتی خالی بود"}), 502
-        if len(_TTS_CACHE) >= _TTS_CACHE_MAX:
-            _TTS_CACHE.pop(next(iter(_TTS_CACHE)), None)
-        _TTS_CACHE[cache_key] = audio_bytes
-        return Response(audio_bytes, mimetype="audio/mpeg")
-    except Exception as exc:
-        app.logger.warning("TTS synthesis failed: %s", exc)
-        return jsonify({"success": False, "error": "خطا در تولید صدا"}), 502
+    return jsonify({
+        "success": True,
+        "use_browser_tts": True,
+        "text": clean,
+        "lang": "fa-IR",
+    })
 
 
 @app.route("/api/ai/stt", methods=["POST"])
@@ -3356,7 +3320,7 @@ def ai_live_assist_route():
             "source": "context_fallback",
             "reply": (
                 f"الان در بخش «{page}» (پایه {grade}) هستید.\n"
-                "برای فعال‌سازی پاسخ هوشمند زنده با مدل‌های Gemini، از «پنل مدیریت ← هوش مصنوعی» کلید Google AI Studio را ثبت کنید.\n\n"
+                "هوش مصنوعی هنوز فعال نشده است (کلید Gemini روی سرور تنظیم نشده)؛ بقیهٔ برنامه سالم کار می‌کند.\n\n"
                 + (f"خلاصهٔ صفحهٔ فعلی:\n{dom_ctx[:400]}" if dom_ctx else "")
             ),
         })
@@ -3379,28 +3343,6 @@ def ai_live_assist_route():
     )
     text_part = f"صفحهٔ فعلی: {page}\nمتن قابل مشاهده در صفحه:\n{dom_ctx}\n\nسؤال کاربر: {user_msg}"
 
-    # اولویت با Gemini 2.5 Flash Native Audio Dialog (سریع، نامحدود، صوت بومی فارسی هم‌زمان)
-    if cfg.get("provider") == "google_ai_studio" and cfg.get("api_key"):
-        try:
-            from backend.native_audio_live import run_native_audio_turn
-            na_res = run_native_audio_turn(
-                api_key=cfg["api_key"],
-                system_prompt=sys_prompt,
-                user_text=text_part,
-                image_b64=image_b64,
-                history=history,
-            )
-            if na_res and (na_res.get("reply") or na_res.get("audio_wav_b64")):
-                return jsonify({
-                    "success": True,
-                    "source": "ai",
-                    "model": na_res.get("model") or "gemini-2.5-flash-native-audio",
-                    "reply": na_res.get("reply") or "",
-                    "audio_wav_b64": na_res.get("audio_wav_b64") or "",
-                })
-        except Exception:
-            pass
-
     if image_b64.startswith("data:image/"):
         user_content = [
             {"type": "text", "text": text_part},
@@ -3421,13 +3363,14 @@ def ai_live_assist_route():
         timeout=20,
         retries=1,
         max_tokens=450,
+        feature="parrot",
     )
     if err or not reply:
         # راند ۵۹: وقتی خطا از مسیر سرور تا سرویس AI است (بلاک IP/کلید)، reply خودِ
         # _ai_chat پیام دقیقِ فارسی است؛ برای بقیهٔ خطاها متن عمومی قبلی می‌ماند.
         fallback_reply = (
             reply if (err and reply) else
-            f"در حال حاضر پاسخ زنده از سرور AI دریافت نشد؛ اما روی صفحهٔ «{page}» هستید. می‌توانید دوباره بپرسید یا کلید AI را در پنل مدیریت بررسی کنید."
+            f"در حال حاضر پاسخ زنده از سرور AI دریافت نشد؛ اما روی صفحهٔ «{page}» هستید. می‌توانید دوباره بپرسید."
         )
         return jsonify({
             "success": True,
@@ -4053,199 +3996,46 @@ def admin_users_action_route():
         return jsonify({"success": False, "error": "خطا در انجام عملیات مدیریت"}), 500
 
 
-# ─── تنظیمات هوش مصنوعی — پنل ادمین (راند ۱۷) ───────────────────────────
-# ادمین فقط «کلید API» را عوض می‌کند؛ base URL و مدل ثابت‌اند (Google AI Studio).
-# تغییر کلید در app_settings ذخیره می‌شود و چون همهٔ کاربران از همین
-# سرور چت می‌کنند، بلافاصله برای «تمامی کاربران» اعمال می‌شود.
+# ─── وضعیت هوش مصنوعی — پنل ادمین (راند ۳) ─────────────────────────────
+# یک مدل، یک کلید: gemini-3.5-flash-lite با GEMINI_API_KEY در محیط سرور.
+# پنل دیگر کلید نمی‌گیرد/ذخیره نمی‌کند؛ فقط وضعیت را نشان می‌دهد.
+# (رابط قدیمیِ ورود کلید در فرانت باید حذف شود — فقط همین وضعیت بماند.)
 
 @app.route("/api/admin/ai-config", methods=["GET"])
 def admin_ai_config_get():
-    from backend.ai_settings import (
-        get_admin_api_key,
-        get_admin_key_updated_at,
-        get_all_provider_configs,
-        mask_key,
-    )
+    from backend import gemini_api
     from backend.challenges import is_admin_user
-    from backend.chat_ai import get_chat_config
 
-    try:
-        user_id = current_user_id()
-        if not user_id or not is_admin_user(user_id):
-            return jsonify({"success": False, "error": "فقط ادمین"}), 403
-        all_cfg = get_all_provider_configs()
-        active_cfg = get_chat_config()
-        custom = get_admin_api_key()
-        source = active_cfg.get("key_source") or "none"
-        return jsonify({
-            "success": True,
-            # راند ۶۰: فقط گوگل
-            "platform": active_cfg.get("provider_label") or "Google AI Studio (Gemini)",
-            "provider": "google_ai_studio",
-            "active_provider": all_cfg["active_provider"],
-            "providers": all_cfg["providers"],
-            "api_base": active_cfg.get("api_base") or "",
-            "model": active_cfg.get("model") or "",
-            "base_model_editable": True,
-            "has_custom_key": bool(custom),
-            "key_source": source,
-            "masked_key": mask_key(active_cfg.get("api_key") or ""),
-            # راند ۶۰: لیست کلیدهای چرخش گوگل (ماسک‌شده)
-            "google_keys": all_cfg.get("google_keys") or [],
-            "updated_at": get_admin_key_updated_at() or None,
-        })
-    except Exception:
-        app.logger.exception("admin/ai-config get failed")
-        return jsonify({"success": False, "error": "خطا در خواندن تنظیمات هوش مصنوعی"}), 500
+    user_id = current_user_id()
+    if not user_id or not is_admin_user(user_id):
+        return jsonify({"success": False, "error": "فقط ادمین"}), 403
+    st = gemini_api.status()
+    return jsonify({
+        "success": True,
+        "platform": st["provider_label"],
+        "provider": st["provider"],
+        "model": st["model"],
+        "configured": st["configured"],
+        "key_source": st["key_source"],
+        "message": (
+            "کلید Gemini از محیط سرور خوانده می‌شود (GEMINI_API_KEY)."
+            if st["configured"] else
+            "کلید تنظیم نشده است؛ روی سرور GEMINI_API_KEY را ست و سرویس را ری‌استارت کنید."
+        ),
+    })
 
 
 @app.route("/api/admin/ai-config", methods=["POST"])
 def admin_ai_config_set():
-    from backend.ai_settings import (
-        PROVIDERS,
-        add_google_key,
-        clear_provider_key,
-        get_active_provider,
-        get_admin_key_updated_at,
-        get_all_provider_configs,
-        get_google_keys_masked,
-        get_provider_key,
-        get_provider_model,
-        mask_key,
-        normalize_provider,
-        remove_google_key,
-        set_active_provider,
-        set_provider_key,
-        set_provider_model,
-    )
     from backend.challenges import is_admin_user
-    from backend.chat_ai import test_api_key
 
-    try:
-        data = request.json or {}
-        user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
-        if not user_id or not is_admin_user(user_id):
-            return jsonify({"success": False, "error": "فقط ادمین"}), 403
-        action = (data.get("action") or "set").strip().lower()
-        # راند ۶۰: normalize_provider همه را به google_ai_studio می‌برد
-        provider = normalize_provider(data.get("provider") or get_active_provider())
-        model = str(data.get("model") or "").strip()
-
-        if action == "reset":
-            clear_provider_key(provider)
-            # لیست چرخش هم پاک شود
-            from backend.ai_settings import _save_google_keys
-            _save_google_keys([])
-            return jsonify({
-                "success": True,
-                "message": "همهٔ کلیدهای گوگل پاک شدند.",
-                "has_custom_key": False,
-                "masked_key": "",
-                "active_provider": get_active_provider(),
-                "providers": get_all_provider_configs()["providers"],
-                "google_keys": [],
-                "updated_at": get_admin_key_updated_at() or None,
-            })
-
-        # راند ۶۰: افزودن کلید گوگل به لیست چرخش
-        if action == "add_key":
-            api_key = str(data.get("api_key") or "").strip()
-            if len(api_key) < 8:
-                return jsonify({"success": False, "error": "کلید API کوتاه‌تر از حد معمول است"}), 400
-            ok, msg = test_api_key(api_key, model=model or None)
-            # test_api_key فقط کلیدِ قطعاً نامعتبر (401) را رد می‌کند؛
-            # خطای مسیر (403/timeout) با پیام هشدار ذخیره می‌شود.
-            if not ok:
-                return jsonify({"success": False, "error": msg, "validated": False}), 400
-            try:
-                keys = add_google_key(api_key)
-            except ValueError as ve:
-                return jsonify({"success": False, "error": str(ve)}), 400
-            app.logger.info("admin user %s added google key #%d", user_id, len(keys))
-            return jsonify({
-                "success": True,
-                "message": msg,
-                "validated": True,
-                "has_custom_key": bool(get_provider_key("google_ai_studio")),
-                "masked_key": mask_key(get_provider_key("google_ai_studio")),
-                "google_keys": get_google_keys_masked(),
-                "active_provider": get_active_provider(),
-                "model": get_provider_model("google_ai_studio"),
-                "providers": get_all_provider_configs()["providers"],
-                "updated_at": get_admin_key_updated_at() or None,
-            })
-
-        # راند ۶۰: حذف یک کلید از لیست چرخش (با ماسک یا مقدار کامل)
-        if action == "remove_key":
-            key_ref = str(data.get("api_key") or data.get("masked_key") or "").strip()
-            remaining = remove_google_key(key_ref)
-            return jsonify({
-                "success": True,
-                "message": f"کلید حذف شد؛ {len(remaining)} کلید باقی است.",
-                "google_keys": get_google_keys_masked(),
-                "has_custom_key": bool(get_provider_key("google_ai_studio")),
-                "masked_key": mask_key(get_provider_key("google_ai_studio")),
-                "active_provider": get_active_provider(),
-                "providers": get_all_provider_configs()["providers"],
-                "updated_at": get_admin_key_updated_at() or None,
-            })
-
-        if action == "switch":
-            set_active_provider(provider)
-            if model:
-                set_provider_model(provider, model)
-            return jsonify({
-                "success": True,
-                "message": f"مدل به {get_provider_model(provider)} تغییر یافت ✅",
-                "active_provider": provider,
-                "model": get_provider_model(provider),
-                "providers": get_all_provider_configs()["providers"],
-                "google_keys": get_google_keys_masked(),
-                "updated_at": get_admin_key_updated_at() or None,
-            })
-
-        api_key = str(data.get("api_key") or "").strip()
-        target_model = model or get_provider_model(provider)
-        if api_key:
-            if len(api_key) < 8:
-                return jsonify({"success": False, "error": "کلید API کوتاه‌تر از حد معمول است"}), 400
-            # اعتبارسنجیِ زنده قبل از ذخیره — فقط 401 قطعی رد می‌شود (راند ۶۰)
-            if not data.get("skip_test"):
-                ok, msg = test_api_key(api_key, provider=provider, model=target_model)
-                if not ok:
-                    return jsonify({"success": False, "error": msg, "validated": False}), 400
-            set_provider_key(provider, api_key)
-            # راند ۶۰: کلید اصلی عوض شد — در لیست چرخش هم همان کلید اول شود
-            from backend.ai_settings import get_google_keys, _save_google_keys
-            keys = get_google_keys()
-            if api_key in keys and keys[0] != api_key:
-                keys.remove(api_key)
-                keys.insert(0, api_key)
-                _save_google_keys(keys)
-        else:
-            existing = get_provider_key(provider)
-            if not existing:
-                return jsonify({"success": False, "error": "کلید API الزامی است"}), 400
-
-        set_active_provider(provider)
-        if model:
-            set_provider_model(provider, model)
-        app.logger.info("admin user %s updated AI config provider=%s model=%s", user_id, provider, target_model)
-        return jsonify({
-            "success": True,
-            "message": f"تنظیمات {PROVIDERS[provider]['label']} تأیید و برای همهٔ کاربران اعمال شد ✅",
-            "validated": bool(api_key),
-            "active_provider": provider,
-            "model": get_provider_model(provider),
-            "has_custom_key": bool(get_provider_key(provider)),
-            "masked_key": mask_key(api_key) if api_key else mask_key(get_provider_key(provider)),
-            "providers": get_all_provider_configs()["providers"],
-            "google_keys": get_google_keys_masked(),
-            "updated_at": get_admin_key_updated_at() or None,
-        })
-    except Exception:
-        app.logger.exception("admin/ai-config set failed")
-        return jsonify({"success": False, "error": "خطا در ذخیرهٔ تنظیمات AI"}), 500
+    user_id = current_user_id()
+    if not user_id or not is_admin_user(user_id):
+        return jsonify({"success": False, "error": "فقط ادمین"}), 403
+    return jsonify({
+        "success": False,
+        "error": "ثبت کلید از پنل حذف شده است؛ فقط GEMINI_API_KEY در محیط سرور تنظیم می‌شود.",
+    }), 410
 
 
 # ─── راند ۲۱: پنل ادمین کامل و امن (هویت فقط از نشست سرور) ──────────────
@@ -4529,10 +4319,8 @@ def admin_panel_activity_route():
 @app.route("/api/chat/status", methods=["GET"])
 def chat_status():
     from backend.chat_ai import get_ai_status
-    from backend.chat_image_limits import ensure_chat_image_schema, get_image_usage
     from backend.chat_limits import get_chat_usage_for_user
 
-    ensure_chat_image_schema()
     user_id = current_user_id() or request.args.get("user_id", type=int)
     if not user_id or user_id <= 0:
         return jsonify({"success": True, "configured": False, "model": ""})
@@ -4544,7 +4332,7 @@ def chat_status():
 
     device_id = resolve_device_fingerprint(device_id=request.args.get("device_id"))
     usage = get_chat_usage_for_user(user_id, device_id)
-    image_usage = get_image_usage(user_id, device_id)
+    image_usage = {"enabled": False}  # ساخت تصویر در مدل واحد فعال نیست
     return jsonify({
         "success": True,
         **get_ai_status(),

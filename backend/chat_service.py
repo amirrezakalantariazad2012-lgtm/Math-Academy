@@ -283,13 +283,6 @@ def send_message(
 ) -> dict | None:
     import json
 
-    from backend.chat_image_gen import build_image_prompt_from_context, generate_math_image
-    from backend.chat_image_limits import (
-        IMAGE_MODEL_ID,
-        check_image_rate_limit,
-        ensure_chat_image_schema,
-        log_image_generation,
-    )
     from backend.chat_intents import (
         detect_proof_topics,
         is_affirmative,
@@ -299,8 +292,6 @@ def send_message(
         strip_proof_markers,
         wants_image_generation,
     )
-
-    ensure_chat_image_schema()
 
     text = (content or "").strip()
     # راند ۱۸: پیوست فایل متنی — نشانِ [[FILE:نام]] در متنِ ذخیره‌شده می‌ماند
@@ -387,14 +378,10 @@ def send_message(
     conn.commit()
     conn.close()
 
-    should_generate_image = False
-    if wants_image_generation(text):
-        should_generate_image = True
-    elif pending_ctx and is_affirmative(text):
-        should_generate_image = True
-    # راند ۱۲: حین آزمون ساختِ تصویر هم ممنوع — تصویر می‌تواند کمکِ درسی باشد
-    if should_generate_image and exam_mode:
-        should_generate_image = False
+    # راند ۳: مدل واحد Gemini قابلیت ساخت تصویر ندارد و مدل تصویرساز
+    # دومی هم نیست؛ درخواست تصویر به توضیح متنی/شکل متنی تبدیل می‌شود
+    # (نه دکمهٔ مرده، نه خطای خام). پرچم فقط برای راهنمای پرامپت است.
+    wants_image = (wants_image_generation(text) or bool(pending_ctx and is_affirmative(text))) and not exam_mode
 
     assistant_text = ""
     ai_error = None
@@ -403,43 +390,18 @@ def send_message(
     proof_offers: list[str] = []
     pending_image_ctx_update: str | None = "__skip__"
 
-    if should_generate_image:
-        img_ok, img_err = check_image_rate_limit(user_id, fp)
-        if not img_ok:
-            assistant_text = img_err or "سقف ساخت تصویر تمام شده است."
-            ai_error = "image_limit"
-        else:
-            prompt = build_image_prompt_from_context(
-                history,
-                text,
-                pending_context=pending_ctx,
-            )
-            try:
-                img_data, gen_err = generate_math_image(prompt)
-            except Exception:
-                logger.exception("Unexpected exception during image generation for user %s", user_id)
-                img_data, gen_err = None, "ساخت تصویر ناموفق بود."
-            if gen_err or not img_data:
-                assistant_text = gen_err or "ساخت تصویر ناموفق بود."
-                ai_error = "image_error"
-            else:
-                log_image_generation(fp or "", user_id)
-                assistant_text = (
-                    f"🖼️ تصویر آموزشی آماده شد.\n"
-                    f"مدل ساخت تصویر: `{IMAGE_MODEL_ID}`\n\n"
-                    f"این تصویر برای درک بهتر مبحث ساخته شده است."
-                )
-                image_meta = {
-                    "generated_image": img_data,
-                    "image_model": IMAGE_MODEL_ID,
-                }
-                ai_model = IMAGE_MODEL_ID
-                pending_image_ctx_update = None
-    else:
+    if True:
         try:
+            prompt_text = text or "لطفاً این تصویر را بررسی کن."
+            if wants_image:
+                prompt_text += (
+                    "\n\n(یادداشت سیستم: کاربر تصویر آموزشی خواست؛ ساخت تصویر در برنامه فعال نیست. "
+                    "صادقانه و کوتاه بگو تصویرسازی فعلاً در دسترس نیست و به‌جای آن مفهوم را با توضیح "
+                    "روشن و در صورت امکان یک شکل متنی ساده (مثل محور/جدول/نمودار متنی) یاد بده.)"
+                )
             raw_reply, ai_error, ai_model = generate_ai_reply(
                 history,
-                text or "لطفاً این تصویر را بررسی کن.",
+                prompt_text,
                 user_id=user_id,
                 device_id=fp,
                 attachment_image=attachment_data,
@@ -477,8 +439,9 @@ def send_message(
                 proof_offers.append(pid)
         proof_offers = proof_offers[:2]
 
-        if offered or is_visual_topic(text):
-            pending_image_ctx_update = text[:500] if text else conv_title
+        # ساخت تصویر فعال نیست؛ کانتکست معلق تصویر قدیمی هم پاک می‌شود
+        if pending_ctx:
+            pending_image_ctx_update = None
 
     if not (assistant_text or "").strip():
         assistant_text = "پاسخی دریافت نشد. لطفاً دوباره تلاش کنید."
@@ -488,7 +451,7 @@ def send_message(
         meta_obj.update(image_meta)
     if proof_offers:
         meta_obj["proof_offers"] = proof_offers
-    if ai_error in ("api_error", "image_error", "image_limit"):
+    if ai_error in ("api_error",):
         meta_obj["is_error"] = True
         meta_obj["error_type"] = ai_error
     meta_json = json.dumps(meta_obj, ensure_ascii=False) if meta_obj else None

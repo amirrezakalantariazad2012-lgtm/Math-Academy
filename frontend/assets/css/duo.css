@@ -38,20 +38,20 @@
 /* ── ② تم پیش‌فرض: سبز ملایم دوئولینگو (حتی بدون data-accent) ────── */
 :root {
     /* پالت ملایم — اشباع پایین، حس پاستلی آرام */
-    --palette-15:        #7ab648;
-    --palette-15-rgb:    122, 182, 72;
-    --palette-light:     #92c767;
-    --palette-lighter:   #aed98a;
-    --palette-deep:      #69a63e;
-    --palette-deeper:    #5b9635;
-    --palette-dark:      #4c812c;
-    --palette-navy:      #3f6b25;
+    --palette-15:        #4e9b2f;
+    --palette-15-rgb:    78, 155, 47;
+    --palette-light:     #65b741;
+    --palette-lighter:   #a8d98d;
+    --palette-deep:      #428526;
+    --palette-deeper:    #38701f;
+    --palette-dark:      #2f5c1a;
+    --palette-navy:      #244716;
 
     /* پس‌زمینهٔ بدنه: خاکستری‌سبز دودی و آرام (نه نئون) */
-    --app-bg-top:        #85ad6d;
-    --app-bg-mid:        #749c5c;
-    --app-bg-deep:       #648a4d;
-    --app-bg-bottom:     #557840;
+    --app-bg-top:        #f6f7f4;
+    --app-bg-mid:        #f2f4ef;
+    --app-bg-deep:       #ecefe8;
+    --app-bg-bottom:     #e6eae1;
 
     /* راند ۱۱: دکمهٔ اصلی عمیق — متن سفید همیشه خوانا */
     --gradient-btn: linear-gradient(135deg, var(--palette-deep) 0%, var(--palette-dark) 55%, var(--palette-navy) 100%);

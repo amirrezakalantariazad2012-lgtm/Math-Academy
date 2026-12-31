@@ -796,7 +796,7 @@ def _ai_exam_review_text(user: dict, exam: dict, result: dict) -> tuple[str, str
             content, err, _model = _ai_chat(
                 [{"role": "system", "content": system_prompt},
                  {"role": "user", "content": user_msg}],
-                reasoning_effort="low", timeout=25, retries=0, max_tokens=1200,
+                reasoning_effort="low", feature="explain", timeout=25, retries=0, max_tokens=1200,
             )
             if content and not err:
                 return content, "ai"

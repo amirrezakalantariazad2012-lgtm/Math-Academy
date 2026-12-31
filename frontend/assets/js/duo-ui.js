@@ -408,7 +408,7 @@
     /* ═══════════════ ⑨ راه‌اندازی ═══════════════ */
     function boot() {
         ThemeStore.apply();      // همگام‌سازی تم/اکسنت/متا (سازگار با theme.js)
-        Sky.build();
+        /* راند ۳: نمادهای شناور پس‌زمینه حذف — سطح تمیز و حرفه‌ای */
         wireSidebar();
         // دکمهٔ سریع قدیمی (theme.js) رویداد themechange می‌فرستد بدون mode
         window.addEventListener('themechange', function (e) {

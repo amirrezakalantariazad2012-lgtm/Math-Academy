@@ -158,6 +158,13 @@ def try_solver_ai_fallback(action: str, params: dict, error_hint: str,
                                                        user_id=user_id)
     if err:
         return None, text if err == "api_error" else None, ""
+    # گارد دقت: برابریِ قطعاً غلط در گام‌ها (چک sympy) یعنی پاسخ نشان داده نمی‌شود
+    try:
+        from backend.ai_tutor import _steps_have_false_equality
+        if _steps_have_false_equality([text]):
+            return None, "پاسخ هوش مصنوعی در بررسی محاسبات رد شد؛ لطفاً دوباره تلاش کنید.", ""
+    except Exception:
+        pass
     return format_ai_solver_html(
         text, model_used, sequence=action in _SEQUENCE_ACTIONS
     ), None, model_used

@@ -4,7 +4,7 @@
 داشتند؛ حالا برای هر کاربر، بر اساس پایه، XP، زنجیره، تسلطِ Elo مباحث
 و آخرین خطاها، ۳ پیشنهادِ کوتاه و قابل‌اقدام با AI ساخته می‌شود.
 
-* مدل: RunInfra glm-5-3-flash (همان کانال چت) با reasoning_effort کم
+* مدل: Gemini واحد برنامه (gemini_api) با سطح فکر کم
 * کشِ درون‌حافظه‌ای ۱۰ دقیقه‌ای per (user, page, topic) — صرفهٔ سهمیه
 * در هر خطا/آفلاین: پیشنهادهای پیش‌فرضِ فالبک (هرگز پنل را نمی‌شکند)
 """
@@ -202,7 +202,7 @@ def build_suggestions(user_id: int, page: str = "solver", topic: str = "") -> di
                     {"role": "system", "content": system},
                     {"role": "user", "content": user_msg},
                 ],
-                reasoning_effort="low",
+                reasoning_effort="low", feature="explain",
                 max_tokens=900,  # راند ۴۰: پیشنهادهای کوتاه
             )
             if err:

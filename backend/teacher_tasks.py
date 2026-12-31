@@ -1248,7 +1248,7 @@ def serve_submission_file(token: str):
 
 @teacher_tasks_bp.route("/api/teacher/tasks/ai-generate", methods=["POST"])
 def teacher_ai_generate_task():
-    """تولید هوشمند تکلیف و پرسش استاندارد توسط AI (Gemini / GapGPT / RunInfra) با فالبک قطعی."""
+    """تولید هوشمند تکلیف و پرسش استاندارد توسط Gemini واحد برنامه با فالبک قطعی."""
     uid, role = _require_teacher_or_admin()
     if not uid:
         return jsonify({"success": False, "error": "نشست لازم است"}), 401
@@ -1305,16 +1305,35 @@ def teacher_ai_generate_task():
             f"پایه: {grade} | نوع: {task_type} | فصل: {chapter or 'تعیین‌شده توسط تو'} | موضوع: {topic_hint or 'متناسب با کتاب درسی'}\n"
             "کلیدهای JSON دقیقاً این‌ها باشند:\n"
             '{"title":"...", "description":"...", "chapter":"...", "question":"...", '
-            '"options":["گزینه۱","گزینه۲","گزینه۳","گزینه۴"], "correct_index":0, "xp_reward":35}'
+            '"options":["گزینه۱","گزینه۲","گزینه۳","گزینه۴"], "correct_index":0, "xp_reward":35, '
+            '"solution_check":"حل کوتاه و بررسی جواب درست"}\n'
+            "قبل از خروجی، سؤال را خودت حل کن و مطمئن شو دقیقاً یک گزینه درست است و "
+            "correct_index به همان گزینه اشاره می‌کند؛ گزینه‌ها متمایز و هم‌سطح باشند."
         )
         raw, err, model_used = _ai_chat(
             [
                 {"role": "system", "content": "تو دستیار طراحی تکلیف ریاضی پایه‌های هفتم تا نهم هستی. خروجی فقط JSON معتبر باشد."},
                 {"role": "user", "content": prompt},
             ],
-            timeout=18,
+            timeout=25,
             retries=1,
-            max_tokens=700,
+            max_tokens=900,
+            feature="quiz_gen",
+            json_schema={
+                "type": "OBJECT",
+                "properties": {
+                    "title": {"type": "STRING"},
+                    "description": {"type": "STRING"},
+                    "chapter": {"type": "STRING"},
+                    "question": {"type": "STRING"},
+                    "options": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "correct_index": {"type": "INTEGER"},
+                    "xp_reward": {"type": "INTEGER"},
+                    "solution_check": {"type": "STRING"},
+                },
+                "required": ["title", "description", "chapter", "question",
+                             "options", "correct_index", "xp_reward", "solution_check"],
+            },
         )
         if not err and raw:
             txt = raw.strip()
@@ -1326,8 +1345,25 @@ def teacher_ai_generate_task():
             end = txt.rfind("}")
             if start >= 0 and end > start:
                 parsed = json.loads(txt[start : end + 1])
-                if isinstance(parsed, dict) and parsed.get("title"):
-                    opts = parsed.get("options") if isinstance(parsed.get("options"), list) else []
+                opts = parsed.get("options") if isinstance(parsed, dict) and isinstance(parsed.get("options"), list) else []
+                opts = [str(o).strip() for o in opts if str(o).strip()]
+                try:
+                    ci = int(parsed.get("correct_index"))
+                except (TypeError, ValueError, AttributeError):
+                    ci = -1
+                # اعتبارسنجی سخت: ۴ گزینهٔ متمایز + شاخص معتبر + نبود برابری غلط (sympy)
+                valid = (
+                    isinstance(parsed, dict) and parsed.get("title") and parsed.get("question")
+                    and len(opts) == 4 and len(set(opts)) == 4 and 0 <= ci <= 3
+                )
+                if valid:
+                    try:
+                        from backend.ai_tutor import _steps_have_false_equality
+                        if _steps_have_false_equality([str(parsed.get("solution_check") or "")]):
+                            valid = False
+                    except Exception:
+                        pass
+                if valid:
                     return jsonify({
                         "success": True,
                         "source": "ai",
@@ -1337,8 +1373,8 @@ def teacher_ai_generate_task():
                             "description": str(parsed.get("description") or fb["description"])[:600],
                             "chapter": str(parsed.get("chapter") or fb["chapter"])[:100],
                             "question": str(parsed.get("question") or fb["question"])[:600],
-                            "options": [str(o) for o in opts[:4]],
-                            "correct_index": int(parsed.get("correct_index") if parsed.get("correct_index") is not None else -1),
+                            "options": opts,
+                            "correct_index": ci,
                             "xp_reward": max(5, min(200, int(parsed.get("xp_reward") or 35))),
                         },
                     })

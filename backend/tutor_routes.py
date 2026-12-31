@@ -15,7 +15,7 @@ Endpoints:
   POST /api/review/complete   {results}                — ثبت پایان جلسه
 
 همه‌ی endpointها نشست لازم دارند. جریان AI روی همان زیرساخت
-RunInfra (chat_ai._ai_chat) است — هیچ provider جدیدی اضافه نمی‌شود.
+Gemini واحد برنامه (chat_ai._ai_chat → gemini_api) است.
 """
 from __future__ import annotations
 
@@ -268,6 +268,18 @@ def review_start_route():
         return err
     from backend.review_engine import start_review_session
     out = start_review_session(uid)
+    if not out.get("success"):
+        # صف مرور خالی خطا نیست (راند ۳ / QA P2-4): ۲۰۰ با empty تا UI
+        # پیام دوستانه نشان دهد، نه ۴۰۰ بی‌بازخورد در کنسول.
+        plan = out.get("plan") or {}
+        if not plan.get("available"):
+            return jsonify({
+                **out,
+                "success": False,
+                "empty": True,
+                "exercises": [],
+                "error": out.get("error") or "الان چیزی برای مرور فوری نداری — عالی! 🎉",
+            }), 200
     return jsonify(out), (200 if out.get("success") else 400)
 
 

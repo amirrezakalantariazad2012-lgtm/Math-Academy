@@ -489,6 +489,10 @@ function initSmartSolverInteractions() {
                 body: JSON.stringify(payload),
             });
             const data = await res.json();
+            if (res.status === 403 && data && data.exam_locked) {
+                return { ok: false, exam_locked: true,
+                    friendly: 'آزمون در جریان است؛ اول آزمون را تمام یا خارج شو' };
+            }
             if (data && data.ok) {
                 if (data.mode === 'ai' || data.mode === 'local_algorithm' || data.mode === 'local_database') {
                     clientCacheWrite(cKey, data);
@@ -534,7 +538,9 @@ function initSmartSolverInteractions() {
         const ok = !!data.ok;
         const diffClass = ['easy', 'medium', 'hard'].includes(data.difficulty) ? data.difficulty : '';
         const diffFa = { easy: 'آسان', medium: 'متوسط', hard: 'چالشی' };
-        let notice = ok ? '' : (data.userMessage || data.error || 'این سؤال هنوز در بانک ما نیست؛ بیا با هم حلش کنیم.');
+        let notice = ok ? '' : (data.exam_locked
+            ? 'آزمون در جریان است؛ اول آزمون را تمام یا خارج شو'
+            : (data.userMessage || data.error || data.friendly || 'این سؤال هنوز در بانک ما نیست؛ بیا با هم حلش کنیم.'));
         const badge = modeBadge(data.mode);
         if (String(notice).replace(/<[^>]+>/g, '').trim() === badge.replace(/<[^>]+>/g, '').trim()) notice = '';
         const hasSolution = ok && !!(data.answer || steps.length);
@@ -549,11 +555,14 @@ function initSmartSolverInteractions() {
                     </div>
                     ${opts.offline && ok ? '<span class="smart-offline-note">این بار بدون هوش مصنوعی حل شد — با موتور دقیق داخلی.</span>' : ''}
                 </div>
-                ${notice ? `<div class="smart-result__notice">${esc(notice)}</div>` : ''}
+                ${notice ? `<div class="smart-result__notice" ${data.exam_locked ? 'role="alert"' : ''}>${esc(notice)}${data.exam_locked ? ' <button type="button" class="proof-action-btn smart-exam-lock-back" style="min-height:44px">بازگشت به آزمون</button>' : ''}</div>` : ''}
                 <div class="smart-try" ${guided ? '' : 'hidden'}></div>
                 <div class="smart-result__solution" ${guided ? 'hidden' : ''}></div>
             </div>`;
 
+        host.querySelector('.smart-exam-lock-back')?.addEventListener('click', () => {
+            if (typeof window.navigateToPage === 'function') window.navigateToPage('quiz');
+        });
         const sol = host.querySelector('.smart-result__solution');
         sol.innerHTML = `
             ${data.answer ? '<div class="smart-result__answer"><span class="smart-result__label">جواب</span><div class="smart-result__answer-value"></div></div>' : ''}
@@ -664,7 +673,7 @@ function initSmartSolverInteractions() {
                 <p class="smart-ask__sub">سؤال ریاضی‌ات را به زبان خودت بنویس — متناسب با سطح پایهٔ خودت با موتور محلی و هوش مصنوعی حل می‌شود؛ بدون اینترنت هم موتور داخلی جواب می‌دهد.</p>
             </div>
             <div class="smart-ask__row">
-                <textarea id="smartAskText" class="smart-ask__input" rows="2"
+                <textarea id="smartAskText" class="smart-ask__input" rows="2" aria-label="سؤال ریاضی برای حل‌گر هوشمند"
                     placeholder="مثلاً: وتر مثلث قائم‌الزاویه با دو ضلع ۳ و ۴ چقدر است؟"></textarea>
                 <button type="button" id="smartAskBtn" class="proof-action-btn smart-ask__btn">حل کن</button>
             </div>
@@ -695,7 +704,11 @@ function initSmartSolverInteractions() {
 
         btn.addEventListener('click', async () => {
             const text = (input.value || '').trim();
-            if (text.length < 3) return;
+            if (text.length < 3) {
+                status.innerHTML = '<span class="smart-ask__chip smart-ask__chip--off" role="status">اول سؤالت را بنویس، بعد «حل کن» را بزن ✍️</span>';
+                input.focus();
+                return;
+            }
             btn.disabled = true;
             result.innerHTML = `
                 <div class="solver-loading" role="status" aria-live="polite">

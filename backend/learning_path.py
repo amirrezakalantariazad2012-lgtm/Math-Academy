@@ -341,7 +341,11 @@ def purchase_streak_freeze(state: dict) -> dict:
     if gems < FREEZE_COST_GEMS:
         return {
             "success": False,
-            "error": f"جواهر کافی نداری ({FREEZE_COST_GEMS} جواهر لازم است).",
+            "error": "جواهر کافی نداری؛ فریز استریک "
+                     + str(FREEZE_COST_GEMS).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+                     + " جواهر می‌خواهد و الان "
+                     + str(gems).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+                     + " جواهر داری ❄️",
             **gamification_snapshot(learning),
         }
     learning["gems"] = gems - FREEZE_COST_GEMS

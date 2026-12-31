@@ -33,7 +33,7 @@
         learn: {
             css: ['/assets/css/learn.css?v=90', '/assets/css/textbook.css?v=90'],
             js: ['/assets/js/geometry_render.js', '/assets/js/figure_auto.js?v=57',
-                 '/assets/js/learn_figures.js?v=90', '/assets/js/learn.js?v=90'],
+                 '/assets/js/learn_figures.js?v=90', '/assets/js/learn.js?v=95'],
             needs: ['math'],
         },
         review: {
@@ -50,7 +50,8 @@
                   '/assets/css/quiz_redesign.css?v=50'],
             js: ['/assets/js/quiz_math.js?v=86', '/assets/js/geometry_render.js',
                  '/assets/js/figure_auto.js?v=57', '/assets/js/question_renderers.js?v=57',
-                 '/assets/js/quiz.js?v=61', '/assets/js/quiz_history.js?v=46',
+                 '/assets/js/quiz.js?v=61', '/assets/js/my_questions.js',
+                 '/assets/js/quiz_history.js?v=46',
                  '/assets/js/quiz_redesign.js?v=59'],
             needs: ['math'],
         },

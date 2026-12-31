@@ -3,9 +3,9 @@
 سرویس‌های تحت پایش:
   - database   : پایگاه‌داده (PostgreSQL / SQLite)
   - ai_chat    : سرویس چت و معلم هوشمند AI
-  - ai_proxy   : پروکسی محلی شبکه برای APIهای خارجی (در صورت تنظیم)
-  - tts        : تبدیل متن به صوت (Edge-TTS)
-  - live_audio : جمنای زندهٔ صوتی (WebSocket)
+  - ai_proxy   : پروکسی شبکهٔ سرور برای Gemini (HTTPS_PROXY، در صورت تنظیم)
+  - tts        : خواندن صوتی مرورگر (سمت کلاینت؛ سرویس ابری جدا نداریم)
+  - live_audio : طوطی دانا (دستیار صوتی روی همان مدل Gemini)
 """
 from __future__ import annotations
 
@@ -25,9 +25,9 @@ _LOCK = threading.Lock()
 _SERVICE_LABELS = {
     "database": "پایگاه‌داده (DB)",
     "ai_chat": "هوش مصنوعی (چت و آزمون)",
-    "ai_proxy": "پروکسی شبکهٔ AI",
-    "tts": "تبدیل متن به صوت (TTS)",
-    "live_audio": "جمنای زندهٔ صوتی",
+    "ai_proxy": "پروکسی شبکهٔ Gemini",
+    "tts": "خواندن صوتی مرورگر",
+    "live_audio": "طوطی دانا (دستیار صوتی)",
 }
 
 _SERVICES: dict[str, dict] = {
@@ -140,7 +140,7 @@ def check_database(*, try_repair: bool = False) -> dict:
 
 
 def check_proxy() -> dict:
-    proxy_url = (os.environ.get("AI_PROXY_URL") or "").strip()
+    proxy_url = (os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or "").strip()
     if not proxy_url:
         record_ok("ai_proxy", detail="مستقیم (بدون پروکسی)", latency_ms=0)
         return {"service": "ai_proxy", "ok": True, "repaired": False, "message": "اتصال مستقیم (پروکسی تنظیم نشده)"}
@@ -160,130 +160,47 @@ def check_proxy() -> dict:
         return {"service": "ai_proxy", "ok": False, "repaired": False, "message": err}
 
 
-def _resolve_ai_key_and_cfg():
-    from backend.ai_settings import (
-        EMBEDDED_DEFAULT_KEY,
-        get_active_provider,
-        get_provider_key,
-        get_provider_model,
-    )
-    from backend.chat_ai import get_chat_config
-
-    def _key_for(p_name: str) -> str:
-        k = get_provider_key(p_name)
-        if k:
-            return k
-        if p_name == "google_ai_studio":
-            return (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
-        if p_name == "gapgpt":
-            return (os.environ.get("GAPGPT_API_KEY") or "").strip()
-        if p_name == "runinfra":
-            return (os.environ.get("AI_API_KEY") or os.environ.get("RUNINFRA_API_KEY") or EMBEDDED_DEFAULT_KEY or "").strip()
-        return ""
-
-    cfg = get_chat_config()
-    provider = cfg.get("provider") or get_active_provider()
-    model = cfg.get("model") or get_provider_model(provider)
-    key = cfg.get("api_key") or _key_for(provider)
-    return cfg, provider, model, key, _key_for
-
-
 def check_ai_chat_config() -> dict:
-    """Zero-token readiness check for AI chat configuration (no LLM API call)."""
-    try:
-        _cfg, provider, model, key, _key_for = _resolve_ai_key_and_cfg()
-        if not key:
-            record_error("ai_chat", "کلید API تنظیم نشده است", severity="degraded")
-            return {"service": "ai_chat", "ok": False, "repaired": False, "message": "کلید API تنظیم نشده است"}
-        detail = f"پیکربندی آماده ({provider} / {model})"
-        with _LOCK:
-            st = _SERVICES["ai_chat"]
-            # Preserve an active 'down' state from a recent live failure until deep/repair passes
-            if st["status"] in ("unknown", "ok"):
-                st["status"] = "ok"
-                st["detail"] = detail[:160]
-                st["last_ok_at"] = _now_iso()
-        return {"service": "ai_chat", "ok": True, "repaired": False, "message": detail}
-    except Exception as exc:
-        err = f"خطای پیکربندی AI: {exc}"
-        record_error("ai_chat", err, severity="degraded")
-        return {"service": "ai_chat", "ok": False, "repaired": False, "message": err}
+    """Zero-token readiness check: فقط وجود GEMINI_API_KEY (بدون فراخوانی مدل)."""
+    from backend import gemini_api
+    if not gemini_api.is_configured():
+        record_error("ai_chat", "کلید GEMINI_API_KEY تنظیم نشده است", severity="degraded")
+        return {"service": "ai_chat", "ok": False, "repaired": False,
+                "message": "کلید GEMINI_API_KEY روی سرور تنظیم نشده است"}
+    detail = f"پیکربندی آماده (gemini / {gemini_api.MODEL})"
+    with _LOCK:
+        st = _SERVICES["ai_chat"]
+        if st["status"] in ("unknown", "ok"):
+            st["status"] = "ok"
+            st["detail"] = detail[:160]
+            st["last_ok_at"] = _now_iso()
+    return {"service": "ai_chat", "ok": True, "repaired": False, "message": detail}
 
 
 def check_tts(*, probe_live: bool = False) -> dict:
-    """Check TTS (edge_tts) readiness without wasting tokens."""
-    t0 = time.monotonic()
-    try:
-        import edge_tts  # noqa: F401
-        if probe_live:
-            import asyncio
-
-            async def _probe():
-                voices = await edge_tts.list_voices()
-                return any("fa-IR" in (v.get("Locale") or "") for v in (voices or []))
-
-            has_fa = asyncio.run(_probe())
-            ms = int((time.monotonic() - t0) * 1000)
-            if has_fa:
-                record_ok("tts", detail="Edge-TTS (fa-IR آماده)", latency_ms=ms)
-                return {"service": "tts", "ok": True, "repaired": False, "message": f"سرویس صوتی فارسی آماده است ({ms}ms)"}
-            record_error("tts", "صدای فارسی در Edge-TTS یافت نشد", severity="degraded")
-            return {"service": "tts", "ok": False, "repaired": False, "message": "صدای فارسی در Edge-TTS یافت نشد"}
-
-        ms = int((time.monotonic() - t0) * 1000)
-        record_ok("tts", detail="ماژول edge-tts آماده", latency_ms=ms)
-        return {"service": "tts", "ok": True, "repaired": False, "message": "ماژول تبدیل متن به صوت آماده است"}
-    except Exception as exc:
-        err = f"TTS در دسترس نیست ({exc})"
-        record_error("tts", err, severity="degraded")
-        return {"service": "tts", "ok": False, "repaired": False, "message": err}
+    """خواندن صوتی سمت مرورگر است (speechSynthesis) — سرویس ابری جدا نداریم."""
+    record_ok("tts", detail="خواندن صوتی مرورگر (کلاینت)", latency_ms=0)
+    return {"service": "tts", "ok": True, "repaired": False,
+            "message": "خواندن صوتی با صدای مرورگر انجام می‌شود"}
 
 
 def check_ai_chat(*, try_repair: bool = False) -> dict:
-    from backend.ai_settings import (
-        PROVIDERS,
-        set_active_provider,
-        set_provider_model,
-    )
-    from backend.chat_ai import test_api_key
-
-    _cfg, provider, model, key, _key_for = _resolve_ai_key_and_cfg()
-    if not key:
-        record_error("ai_chat", "کلید API تنظیم نشده است")
-        return {"service": "ai_chat", "ok": False, "repaired": False, "message": "کلید API تنظیم نشده است"}
-
+    """تست زندهٔ ارزان همان مدل واحد؛ provider/مدل جایگزینی برای ترمیم نیست."""
+    from backend import gemini_api
+    if not gemini_api.is_configured():
+        record_error("ai_chat", "کلید GEMINI_API_KEY تنظیم نشده است", severity="degraded")
+        record_error("live_audio", "طوطی بدون کلید Gemini فقط دستورهای ساده را اجرا می‌کند",
+                     severity="degraded")
+        return {"service": "ai_chat", "ok": False, "repaired": False,
+                "message": "کلید GEMINI_API_KEY روی سرور تنظیم نشده است"}
     t0 = time.monotonic()
-    ok, msg = test_api_key(key, provider=provider, model=model)
+    ok, msg = gemini_api.ping()
     ms = int((time.monotonic() - t0) * 1000)
     if ok:
-        record_ok("ai_chat", detail=f"{provider} / {model}", latency_ms=ms)
-        return {"service": "ai_chat", "ok": True, "repaired": False, "message": f"{provider} ({model}) سالم است ({ms}ms)"}
-
-    # تلاش برای ترمیم سریع: سوییچ خودکار به ارائه‌دهنده یا مدل جایگزینِ سالم
-    if try_repair:
-        candidates = [provider] + [p for p in PROVIDERS.keys() if p != provider]
-        for cand_p in candidates:
-            cand_key = _key_for(cand_p)
-            if not cand_key:
-                continue
-            cand_models = PROVIDERS[cand_p]["models"]
-            for cand_m in cand_models:
-                if cand_p == provider and cand_m == model:
-                    continue
-                t1 = time.monotonic()
-                ok2, _ = test_api_key(cand_key, provider=cand_p, model=cand_m)
-                ms2 = int((time.monotonic() - t1) * 1000)
-                if ok2:
-                    if cand_p != provider:
-                        set_active_provider(cand_p)
-                    set_provider_model(cand_p, cand_m)
-                    note = f"سوییچ خودکار به {cand_p} ({cand_m})"
-                    with _LOCK:
-                        _SERVICES["ai_chat"]["last_repair_at"] = _now_iso()
-                        _SERVICES["ai_chat"]["last_repair_note"] = note
-                    record_ok("ai_chat", detail=f"{cand_p} / {cand_m}", latency_ms=ms2)
-                    return {"service": "ai_chat", "ok": True, "repaired": True, "message": f"ترمیم شد: {note} ({ms2}ms)"}
-
+        record_ok("ai_chat", detail=f"gemini / {gemini_api.MODEL}", latency_ms=ms)
+        record_ok("live_audio", detail="طوطی آماده", latency_ms=ms)
+        return {"service": "ai_chat", "ok": True, "repaired": False,
+                "message": f"Gemini ({gemini_api.MODEL}) سالم است ({ms}ms)"}
     record_error("ai_chat", msg)
     return {"service": "ai_chat", "ok": False, "repaired": False, "message": msg}
 

@@ -269,7 +269,7 @@ def hint_4(question: dict, *, concept: str | None = None,
             text, err, _ = _ai_chat(
                 [{"role": "system", "content": system},
                  {"role": "user", "content": user_msg}],
-                reasoning_effort="low",
+                reasoning_effort="low", feature="hint", cache_ttl=1800,
                 max_tokens=700,  # راند ۴۰: هینتِ یک‌قدمی کوچک است
             )
             if not err and text and not looks_english(text):
@@ -366,7 +366,7 @@ def full_solution(question: dict, *, concept: str | None = None,
         text, err, model = _ai_chat(
             [{"role": "system", "content": system},
              {"role": "user", "content": user_msg}],
-            reasoning_effort="high",
+            reasoning_effort="high", feature="solver",
             max_tokens=900,  # راند ۴۰: حل آموزشی متمرکز — نه مقاله
         )
         if not err and text and not looks_english(text):

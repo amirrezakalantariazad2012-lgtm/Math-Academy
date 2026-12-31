@@ -608,6 +608,8 @@
         chat.className = 'parrot-chat';
         chat.id = 'parrot-chat';
         chat.setAttribute('dir', 'rtl');
+        chat.setAttribute('aria-hidden', 'true');
+        chat.inert = true; /* بسته: نه فوکوس، نه کلیک (QA P2-7) */
         chat.innerHTML = `
             <div class="parrot-chat__head">
                 <span class="parrot-chat__avatar">${MINI}</span>
@@ -622,7 +624,7 @@
             <div class="parrot-chat__msgs" id="parrot-chat-msgs"></div>
             <div class="parrot-chat__chips" id="parrot-chat-chips"></div>
             <div class="parrot-chat__inputrow">
-                <input type="text" id="parrot-chat-input" placeholder="سؤالت را از طوطی بپرس…" autocomplete="off">
+                <input type="text" id="parrot-chat-input" placeholder="سؤالت را از طوطی بپرس…" autocomplete="off" aria-label="سؤال از طوطی دانا">
                 <button type="button" class="parrot-chat__mic" id="parrot-chat-mic" title="با میکروفون بپرس">🎤</button>
                 <button type="button" class="parrot-chat__send" id="parrot-chat-send" title="بفرست">➤</button>
             </div>
@@ -996,10 +998,7 @@
                     else document.querySelector(`.menu-btn[data-page="${p}"]`)?.click();
                 });
             });
-            if (speakOn && res.audio) {
-                window.LiveGemini.stopAudio();
-                try { new Audio(`data:audio/wav;base64,${res.audio}`).play(); } catch (_) { window.LiveGemini.speak(res.text); }
-            } else if (speakOn) {
+            if (speakOn) {
                 window.LiveGemini.speak(res.text);
             }
             if (res.source === 'ai' && typeof Hoosha !== 'undefined') Hoosha.happy(900);
@@ -1018,6 +1017,8 @@
         ensure();
         chatOpen = true;
         if (opts && opts.live) setLiveMode(true);
+        chat.inert = false;
+        chat.removeAttribute('aria-hidden');
         chat.classList.add('parrot-chat--open');
         /* راند ۱۴: هنگام باز بودن چت، برچسب دعوت مخفی شود */
         if (host) host.classList.add('hoosha--chatting');
@@ -1074,6 +1075,8 @@
         if (!chat) return;
         chatOpen = false;
         chat.classList.remove('parrot-chat--open');
+        chat.setAttribute('aria-hidden', 'true');
+        chat.inert = true;
         /* راند ۱۴: برچسب دعوت دوباره ظاهر شود */
         if (host) host.classList.remove('hoosha--chatting');
     }

@@ -85,79 +85,58 @@
         } catch { return null; }
     }
 
-    let currentTtsAudio = new Audio();
-    let currentTtsUrl = null;
+    /* راند ۳: سرور صوت ابری ندارد — /api/ai/tts متن نرمال‌شدهٔ فارسی را با
+       {use_browser_tts:true, lang:'fa-IR', text} برمی‌گرداند و خواندن با
+       speechSynthesis مرورگر انجام می‌شود. */
     let currentTtsAbort = null;
-    const _ttsBlobCache = new Map();
 
     function stopCurrentAudio() {
         if (currentTtsAbort) {
             try { currentTtsAbort.abort(); } catch {}
             currentTtsAbort = null;
         }
-        try { currentTtsAudio.pause(); currentTtsAudio.currentTime = 0; } catch {}
-        if (currentTtsUrl && !Array.from(_ttsBlobCache.values()).includes(currentTtsUrl)) {
-            try { URL.revokeObjectURL(currentTtsUrl); } catch {}
-        }
-        currentTtsUrl = null;
         try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch {}
+    }
+
+    function speakWithBrowser(text, lang) {
+        if (!('speechSynthesis' in window) || !text) return false;
+        try {
+            const faVoice = pickPersianVoice();
+            if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+            const u = new SpeechSynthesisUtterance(text);
+            if (faVoice) u.voice = faVoice;
+            u.lang = lang || (faVoice && faVoice.lang) || 'fa-IR';
+            u.rate = 1.0;
+            window.speechSynthesis.speak(u);
+            return true;
+        } catch { return false; }
     }
 
     async function speakPersian(text) {
         if (!speakReply || !text) return;
-        const clean = text.replace(/[*#`$\\{}]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600);
+        const clean = String(text).replace(/[*#`$\\{}]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600);
         if (!clean) return;
         stopCurrentAudio();
-
-        const cachedUrl = _ttsBlobCache.get(clean);
-        if (cachedUrl) {
-            currentTtsUrl = cachedUrl;
-            currentTtsAudio.src = cachedUrl;
-            try { await currentTtsAudio.play(); return; } catch {}
-        }
-
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         currentTtsAbort = ctrl;
         try {
             const res = await fetch('/api/ai/tts', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
                 signal: ctrl ? ctrl.signal : undefined,
-                body: JSON.stringify({ text: clean, voice: 'fa-IR-DilaraNeural' }),
+                body: JSON.stringify({ text: clean }),
             });
-            if (res.ok) {
-                const blob = await res.blob();
-                if (blob && blob.size > 200) {
-                    const url = URL.createObjectURL(blob);
-                    if (_ttsBlobCache.size >= 40) {
-                        const firstKey = _ttsBlobCache.keys().next().value;
-                        const oldUrl = _ttsBlobCache.get(firstKey);
-                        _ttsBlobCache.delete(firstKey);
-                        try { URL.revokeObjectURL(oldUrl); } catch {}
-                    }
-                    _ttsBlobCache.set(clean, url);
-                    currentTtsUrl = url;
-                    currentTtsAudio.src = url;
-                    await currentTtsAudio.play();
-                    return;
-                }
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data && data.use_browser_tts) {
+                speakWithBrowser(String(data.text || clean), data.lang || 'fa-IR');
+                return;
             }
         } catch (err) {
             if (err && err.name === 'AbortError') return;
         }
-
-        // فقط اگر مرورگر صدای واقعی فارسی داشته باشد از speechSynthesis استفاده کن (نه صدای رباتیک انگلیسی)
-        if (!('speechSynthesis' in window)) return;
-        try {
-            const faVoice = pickPersianVoice();
-            if (!faVoice) return;
-            if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-            const u = new SpeechSynthesisUtterance(clean);
-            u.voice = faVoice;
-            u.lang = faVoice.lang || 'fa-IR';
-            u.rate = 1.0;
-            window.speechSynthesis.speak(u);
-        } catch {}
+        /* سرور در دسترس نبود — همان متن را مستقیم با صدای مرورگر بخوان */
+        speakWithBrowser(clean, 'fa-IR');
     }
     window.speakPersianText = speakPersian;
 
@@ -460,6 +439,12 @@
             body: JSON.stringify({ ...info, message: q, image_base64, history: hist.slice(-6) }),
         });
         const data = await res.json().catch(() => ({}));
+        if (res.status === 403 && data.exam_locked) {
+            const msg = (typeof window.showExamLockNotice === 'function')
+                ? window.showExamLockNotice()
+                : 'آزمون در جریان است؛ اول آزمون را تمام یا خارج شو';
+            return { text: msg, cards: [], exam_locked: true, model: '', source: 'exam_locked' };
+        }
         const rawReply = data.reply || data.error || 'پاسخی دریافت نشد.';
         const parsed = runTagCommands(rawReply);
         hist.push({ role: 'user', content: q }, { role: 'assistant', content: parsed.text });
@@ -467,7 +452,6 @@
         return {
             text: parsed.text,
             cards: parsed.cards,
-            audio: data.audio_wav_b64 || '',
             model: data.model || '',
             source: data.source || '',
         };

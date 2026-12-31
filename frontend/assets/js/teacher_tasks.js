@@ -126,7 +126,17 @@
                         <div style="font-size:2.4rem">📚</div>
                         <h3>فعلاً تکلیف جدیدی برای پایهٔ ${esc(String(data.grade || 'شما').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d]))} ثبت نشده است</h3>
                         <p>می‌توانی از «مسیر یادگیری» یا «اثبات‌ها» به تمرین ادامه بدهی!</p>
+                        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+                            <button type="button" class="tt-btn" data-tt-goto="learn" style="min-height:44px">🚀 رفتن به مسیر یادگیری</button>
+                            <button type="button" class="tt-btn" data-tt-goto="proofs" style="min-height:44px">📐 رفتن به اثبات‌ها</button>
+                            <button type="button" class="tt-btn" data-tt-goto="myplanner" style="min-height:44px">📅 ساخت تسک شخصی</button>
+                        </div>
                     </div>`;
+                root.querySelectorAll('[data-tt-goto]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        if (typeof window.navigateToPage === 'function') window.navigateToPage(btn.dataset.ttGoto);
+                    });
+                });
                 return;
             }
             root.innerHTML = `<div class="tt-grid">${tasks.map(renderStudentTaskCard).join('')}</div>`;

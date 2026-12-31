@@ -807,38 +807,26 @@
         const globalBadge = globalChatEnabled
             ? '<span class="ch-users__global-status ch-users__global-status--on">چت سراسری: فعال</span>'
             : '<span class="ch-users__global-status ch-users__global-status--off">چت سراسری: غیرفعال</span>';
-        /* راند ۱۷: کارت تنظیمات هوش مصنوعی — فقط کلید API قابل تغییر است؛
-           پایه و مدل ثابت‌اند و تغییر کلید بلافاصله برای همهٔ کاربران اعمال می‌شود */
+        /* راند ۳: وضعیت هوش مصنوعی فقط خواندنی است — مدل ثابت
+           gemini-3.5-flash-lite و کلید فقط از محیط سرور (GEMINI_API_KEY). */
         const aiCard = `
             <div class="ch-ai-card" id="ch-ai-card">
                 <div class="ch-ai-card__head">
-                    <span class="ch-ai-card__title">🤖 هوش مصنوعی — RunInfra</span>
+                    <span class="ch-ai-card__title">🤖 وضعیت هوش مصنوعی</span>
                     <span class="ch-ai-card__badge" id="ch-ai-badge">…</span>
                 </div>
                 <div class="ch-ai-card__grid">
                     <div class="ch-ai-card__field">
-                        <label>کلید API (فعلی)</label>
-                        <div class="ch-ai-card__key" id="ch-ai-key-current">—</div>
-                    </div>
-                    <div class="ch-ai-card__field">
-                        <label>پایه (ثابت)</label>
-                        <div class="ch-ai-card__fixed" id="ch-ai-base">—</div>
-                    </div>
-                    <div class="ch-ai-card__field">
                         <label>مدل (ثابت)</label>
-                        <div class="ch-ai-card__fixed" id="ch-ai-model">—</div>
+                        <div class="ch-ai-card__fixed" id="ch-ai-model" dir="ltr">gemini-3.5-flash-lite</div>
                     </div>
-                    <div class="ch-ai-card__field ch-ai-card__field--wide">
-                        <label>کلید جدید (برای همهٔ کاربران)</label>
-                        <div class="ch-ai-card__inputrow">
-                            <input type="password" id="ch-ai-key-input" placeholder="کلید API جدید را وارد کنید…" autocomplete="off">
-                            <button type="button" class="ch-ai-card__eye" id="ch-ai-key-eye" title="نمایش/مخفی">👁</button>
-                            <button type="button" class="ch-ai-card__save" id="ch-ai-key-save">💾 ذخیره برای همه</button>
-                            <button type="button" class="ch-ai-card__reset" id="ch-ai-key-reset">↩ بازگشت به پیش‌فرض</button>
-                        </div>
-                        <p class="ch-ai-card__note">کلید قبل از ذخیره به‌صورت زنده تست می‌شود؛ بعد از ذخیره، همهٔ کاربران بلافاصله از کلید جدید استفاده می‌کنند. هیچ چیز دیگری (پایه، مدل و…) تغییر نمی‌کند.</p>
+                    <div class="ch-ai-card__field">
+                        <label>وضعیت کلید</label>
+                        <div class="ch-ai-card__fixed" id="ch-ai-key-status">در حال بررسی…</div>
                     </div>
                 </div>
+                <p class="ch-ai-card__note">کلید فقط از محیط سرور (<span dir="ltr">GEMINI_API_KEY</span>) خوانده می‌شود و از این پنل قابل ثبت یا تغییر نیست؛ برای تعویض آن متغیر محیطی سرور را عوض و سرویس را ری‌استارت کنید.</p>
+                <button type="button" class="ch-users__btn" id="ch-ai-refresh" style="min-height:40px">🔄 بررسی دوبارهٔ وضعیت</button>
             </div>`;
         const syncToolbar = `
             <div class="ch-users__sync-panel">
@@ -862,16 +850,12 @@
             if (u.access_blocked) flags.push('<span class="ch-users__flag ch-users__flag--block">🚫 اپ</span>');
             else if (u.chat_blocked) flags.push('<span class="ch-users__flag ch-users__flag--chat">🚫 چت</span>');
             const usage = u.chat_usage || {};
-            const imgUsage = u.image_usage || {};
             const bonus = u.limit_bonus || {};
             const usageLine = usage.unlimited
                 ? 'چت: ∞'
                 : `۳س: ${faNum(usage.window_remaining ?? 0)}/${faNum(usage.window_max ?? 30)} · روز: ${faNum(usage.daily_remaining ?? 0)}/${faNum(usage.daily_max ?? 100)}`;
-            const imgLine = imgUsage.unlimited
-                ? ''
-                : ` · تصویر: ${faNum(imgUsage.image_daily_remaining ?? 0)}/${faNum(imgUsage.image_daily_max ?? 5)}`;
-            const bonusLine = (bonus.window || bonus.daily || bonus.image)
-                ? `<div class="ch-users__meta ch-users__meta--bonus">bonus: +${faNum(bonus.window || 0)} سه‌س · +${faNum(bonus.daily || 0)} روز · +${faNum(bonus.image || 0)} تصویر</div>`
+            const bonusLine = (bonus.window || bonus.daily)
+                ? `<div class="ch-users__meta ch-users__meta--bonus">bonus: +${faNum(bonus.window || 0)} سه‌س · +${faNum(bonus.daily || 0)} روز</div>`
                 : '';
             const atLimit = !usage.unlimited && (
                 (usage.window_remaining ?? 1) === 0 || (usage.daily_remaining ?? 1) === 0
@@ -889,7 +873,6 @@
                     `<div class="ch-users__actions">
                         <button type="button" class="ch-users__btn ch-users__btn--accent" data-user-action="limit_window_10" data-target="${u.id}">➕ +۱۰ سه‌س</button>
                         <button type="button" class="ch-users__btn ch-users__btn--accent" data-user-action="limit_daily_20" data-target="${u.id}">➕ +۲۰ روز</button>
-                        <button type="button" class="ch-users__btn ch-users__btn--accent" data-user-action="limit_image_3" data-target="${u.id}">➕ +۳ تصویر</button>
                         <button type="button" class="ch-users__btn" data-user-action="chat_block" data-target="${u.id}">🚫 قطع چت</button>
                         <button type="button" class="ch-users__btn" data-user-action="chat_unblock" data-target="${u.id}">✅ وصل چت</button>
                         <button type="button" class="ch-users__btn ch-users__btn--warn" data-user-action="block" data-target="${u.id}">⛔ قطع اپ</button>
@@ -901,100 +884,49 @@
         bindAdminAiCard();
     }
 
-    /* ── راند ۱۷: تنظیمات هوش مصنوعی در پنل ادمین ──
-       فقط کلید API قابل تغییر است؛ پایه و مدل ثابت‌اند. کلید جدید قبل از
-       ذخیره سمت سرور زنده تست می‌شود و سپس برای «همهٔ کاربران» اعمال می‌شود. */
+    /* ── راند ۳: وضعیت هوش مصنوعی در پنل ادمین (فقط خواندنی) ── */
     function bindAdminAiCard() {
-        const eye = document.getElementById('ch-ai-key-eye');
-        if (eye) {
-            eye.onclick = () => {
-                const inp = document.getElementById('ch-ai-key-input');
-                if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
-            };
-        }
-        const saveBtn = document.getElementById('ch-ai-key-save');
-        if (saveBtn) {
-            saveBtn.onclick = async () => {
-                const inp = document.getElementById('ch-ai-key-input');
-                const key = (inp?.value || '').trim();
-                if (!key) {
-                    if (typeof showAppAlert === 'function') showAppAlert('اول کلید جدید را وارد کنید.', 'کلید API', 'warning');
-                    return;
-                }
-                saveBtn.disabled = true;
-                saveBtn.textContent = '⏳ در حال تست و ذخیره…';
-                try {
-                    const userId = getUserId();
-                    const res = await fetch('/api/admin/ai-config', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ user_id: userId, action: 'set', api_key: key }),
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok || !data.success) throw new Error(data.error || 'ذخیرهٔ کلید ناموفق بود');
-                    if (inp) inp.value = '';
-                    if (typeof showAppAlert === 'function') showAppAlert(data.message || 'کلید برای همهٔ کاربران اعمال شد ✅', 'هوش مصنوعی', 'success');
-                    await loadAdminAiConfig();
-                } catch (err) {
-                    if (typeof showAppAlert === 'function') showAppAlert(err.message, 'خطا', 'error');
-                } finally {
-                    saveBtn.disabled = false;
-                    saveBtn.textContent = '💾 ذخیره برای همه';
+        const refreshBtn = document.getElementById('ch-ai-refresh');
+        if (refreshBtn) {
+            refreshBtn.onclick = async () => {
+                refreshBtn.disabled = true;
+                const old = refreshBtn.textContent;
+                refreshBtn.textContent = '⏳ در حال بررسی…';
+                await loadAdminAiConfig();
+                refreshBtn.disabled = false;
+                refreshBtn.textContent = old;
+                if (typeof showAppAlert === 'function') {
+                    showAppAlert('وضعیت هوش مصنوعی دوباره بررسی شد.', 'هوش مصنوعی', 'success');
                 }
             };
         }
-        const resetBtn = document.getElementById('ch-ai-key-reset');
-        if (resetBtn) {
-            resetBtn.onclick = async () => {
-                resetBtn.disabled = true;
-                try {
-                    const userId = getUserId();
-                    const res = await fetch('/api/admin/ai-config', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ user_id: userId, action: 'reset' }),
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok || !data.success) throw new Error(data.error || 'عملیات ناموفق بود');
-                    if (typeof showAppAlert === 'function') showAppAlert(data.message || 'به کلید پیش‌فرض برگشت.', 'هوش مصنوعی', 'success');
-                    await loadAdminAiConfig();
-                } catch (err) {
-                    if (typeof showAppAlert === 'function') showAppAlert(err.message, 'خطا', 'error');
-                } finally {
-                    resetBtn.disabled = false;
-                }
-            };
-        }
+        loadAdminAiConfig();
     }
 
     async function loadAdminAiConfig() {
-        const userId = getUserId();
-        if (!userId || !isAdminUser()) return;
+        if (!isAdminUser()) return;
         const badge = document.getElementById('ch-ai-badge');
-        const keyEl = document.getElementById('ch-ai-key-current');
-        const baseEl = document.getElementById('ch-ai-base');
+        const keyEl = document.getElementById('ch-ai-key-status');
         const modelEl = document.getElementById('ch-ai-model');
         try {
-            const res = await fetch(`/api/admin/ai-config?user_id=${userId}`, { cache: 'no-store' });
+            const res = await fetch('/api/admin/ai-config', { cache: 'no-store' });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok || !data.success) throw new Error(data.error || 'خطا در تنظیمات AI');
+            if (!res.ok || !data.success) throw new Error(data.error || 'خطا در وضعیت AI');
+            if (modelEl) modelEl.textContent = data.model || 'gemini-3.5-flash-lite';
             if (badge) {
-                if (data.has_custom_key) {
-                    badge.textContent = 'کلیدِ اختصاصی فعال';
-                    badge.className = 'ch-ai-card__badge ch-ai-card__badge--custom';
-                } else {
-                    badge.textContent = data.key_source === 'env' ? 'کلید از محیط سرور' : 'کلیدِ پیش‌فرضِ برنامه';
-                    badge.className = 'ch-ai-card__badge ch-ai-card__badge--default';
-                }
+                badge.textContent = data.configured ? '✅ کلید تنظیم شده' : '⚠️ کلید تنظیم نشده';
+                badge.className = 'ch-ai-card__badge ' + (data.configured
+                    ? 'ch-ai-card__badge--custom' : 'ch-ai-card__badge--default');
             }
-            if (keyEl) keyEl.textContent = data.masked_key || '—';
-            if (baseEl) baseEl.textContent = data.api_base || '—';
-            if (modelEl) modelEl.textContent = data.model || '—';
+            if (keyEl) keyEl.textContent = data.configured
+                ? 'از محیط سرور (GEMINI_API_KEY) خوانده می‌شود'
+                : 'تنظیم نشده — GEMINI_API_KEY روی سرور ست شود';
         } catch (err) {
             if (badge) {
-                badge.textContent = 'خطا در بارگذاری';
+                badge.textContent = 'خطا در بارگذاری وضعیت';
                 badge.className = 'ch-ai-card__badge ch-ai-card__badge--default';
             }
+            if (keyEl) keyEl.textContent = 'نامشخص — دوباره بررسی کنید';
         }
     }
 
@@ -1459,13 +1391,25 @@
             }
         });
 
-        document.getElementById('challenge-lb-refresh')?.addEventListener('click', async () => {
+        document.getElementById('challenge-lb-refresh')?.addEventListener('click', async (ev) => {
+            const btn = ev.currentTarget;
+            const old = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '⏳';
+            btn.setAttribute('aria-label', 'در حال تازه‌سازی لیدربورد');
             try {
                 const lb = await fetchLeaderboard(20);
                 renderFullLeaderboard(lb);
                 await refreshSidebarLeaderboard();
+                btn.textContent = '✅';
+                setTimeout(() => { btn.textContent = old; }, 1200);
+                if (typeof showAppAlert === 'function') showAppAlert('لیدربورد تازه شد ✅', 'لیدربورد', 'success');
             } catch (err) {
+                btn.textContent = old;
                 if (typeof showAppAlert === 'function') showAppAlert(err.message, 'خطا', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.setAttribute('aria-label', 'تازه‌سازی لیدربورد');
             }
         });
 

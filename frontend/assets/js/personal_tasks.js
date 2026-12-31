@@ -340,7 +340,7 @@
                         <span class="pt-sep-note">کاملاً مجزا از تکالیف معلم</span>
                     </div>
                     <div class="pt-ai-form">
-                        <input type="text" id="pt-ai-goal" placeholder="مثلاً: می‌خوام فصل ۳ هندسه هشتم و قضیهٔ فیثاغورس رو جمع‌بندی کنم…">
+                        <input type="text" id="pt-ai-goal" aria-label="هدف مطالعه برای ساخت برنامه با هوش مصنوعی" placeholder="مثلاً: می‌خوام فصل ۳ هندسه هشتم و قضیهٔ فیثاغورس رو جمع‌بندی کنم…">
                         <select id="pt-ai-grade" aria-label="پایه">
                             <option value="7" ${userGrade === '7' ? 'selected' : ''}>پایه هفتم</option>
                             <option value="8" ${userGrade === '8' ? 'selected' : ''}>پایه هشتم</option>
@@ -362,9 +362,9 @@
                         <h3>➕ افزودن سریع تسک دستی</h3>
                     </div>
                     <form id="pt-manual-form" class="pt-manual-form">
-                        <input type="text" id="pt-m-title" required placeholder="عنوان تسک شخصی شما (مثلاً: حل ۱۰ تمرین معادله خطی)">
-                        <input type="number" id="pt-m-min" min="5" max="180" value="25" title="دقیقه هر پومودورو" placeholder="دقیقه">
-                        <input type="number" id="pt-m-est" min="1" max="12" value="1" title="تعداد دور پومودورو" placeholder="تعداد دور">
+                        <input type="text" id="pt-m-title" required aria-label="عنوان تسک شخصی" placeholder="عنوان تسک شخصی شما (مثلاً: حل ۱۰ تمرین معادله خطی)">
+                        <input type="number" id="pt-m-min" min="5" max="180" value="25" title="دقیقه هر پومودورو" aria-label="دقیقه هر پومودورو" placeholder="دقیقه">
+                        <input type="number" id="pt-m-est" min="1" max="12" value="1" title="تعداد دور پومودورو" aria-label="تعداد دور پومودورو" placeholder="تعداد دور">
                         <select id="pt-m-prio" aria-label="اولویت">
                             <option value="high">اولویت بالا</option>
                             <option value="normal" selected>معمولی</option>

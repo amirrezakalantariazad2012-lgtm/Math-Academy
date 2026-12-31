@@ -39,8 +39,11 @@
             { headers: { 'Content-Type': 'application/json' } }, opts || {}));
         var data = await res.json().catch(function () { return {}; });
         if (!res.ok) {
-            var err = new Error(data.error || 'خطای شبکه');
+            var err = new Error(data.exam_locked
+                ? 'آزمون در جریان است؛ اول آزمون را تمام یا خارج شو'
+                : (data.error || 'خطای شبکه'));
             err.status = res.status;
+            err.exam_locked = !!data.exam_locked;
             throw err;
         }
         return data;
@@ -87,14 +90,24 @@
             esc(msg || 'در حال بارگذاری…') + '</p></div>');
     }
     function errorBox(err) {
-        var msg = err && err.status === 401
-            ? 'برای مرور و دفتر اشتباه‌ها اول وارد حسابت شو.'
-            : (err && err.message) || 'خطایی پیش آمد.';
-        shell('<div class="rv-empty"><div class="rv-empty__icon">⚠️</div><p>' +
+        var locked = !!(err && err.exam_locked);
+        var msg = locked
+            ? 'آزمون در جریان است؛ اول آزمون را تمام یا خارج شو'
+            : err && err.status === 401
+                ? 'برای مرور و دفتر اشتباه‌ها اول وارد حسابت شو.'
+                : (err && err.message) || 'خطایی پیش آمد.';
+        shell('<div class="rv-empty"><div class="rv-empty__icon">' + (locked ? '🔒' : '⚠️') + '</div><p>' +
             esc(msg) + '</p>' +
-            '<button type="button" class="rv-btn rv-btn--primary" id="rv-retry">تلاش دوباره</button></div>');
+            (locked
+                ? '<button type="button" class="rv-btn rv-btn--primary" id="rv-exam-back">بازگشت به آزمون</button>'
+                : '<button type="button" class="rv-btn rv-btn--primary" id="rv-retry">تلاش دوباره</button>') +
+            '</div>');
         var b = root.querySelector('#rv-retry');
         if (b) b.addEventListener('click', load);
+        var back = root.querySelector('#rv-exam-back');
+        if (back) back.addEventListener('click', function () {
+            if (typeof window.navigateToPage === 'function') window.navigateToPage('quiz');
+        });
     }
 
     /* ───────── مرور امروز ───────── */

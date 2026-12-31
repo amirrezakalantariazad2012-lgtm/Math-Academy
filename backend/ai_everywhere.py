@@ -3,7 +3,7 @@
 ═══════════════════════════════════════════════════════════════════
 
 هدف: هر صفحهٔ برنامه یک قابلیت هوشمندِ واقعی داشته باشد — نه شعار.
-همهٔ مسیرها روی زیرساخت موجود (chat_ai._ai_chat / RunInfra) سوارند و
+همهٔ مسیرها روی زیرساخت موجود (chat_ai._ai_chat → gemini_api) سوارند و
 همان قرارداد پروژه را رعایت می‌کنند:
 
   • نشست الزامی (کاربر واردشده) — مهمان → ۴۰۱ با پیام فارسی
@@ -151,7 +151,7 @@ def _ai_text(system_prompt: str, user_msg: str, *, effort: str = "low") -> str |
         try:
             from backend.chat_ai import _ai_chat
             text, err, _model = _ai_chat(
-                messages, reasoning_effort=effort,
+                messages, reasoning_effort=effort, feature="explain",
                 timeout=_SERVER_DEADLINE_SEC, retries=1,
                 max_tokens=1200,  # راند ۴۰: کارت‌های محیطی پاسخ کوتاه می‌خواهند
             )
@@ -693,7 +693,7 @@ def ai_check_answer():
     if letter not in ("الف", "ب", "ج", "د", "الف)", "ب)", "ج)", "د)"):
         letter = ""
     try:
-        from backend.chat_ai import _ai_chat, _runinfra_headers  # noqa: F401 — فقط بررسی پیکربندی
+        from backend.chat_ai import _ai_chat  # noqa: F401 — فقط بررسی پیکربندی
         from backend.chat_ai import get_chat_config
         if not get_chat_config()["configured"]:
             return jsonify({
@@ -721,7 +721,7 @@ def ai_check_answer():
         text, cerr, _model = _ai_chat(
             [{"role": "system", "content": _MYQ_SYSTEM},
              {"role": "user", "content": user_content}],
-            reasoning_effort="low",
+            reasoning_effort="medium", feature="vision",
             timeout=40, retries=1,  # راند ۳۹: vision کندتر است — کلاینت ۴۵ ثانیه صبر می‌کند
         )
     except Exception:
@@ -958,7 +958,7 @@ def _admin_stats() -> dict:
         conn = get_db()
         try:
             for table, label in (("users", "کاربران"), ("conversations", "گفتگوها"),
-                                 ("chat_messages", "پیام‌های چت"), ("chat_images", "تصاویر تولیدشده")):
+                                 ("chat_messages", "پیام‌های چت")):
                 try:
                     row = conn.execute(f"SELECT COUNT(*) AS c FROM {table}").fetchone()
                     stats[label] = int(row["c"]) if row else 0

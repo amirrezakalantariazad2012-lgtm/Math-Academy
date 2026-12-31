@@ -738,7 +738,7 @@ def generate_questions_with_ai(
         result_q.put(_ai_chat([
             {"role": "system", "content": system},
             {"role": "user", "content": user_msg},
-        ]))
+        ], feature="quiz_gen", reasoning_effort="medium", max_tokens=1500))
 
     threading.Thread(target=_run_ai, daemon=True).start()
     try:
