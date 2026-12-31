@@ -2,7 +2,7 @@
 
 Login/register mint a random token (secrets.token_urlsafe), persist ONLY its
 SHA-256 digest in the `auth_sessions` table and hand it to the client as an
-HttpOnly + SameSite=Strict cookie.  A before_request guard in backend/app.py
+HttpOnly + SameSite=Lax cookie.  A before_request guard in backend/app.py
 then resolves the caller identity from that cookie instead of trusting the
 client-supplied `user_id`.
 
@@ -21,7 +21,12 @@ from flask import g, request
 logger = logging.getLogger(__name__)
 
 COOKIE_NAME = "mathapp_session"
-SESSION_TTL_DAYS = 30
+SESSION_TTL_DAYS = max(1, int(os.getenv("SESSION_TTL_DAYS", "30") or 30))
+# R5: a stolen cookie must not stay useful forever just because the
+# absolute expiry is far away — kill sessions idle this long (0 = off).
+SESSION_IDLE_DAYS = max(0, int(os.getenv("SESSION_IDLE_DAYS", "14") or 0))
+# R5: bound concurrent sessions per account (oldest pruned on login).
+MAX_SESSIONS_PER_USER = max(1, int(os.getenv("MAX_SESSIONS_PER_USER", "10") or 10))
 _RENEW_THROTTLE_SEC = 60
 
 
@@ -84,25 +89,47 @@ def create_session(user_id: int) -> str:
                 (request.remote_addr or "") if request else "",
             ),
         )
+        # R5: prune oldest sessions beyond the per-user cap.
+        try:
+            rows = conn.execute(
+                "SELECT id FROM auth_sessions WHERE user_id = %s "
+                "ORDER BY created_at DESC, id DESC",
+                (int(user_id),),
+            ).fetchall()
+            for extra in rows[MAX_SESSIONS_PER_USER:]:
+                conn.execute(
+                    "DELETE FROM auth_sessions WHERE id = %s", (int(extra["id"]),)
+                )
+        except Exception:
+            logger.debug("session cap prune skipped", exc_info=True)
         conn.commit()
     finally:
         conn.close()
     return token
 
 
-def set_session_cookie(response, token: str):
-    """Attach the session cookie (Secure only on https so http desktop works)."""
+def _cookie_secure() -> bool:
     # COOKIE_SECURE=1 forces Secure (production behind TLS-terminating proxy
     # that does not forward X-Forwarded-Proto); =0 disables for local http.
+    # X-Forwarded-Proto is only trusted from a loopback proxy peer (R5):
+    # a direct client must not be able to flip cookie flags by header.
     _env_secure = os.getenv("COOKIE_SECURE", "").strip().lower()
     if _env_secure in ("1", "true", "yes"):
-        secure = True
-    elif _env_secure in ("0", "false", "no"):
-        secure = False
-    else:
-        secure = bool(request and request.is_secure) or (
-            request and request.headers.get("X-Forwarded-Proto", "") == "https"
-        )
+        return True
+    if _env_secure in ("0", "false", "no"):
+        return False
+    if not request:
+        return False
+    if request.is_secure:
+        return True
+    return (request.remote_addr or "") in ("127.0.0.1", "::1", "") and (
+        request.headers.get("X-Forwarded-Proto", "") == "https"
+    )
+
+
+def set_session_cookie(response, token: str):
+    """Attach the session cookie (Secure only on https so http desktop works)."""
+    secure = _cookie_secure()
     response.set_cookie(
         COOKIE_NAME,
         token,
@@ -116,7 +143,11 @@ def set_session_cookie(response, token: str):
 
 
 def clear_session_cookie(response):
-    response.delete_cookie(COOKIE_NAME, path="/")
+    # Match the attributes used when setting, so browsers reliably drop it.
+    response.delete_cookie(
+        COOKIE_NAME, path="/", httponly=True, samesite="Lax",
+        secure=_cookie_secure(),
+    )
     return response
 
 
@@ -186,6 +217,17 @@ def resolve_session() -> int | None:
         destroy_session(token)
         return _remember(None)
 
+    if SESSION_IDLE_DAYS:
+        try:
+            last_raw = str(row.get("last_seen_at") or "")
+            last_seen = datetime.fromisoformat(last_raw)
+            if last_seen.tzinfo is not None:
+                last_seen = last_seen.astimezone(timezone.utc).replace(tzinfo=None)
+            if (_utcnow() - last_seen) > timedelta(days=SESSION_IDLE_DAYS):
+                destroy_session(token)
+                return _remember(None)
+        except (ValueError, TypeError):
+            pass  # unparseable last_seen: absolute expiry still applies
     _touch_last_seen(row)
     return _remember(int(row["user_id"]))
 

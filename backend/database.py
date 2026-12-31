@@ -953,6 +953,23 @@ def init_db():
         # بدون این مهاجرت، فهرست پیام‌ها روی دیتابیس تازه/قدیمی ۵۰۰ می‌داد.
         _ensure_column_exists(conn, "chat_messages", "attachment", "TEXT")
         _ensure_column_exists(conn, "chat_messages", "meta_json", "TEXT")
+        # راند ۵: ساخت تصویر چت — کانتکست معلق + جدول سهمیهٔ روزانهٔ هر
+        # دستگاه (مهاجرت افزایشی؛ جزئیات در backend/chat_image_limits.py)
+        _ensure_column_exists(conn, "chat_conversations", "pending_image_context", "TEXT")
+        conn.execute(f"""
+        CREATE TABLE IF NOT EXISTS chat_image_log(
+            id {serial_pk},
+            device_id TEXT NOT NULL,
+            user_id INTEGER,
+            model TEXT NOT NULL,
+            day TEXT,
+            created_at TEXT
+        )
+        """)
+        _ensure_column_exists(conn, "chat_image_log", "day", "TEXT")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_chat_image_log_device_day "
+            "ON chat_image_log(device_id, day)")
 
         conn.execute("CREATE INDEX IF NOT EXISTS idx_chat_conversations_user ON chat_conversations(user_id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_chat_messages_conversation ON chat_messages(conversation_id)")

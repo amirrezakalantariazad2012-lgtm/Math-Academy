@@ -1,133 +1,169 @@
 /* ═══════════════════════════════════════════════════════════════
-   سیستم تایپوگرافی چندفونتی فارسی (کاملاً محلی / Offline-first)
-   • Vazirmatn  → متن خواندنی، درس‌ها، توضیحات و چت (--font-body)
-   • Lalezar    → تیترهای اصلی، عنوان بازی‌ها، سکوی قهرمانی (--font-display)
-   • Sahel      → دکمه‌ها، ناوبری، بج‌ها، اعداد XP/تایمر و بازی‌ها (--font-ui)
-   • Samim      → بخش اثبات‌ها، قضایا، زندگی‌نامه دانشمندان (--font-editorial)
+   سیستم تایپوگرافی چندفونتی فارسی — راند ۵ (کاملاً محلی / Offline)
+   همهٔ فونت‌ها از Google Fonts دانلود، ساب‌ست (فارسی+لاتین) و در
+   همین مخزن میزبانی می‌شوند؛ هیچ لینک زنده‌ای به گوگل نیست
+   (در ایران فیلتر است). نگاشت نقش‌ها: docs/fonts.md
+   • Lalezar              → تیتر نمایشی اصلی h1/هیرو (--font-display)
+   • Noto Kufi Arabic     → تیتر بخش‌ها h2/h3 و عنوان کارت (--font-heading)
+   • Vazirmatn            → متن و رابط کاربری (--font-body / --font-ui)
+   • Noto Naskh Arabic    → خواندن درس، اثبات، دانشمندان (--font-reading)
+   • Noto Sans Arabic     → چت طوطی و معلم AI (--font-chat)
+   • IBM Plex Sans Arabic → پنل مدیریت (--font-admin)
+   • Rubik + Vazirmatn    → اعداد جدولی/آمار (--font-num)
+   • Sahel / Samim        → فقط سازگاری با ارجاع‌های مستقیم قدیمی
    ═══════════════════════════════════════════════════════════════ */
 
-@font-face {
-    font-family: 'Lalezar';
-    src: url('/assets/fonts/Lalezar-Regular.woff2') format('woff2');
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-}
+/* ── Vazirmatn — متن/UI ── */
+@font-face { font-family:'Vazirmatn'; src:url('/assets/fonts/Vazirmatn-Regular.woff2') format('woff2'); font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('/assets/fonts/Vazirmatn-Medium.woff2') format('woff2'); font-weight:500; font-style:normal; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('/assets/fonts/Vazirmatn-SemiBold.woff2') format('woff2'); font-weight:600; font-style:normal; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('/assets/fonts/Vazirmatn-Bold.woff2') format('woff2'); font-weight:700; font-style:normal; font-display:swap; }
+@font-face { font-family:'Vazirmatn'; src:url('/assets/fonts/Vazirmatn-Black.woff2') format('woff2'); font-weight:800 900; font-style:normal; font-display:swap; }
 
-@font-face {
-    font-family: 'Sahel';
-    src: url('/assets/fonts/Sahel-Regular.woff2') format('woff2');
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-}
-/* Sahel فقط Regular+Bold: وزن‌های ۶۰۰ تا ۹۰۰ به Bold نگاشت می‌شوند (۷۲KB کمتر) */
-@font-face {
-    font-family: 'Sahel';
-    src: url('/assets/fonts/Sahel-Bold.woff2') format('woff2');
-    font-weight: 600 900;
-    font-style: normal;
-    font-display: swap;
-}
+/* ── Lalezar — نمایشی ── */
+@font-face { font-family:'Lalezar'; src:url('/assets/fonts/Lalezar-Regular.woff2') format('woff2'); font-weight:400; font-style:normal; font-display:swap; }
 
-@font-face {
-    font-family: 'Samim';
-    src: url('/assets/fonts/Samim-Regular.woff2') format('woff2');
-    font-weight: 400 500;
-    font-style: normal;
-    font-display: swap;
-}
-@font-face {
-    font-family: 'Samim';
-    src: url('/assets/fonts/Samim-Bold.woff2') format('woff2');
-    font-weight: 600 900;
-    font-style: normal;
-    font-display: swap;
-}
+/* ── Noto Kufi Arabic — تیتر بخش ── */
+@font-face { font-family:'Noto Kufi Arabic'; src:url('/assets/fonts/NotoKufiArabic-Bold.woff2') format('woff2'); font-weight:700; font-style:normal; font-display:swap; }
+@font-face { font-family:'Noto Kufi Arabic'; src:url('/assets/fonts/NotoKufiArabic-ExtraBold.woff2') format('woff2'); font-weight:800 900; font-style:normal; font-display:swap; }
+
+/* ── Noto Naskh Arabic — خواندن درس ── */
+@font-face { font-family:'Noto Naskh Arabic'; src:url('/assets/fonts/NotoNaskhArabic-Regular.woff2') format('woff2'); font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:'Noto Naskh Arabic'; src:url('/assets/fonts/NotoNaskhArabic-SemiBold.woff2') format('woff2'); font-weight:500 600; font-style:normal; font-display:swap; }
+@font-face { font-family:'Noto Naskh Arabic'; src:url('/assets/fonts/NotoNaskhArabic-Bold.woff2') format('woff2'); font-weight:700 900; font-style:normal; font-display:swap; }
+
+/* ── Noto Sans Arabic — چت طوطی/AI ── */
+@font-face { font-family:'Noto Sans Arabic'; src:url('/assets/fonts/NotoSansArabic-Regular.woff2') format('woff2'); font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:'Noto Sans Arabic'; src:url('/assets/fonts/NotoSansArabic-Medium.woff2') format('woff2'); font-weight:500 600; font-style:normal; font-display:swap; }
+@font-face { font-family:'Noto Sans Arabic'; src:url('/assets/fonts/NotoSansArabic-Bold.woff2') format('woff2'); font-weight:700 900; font-style:normal; font-display:swap; }
+
+/* ── IBM Plex Sans Arabic — مدیریت ── */
+@font-face { font-family:'IBM Plex Sans Arabic'; src:url('/assets/fonts/IBMPlexSansArabic-Regular.woff2') format('woff2'); font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:'IBM Plex Sans Arabic'; src:url('/assets/fonts/IBMPlexSansArabic-SemiBold.woff2') format('woff2'); font-weight:500 600; font-style:normal; font-display:swap; }
+@font-face { font-family:'IBM Plex Sans Arabic'; src:url('/assets/fonts/IBMPlexSansArabic-Bold.woff2') format('woff2'); font-weight:700 900; font-style:normal; font-display:swap; }
+
+/* ── Rubik — ارقام لاتین جدولی ── */
+@font-face { font-family:'Rubik'; src:url('/assets/fonts/Rubik-Medium.woff2') format('woff2'); font-weight:400 500; font-style:normal; font-display:swap; }
+@font-face { font-family:'Rubik'; src:url('/assets/fonts/Rubik-Bold.woff2') format('woff2'); font-weight:600 900; font-style:normal; font-display:swap; }
+
+/* ── قدیمی‌ها: فقط برای ارجاع مستقیم در CSSهای دیگر ── */
+@font-face { font-family:'Sahel'; src:url('/assets/fonts/Sahel-Regular.woff2') format('woff2'); font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:'Sahel'; src:url('/assets/fonts/Sahel-Bold.woff2') format('woff2'); font-weight:600 900; font-style:normal; font-display:swap; }
+@font-face { font-family:'Samim'; src:url('/assets/fonts/Samim-Regular.woff2') format('woff2'); font-weight:400 500; font-style:normal; font-display:swap; }
+@font-face { font-family:'Samim'; src:url('/assets/fonts/Samim-Bold.woff2') format('woff2'); font-weight:600 900; font-style:normal; font-display:swap; }
 
 :root {
     --font-body: 'Vazirmatn', Tahoma, system-ui, sans-serif;
-    --font-display: 'Vazirmatn', Tahoma, sans-serif;
-    --font-ui: 'Vazirmatn', Tahoma, sans-serif;
-    --font-editorial: 'Vazirmatn', Tahoma, sans-serif;
+    --font-ui: 'Vazirmatn', Tahoma, system-ui, sans-serif;
+    --font-display: 'Lalezar', 'Vazirmatn', Tahoma, sans-serif;
+    --font-heading: 'Noto Kufi Arabic', 'Vazirmatn', Tahoma, sans-serif;
+    --font-reading: 'Noto Naskh Arabic', 'Vazirmatn', Tahoma, serif;
+    --font-editorial: var(--font-reading);
+    --font-chat: 'Noto Sans Arabic', 'Vazirmatn', Tahoma, sans-serif;
+    --font-admin: 'IBM Plex Sans Arabic', 'Vazirmatn', Tahoma, sans-serif;
+    --font-num: 'Rubik', 'Vazirmatn', Tahoma, sans-serif;
 }
 
-/* متن پایهٔ خواندنی */
-body {
-    font-family: var(--font-body);
-}
+body { font-family: var(--font-body); }
 
-/* تیترهای نمایشی و پرانرژی */
+/* ── تیتر نمایشی: Lalezar (تک‌وزن؛ line-height باز تا نقطه‌ها نبرند) ── */
 h1,
-.auth-card h1,
 .hero-title,
 .home-hero__title,
 .gh-hero__title,
-.gh-game__title,
-.league-podium__rank,
-.gg-over h3,
-.adm-brand h1,
-.brand-title,
 .learn-hero__title,
-.challenge-lb-head h3,
-.logo-title {
+.auth-card h1,
+.brand-title,
+.logo-title,
+.topbar-brand__title,
+.duo-complete__title,
+.league-podium__rank {
     font-family: var(--font-display) !important;
-    font-weight: 800 !important;
+    font-weight: 400 !important;
     letter-spacing: 0;
+    line-height: 1.55;
 }
 
-/* رابط کاربری، دکمه‌ها، ناوبری، بج‌ها و شمارنده‌ها */
-button,
-.auth-card button,
-.auth-card input,
-.auth-card .subtitle,
-.menu-btn,
-.adm-tab,
-.soc-tab,
-.tt-btn,
-.gg-btn,
-.gg-hud__val,
-.gg-hud__lbl,
-.user-xp-badge,
-.hud-pill,
-.pomo-card__time,
-.pomo-mini-pill,
-.adm-stat .num,
-.adm-stat .lbl,
-.league-podium__xp,
-.league-podium__name,
-.zone-label,
-.gh-card__title,
-.gh-card__tag,
-.gh-card__best,
-.quiz-option-prefix {
+/* ── تیتر بخش/کارت: کوفی ── */
+h2, h3,
+.card .card-title,
+.home-grade-title,
+.home-quick-access-title,
+.ds-card__title,
+.duo-section-title,
+.chapter-nav-modal__title,
+.app-notify-title,
+.gg-over h3,
+.gh-game__title,
+.challenge-lb-head h3,
+#welcome-text {
+    font-family: var(--font-heading);
+    font-weight: 800;
+    letter-spacing: 0;
+    line-height: 1.7;
+}
+
+/* ── UI: دکمه، ناوبری، ورودی، بج ── */
+button, input, textarea, select,
+.menu-btn, .icon-btn, .mnav-tab,
+.page-badge, .learn-grade-badge, .duo-badge,
+.quiz-option-prefix, .zone-label {
     font-family: var(--font-ui);
 }
 
-/* بخش اثبات‌ها، قضایا، نقل‌قول کتاب درسی و دانشمندان */
-#proofs-section,
-.proof-card,
-.proof-theorem,
-.proof-statement,
-.proof-given,
-.proof-goal,
-.proof-step__statement,
-.mathlab-theorem,
-.mathlab-given,
-.mathlab-goal,
-.scientist-card,
-.scientist-bio {
-    font-family: var(--font-editorial);
+/* ── خواندن درس و متن‌های بلند: نسخ با فاصلهٔ خط سخاوتمندانه ── */
+.duo-player__body,
+.ds-card__body,
+.tb-reader, .tb-section,
+#proofs-section, .proof-card, .proof-theorem, .proof-statement,
+.proof-given, .proof-goal, .proof-step__statement,
+.mathlab-theorem, .mathlab-given, .mathlab-goal,
+.scientist-card, .scientist-bio,
+.lesson-body, .lesson-text, .textbook-body {
+    font-family: var(--font-reading);
+    line-height: 2.05;
+}
+/* دکمه/ورودی داخل پلیر درس UI می‌ماند، نه نسخ */
+.duo-player__body button,
+.duo-player__body input,
+.duo-player__body textarea,
+.duo-player__body select,
+.duo-player__body .duo-option,
+.duo-player__body .duo-btn {
+    font-family: var(--font-ui);
+    line-height: 1.8;
 }
 
-/* محافظت کامل از رندر ریاضی و کد */
-.katex,
-.katex * {
+/* ── چت طوطی و معلم AI ── */
+.parrot-chat, .parrot-chat input, .parrot-chat button,
+.hoosha-bubble,
+.chat-msg__bubble, .chat-msg__name,
+.duo-tutor-card, .live-ai-card {
+    font-family: var(--font-chat);
+    line-height: 1.95;
+}
+
+/* ── پنل مدیریت ── */
+.adm-root, .adm-root button, .adm-root input,
+.adm-root textarea, .adm-root select, .adm-toast {
+    font-family: var(--font-admin);
+}
+
+/* ── اعداد و آمار: جدولی تا ستون‌ها نلرزند ── */
+.hud-chip__value, .hud-level,
+.user-xp-badge, .learn-stat, .duo-node__xp,
+.gg-hud__val, .pomo-card__time, .pomo-mini-pill,
+.adm-stat .num, .league-podium__xp,
+.about-stat__val, .ds-step__num,
+table td, table th {
+    font-family: var(--font-num);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── محافظت از رندر ریاضی و کد ── */
+.katex, .katex * {
     font-family: KaTeX_Main, 'Times New Roman', serif !important;
 }
-code,
-pre,
-kbd,
-samp {
+code, pre, kbd, samp {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
 }

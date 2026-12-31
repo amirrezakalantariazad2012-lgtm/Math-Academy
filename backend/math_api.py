@@ -143,6 +143,13 @@ def compute():
         p = {}
     # هویت از نشست سرور — user_id کلاینت هرگز مبنای پایه/سطح دسترسی نیست (و هرگز ۵۰۰ نمی‌دهد)
     user_id = _request_user_id(data)
+    # R5: public + sympy parsing = CPU surface; bound per account/IP.
+    from backend.rate_limit import client_ip, rate_limited
+
+    if rate_limited(f"math:u{user_id}" if user_id else f"math:ip{client_ip()}",
+                    180 if user_id else 60, 60):
+        return jsonify({"ok": False, "error": "درخواست‌ها زیاد شد؛ کمی صبر کن.",
+                        "rate_limited": True}), 429
     use_ai = bool(data.get("use_ai"))
 
     # ═══ راند ۳۷: گیت پایهٔ سرورمحور — ابزار اختصاصی هر پایه فقط برای همان پایه ═══

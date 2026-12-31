@@ -130,6 +130,27 @@ HINT4_GENERIC = {
 }
 
 
+def _ai_text_ok(text: str) -> str | None:
+    """متن AI قابل نمایش یا None: فارسی تمیز + بدون برابری قطعاً غلط."""
+    if not text or not str(text).strip():
+        return None
+    try:
+        from backend.persian_guard import (
+            extract_final_persian_answer, looks_english, looks_foreign_start)
+        out = (extract_final_persian_answer(text) or "").strip()
+        if not out or looks_english(out) or looks_foreign_start(out):
+            return None
+    except Exception:
+        out = str(text).strip()
+    try:
+        from backend.ai_tutor import _steps_have_false_equality
+        if _steps_have_false_equality([out]):
+            return None
+    except Exception:
+        pass
+    return out
+
+
 def _pick(items: list[str], idx: int) -> str:
     """انتخاب قطعی از لیست بر اساس index (تکراری اگر idx > len)."""
     if not items:
@@ -178,8 +199,8 @@ def hint_2(question: dict, concept: str | None = None,
     qt = _classify_question_type(question)
     template = _pick(HINT2_TEMPLATES.get(qt) or HINT2_TEMPLATES["default"],
                     attempt_number - 1)
-    # پر کردن {concept} در template اگر concept داریم
-    msg = template.replace("{concept}", concept) if concept and "{concept}" in template else template
+    # {concept} هرگز خام به دانش‌آموز نمی‌رسد؛ بدون مفهوم، عبارت عمومی
+    msg = template.replace("{concept}", concept or "مفهوم اصلی این سؤال")
     return {
         "level": 2,
         "kind": "direction",
@@ -272,11 +293,12 @@ def hint_4(question: dict, *, concept: str | None = None,
                 reasoning_effort="low", feature="hint", cache_ttl=1800,
                 max_tokens=700,  # راند ۴۰: هینتِ یک‌قدمی کوچک است
             )
-            if not err and text and not looks_english(text):
+            clean = _ai_text_ok(text) if not err else None
+            if clean:
                 return {
                     "level": 4,
                     "kind": "next_step",
-                    "message": text.strip(),
+                    "message": clean,
                     "uses_ai": True,
                     "concept": concept,
                     "source": "ai",
@@ -369,11 +391,12 @@ def full_solution(question: dict, *, concept: str | None = None,
             reasoning_effort="high", feature="solver",
             max_tokens=900,  # راند ۴۰: حل آموزشی متمرکز — نه مقاله
         )
-        if not err and text and not looks_english(text):
+        clean = _ai_text_ok(text) if not err else None
+        if clean:
             out = {
                 "level": 5,
                 "kind": "solution",
-                "message": text.strip(),
+                "message": clean,
                 "uses_ai": True,
                 "concept": concept,
                 "source": "ai",

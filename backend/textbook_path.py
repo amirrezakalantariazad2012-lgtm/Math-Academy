@@ -91,6 +91,7 @@ def get_textbook_path(state: dict, grade: str) -> dict:
                 "pages": lesson.get("pages") or "",
                 "summary": lesson.get("summary") or "",
                 "xp": TB_LESSON_XP,
+                "exerciseCount": len(lesson.get("exercises") or []),
                 "state": st,
                 "stars": int(p.get("stars", 0)),
                 "bestAccuracy": p.get("bestAccuracy"),

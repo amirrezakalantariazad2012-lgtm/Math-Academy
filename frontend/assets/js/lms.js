@@ -41,12 +41,29 @@
         return data || {};
     }
     const post = (p, body) => api(p, { method: 'POST', body: body || {} });
+    async function askConfirm(msg, title) {
+        if (typeof showAppConfirm === 'function') return showAppConfirm(msg, title || 'تأیید');
+        return true;
+    }
+    const isOverdue = a => a.due_at && new Date(a.due_at).getTime() < Date.now();
+    function downloadCsv(rows, name) {
+        const csv = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+        a.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
 
     function toast(root, msg, isErr) {
         const box = root.querySelector('.lms-msg');
         if (box) {
-            box.innerHTML = `<div class="${isErr ? 'lms-err' : 'lms-ok'}">${esc(msg)}</div>`;
-            setTimeout(() => { box.innerHTML = ''; }, 6000);
+            box.innerHTML = `<div class="${isErr ? 'lms-err' : 'lms-ok'}" role="status">${esc(msg)}</div>`;
+            const r = box.getBoundingClientRect();
+            if (r.top < 0 || r.bottom > window.innerHeight) {
+                box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            setTimeout(() => { box.innerHTML = ''; }, 7000);
         }
     }
     const val = (root, id) => (root.querySelector('#' + id) || {}).value?.trim() || '';
@@ -117,6 +134,11 @@
           <span style="color:var(--ds-ink-3);font-size:12.5px">اگر «ارتقای کاربر موجود» پر شود، حساب تازه ساخته نمی‌شود.</span></div>
         </form>
         <h3 class="lms-section-title">معلم‌های مدرسه (${fa(teachers.length)})</h3>
+        ${teachers.length > 3 ? `<div class="lms-row" style="margin:0 0 10px">
+          <input id="lt-search" type="search" placeholder="جست‌وجوی معلم (نام، نام کاربری، درس)…"
+            aria-label="جست‌وجوی معلم" style="flex:1;min-height:44px;padding:9px 14px;border-radius:99px;
+            border:1px solid var(--ds-line-strong);background:var(--ds-bg);color:var(--ds-ink);font-family:inherit">
+        </div>` : ''}
         ${teachers.length ? `<div class="lms-table-wrap"><table class="lms-table">
           <thead><tr><th>معلم</th><th>نام کاربری</th><th>درس</th><th>کلاس‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead>
           <tbody>${teachers.map(t => `<tr>
@@ -145,17 +167,30 @@
                 viewTeachers(root, body);
             } catch (e) { toast(root, e.message, true); }
         });
+        const tSearch = body.querySelector('#lt-search');
+        if (tSearch) tSearch.addEventListener('input', () => {
+            const q = tSearch.value.trim().toLowerCase();
+            body.querySelectorAll('.lms-table tbody tr').forEach(tr => {
+                tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+            });
+        });
         body.querySelectorAll('[data-tact]').forEach(btn =>
             btn.addEventListener('click', async () => {
                 const act = btn.dataset.tact;
-                if (act !== 'activate' && !confirm('مطمئنی؟')) return;
+                const msgs = {
+                    deactivate: 'این معلم غیرفعال شود؟ دیگر نمی‌تواند وارد پنل معلم شود.',
+                    'reset-password': 'رمز معلم ریست شود؟ رمز موقت تازه ساخته می‌شود.',
+                    demote: 'نقش معلم از این کاربر گرفته شود؟ حساب او به دانش‌آموز برمی‌گردد.',
+                };
+                if (msgs[act] && !(await askConfirm(msgs[act], 'مدیریت معلم'))) return;
+                btn.disabled = true;
                 try {
                     const r = await post(`/api/lms/admin/teachers/${btn.dataset.id}/${act}`);
                     toast(root, r.temp_password
                         ? `رمز موقت جدید: ${r.temp_password} — همین حالا به معلم تحویل بده`
                         : 'انجام شد ✅');
                     viewTeachers(root, body);
-                } catch (e) { toast(root, e.message, true); }
+                } catch (e) { btn.disabled = false; toast(root, e.message, true); }
             }));
     }
 
@@ -167,8 +202,21 @@
             ['در انتظار نمره', stats.pending_grading], ['جلسهٔ برنامه‌ریزی‌شده', stats.sessions]];
         body.innerHTML = `<div class="lms-stats">${cards.map(([l, n]) =>
             `<div class="lms-stat"><b>${fa(n)}</b><span>${l}</span></div>`).join('')}</div>
+            <div class="lms-row" style="margin:0 0 6px">
+              ${stats.pending_grading ? `<button class="lms-btn lms-btn--primary" id="lms-ov-grading">
+                ✏️ ${fa(stats.pending_grading)} تحویل در انتظار نمره — برو به تصحیح</button>` : ''}
+              <button class="lms-btn" id="lms-ov-export">⬇️ خروجی کلاس‌ها (CSV)</button>
+            </div>
             <h3 class="lms-section-title">همهٔ کلاس‌ها</h3>${classCards(classes)}`;
         bindClassCards(root, body, 'admin');
+        body.querySelector('#lms-ov-grading')?.addEventListener('click', () => root._lmsShow('grading'));
+        body.querySelector('#lms-ov-export')?.addEventListener('click', () => {
+            downloadCsv([['کلاس', 'پایه', 'درس', 'دانش‌آموز', 'تکلیف', 'معلم‌ها', 'فعال'],
+                ...classes.map(c => [c.name, c.grade, c.subject || '', c.student_count,
+                    c.assignment_count, (c.teachers || []).map(t => t.fullname).join('، '),
+                    c.active ? 'بله' : 'خیر'])], 'classes');
+            toast(root, 'خروجی کلاس‌ها آماده شد ⬇️');
+        });
     }
 
     /* ─── کلاس‌ها ─── */
@@ -186,16 +234,42 @@
               ${c.code ? `<span class="lms-code" title="کد ورود دانش‌آموز">${esc(c.code)}</span>` : ''}
             </div>
             <div class="lms-row"><button class="lms-btn lms-btn--primary lms-btn--sm"
-              data-open-class="${c.id}">بازکردن کلاس</button></div>
+              data-open-class="${c.id}">بازکردن کلاس</button>
+              ${c.code ? `<button class="lms-btn lms-btn--sm" data-copy-code="${esc(c.code)}">📋 کپی کد ورود</button>` : ''}
+            </div>
           </div>`).join('')}</div>`;
     }
     function bindClassCards(root, body, role) {
         body.querySelectorAll('[data-open-class]').forEach(b =>
             b.addEventListener('click', () => viewClass(root, body, +b.dataset.openClass, role)));
+        body.querySelectorAll('[data-copy-code]').forEach(b =>
+            b.addEventListener('click', async () => {
+                try {
+                    await navigator.clipboard.writeText(b.dataset.copyCode);
+                    toast(root, `کد ورود «${b.dataset.copyCode}» کپی شد 📋`);
+                } catch { toast(root, `کد ورود: ${b.dataset.copyCode}`); }
+            }));
     }
 
     async function viewClasses(root, body, role) {
         const { classes } = await api('/api/lms/classes');
+        let dashHtml = '';
+        if (role !== 'student') {
+            try {
+                const d = await api('/api/lms/teacher/dashboard');
+                dashHtml = `<div class="lms-stats">
+                    <div class="lms-stat"><b>${fa(d.classes.length)}</b><span>کلاس</span></div>
+                    <div class="lms-stat"><b>${fa(d.students_total ?? 0)}</b><span>دانش‌آموز</span></div>
+                    <div class="lms-stat"><b>${fa(d.pending_grading)}</b><span>در انتظار نمره</span></div>
+                    <div class="lms-stat"><b>${fa(d.overdue_assignments ?? 0)}</b><span>تکلیف سررسیدگذشته</span></div>
+                  </div>
+                  ${d.pending_grading ? `<div class="lms-row" style="margin:0 0 12px">
+                    <button class="lms-btn lms-btn--primary" id="lms-dash-grading">✏️ تصحیح تحویل‌های در انتظار</button></div>` : ''}
+                  ${(d.upcoming_sessions || []).length ? `<h3 class="lms-section-title">🗓️ جلسه‌های پیش‌رو</h3>
+                    <div class="lms-meta">${d.upcoming_sessions.map(x =>
+                        `<span class="lms-chip lms-chip--sky">${esc(x.title)} — ${esc(x.class_name)} · ${faDate(x.starts_at)}</span>`).join('')}</div>` : ''}`;
+            } catch { dashHtml = ''; }
+        }
         let head = '';
         if (role === 'student') {
             head = `<form class="lms-form" id="lms-join"><h3>🔑 پیوستن به کلاس با کد</h3>
@@ -226,7 +300,20 @@
               <div class="lms-row"><button class="lms-btn lms-btn--primary" type="submit">ساخت کلاس و گرفتن کد ورود</button></div>
             </form>`;
         }
-        body.innerHTML = head + classCards(classes);
+        body.innerHTML = dashHtml + head +
+            (classes.length > 3 ? `<div class="lms-row" style="margin:0 0 12px">
+              <input id="lc-search" type="search" placeholder="جست‌وجوی کلاس…"
+                aria-label="جست‌وجوی کلاس" style="flex:1;min-height:44px;padding:9px 14px;border-radius:99px;
+                border:1px solid var(--ds-line-strong);background:var(--ds-bg);color:var(--ds-ink);font-family:inherit">
+            </div>` : '') + classCards(classes);
+        body.querySelector('#lms-dash-grading')?.addEventListener('click', () => root._lmsShow('grading'));
+        const cSearch = body.querySelector('#lc-search');
+        if (cSearch) cSearch.addEventListener('input', () => {
+            const q = cSearch.value.trim().toLowerCase();
+            body.querySelectorAll('.lms-grid .lms-card').forEach(card => {
+                card.style.display = !q || card.textContent.toLowerCase().includes(q) ? '' : 'none';
+            });
+        });
         bindClassCards(root, body, role);
         const join = body.querySelector('#lms-join');
         if (join) join.addEventListener('submit', async ev => {
@@ -265,7 +352,7 @@
               <div class="lms-meta">
                 <span class="lms-chip lms-chip--sky">${KIND[a.kind] || 'تکلیف'}</span>
                 <span class="lms-chip">نمرهٔ کامل: ${fa(a.max_score)}</span>
-                ${a.due_at ? `<span class="lms-chip lms-chip--amber">مهلت: ${faDate(a.due_at)}</span>` : ''}
+                ${a.due_at ? `<span class="lms-chip ${isOverdue(a) && !(sub && sub.status === 'graded') ? 'lms-chip--red' : 'lms-chip--amber'}">${isOverdue(a) ? '⏰ مهلت گذشته: ' : 'مهلت: '}${faDate(a.due_at)}</span>` : ''}
                 ${a.ref_id ? `<span class="lms-chip">${esc(a.ref_type || 'مرجع')}: ${esc(a.ref_id)}</span>` : ''}
                 ${manage ? `<span class="lms-chip">📥 ${fa(a.submission_count || 0)} تحویل</span>` : ''}
                 ${st ? `<span class="lms-chip lms-chip--${st[1]}">${st[0]}${sub.score != null ? ` — ${fa(sub.score)}/${fa(a.max_score)}` : ''}</span>` : ''}
@@ -279,18 +366,23 @@
                     ${sub ? 'ارسال دوباره' : 'تحویل تکلیف'}</button></div></form>` : ''}
               ${manage ? `<div class="lms-row">
                   <button class="lms-btn lms-btn--sm" data-grade-asg="${a.id}">مشاهدهٔ تحویل‌ها و نمره‌دهی</button>
-                  <button class="lms-btn lms-btn--sm lms-btn--danger" data-del-asg="${a.id}">حذف تکلیف</button></div>` : ''}
+                  <button class="lms-btn lms-btn--sm" data-edit-asg="${a.id}">✏️ ویرایش</button>
+                  <button class="lms-btn lms-btn--sm lms-btn--danger" data-del-asg="${a.id}">حذف تکلیف</button></div>
+                  <div data-edit-host="${a.id}"></div>` : ''}
             </div>`;
         }).join('');
         body.innerHTML = `
         <div class="lms-row" style="margin:0 0 12px">
           <button class="lms-btn lms-btn--sm" id="lms-back">→ بازگشت به کلاس‌ها</button>
           ${c.code ? `<span>کد ورود دانش‌آموز: <span class="lms-code">${esc(c.code)}</span></span>` : ''}
-          ${manage ? `<button class="lms-btn lms-btn--sm" id="lms-report-btn">📊 گزارش پیشرفت کلاس</button>` : ''}
+          ${manage ? `<button class="lms-btn lms-btn--sm" id="lms-report-btn">📊 گزارش پیشرفت کلاس</button>
+          <button class="lms-btn lms-btn--sm" id="lms-edit-class-btn">⚙️ ویرایش کلاس</button>` : ''}
+          ${c.code ? `<button class="lms-btn lms-btn--sm" data-copy-code="${esc(c.code)}">📋 کپی کد</button>` : ''}
         </div>
         <h3 style="margin:0">${esc(c.name)} <span class="lms-chip lms-chip--sky">پایهٔ ${fa(c.grade)}</span></h3>
         <p style="color:var(--ds-ink-2)">${esc(c.description || '')}</p>
         <div id="lms-class-report"></div>
+        <div id="lms-edit-class-host"></div>
         ${manage ? `<form class="lms-form" id="lms-new-asg"><h3>📝 تکلیف جدید</h3>
           <div class="lms-fields">
             ${field('la-title', 'عنوان', inp('تمرین فصل ۳ — معادله'))}
@@ -309,6 +401,8 @@
           <form class="lms-form" id="lms-new-ann" style="margin:0"><h3>📢 اطلاعیهٔ جدید</h3>
             <div class="lms-fields">${field('ln-title', 'عنوان', inp('عنوان اطلاعیه'))}</div>
             <label class="lms-field" style="margin-top:8px">متن<textarea id="ln-body" rows="2"></textarea></label>
+            <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px;font-weight:700">
+              <input type="checkbox" id="ln-pinned"> 📌 سنجاق شود (بالای اطلاعیه‌ها بماند)</label>
             <div class="lms-row"><button class="lms-btn lms-btn--sm lms-btn--primary" type="submit">انتشار</button></div></form>
           <form class="lms-form" id="lms-new-ses" style="margin:0"><h3>🗓️ جلسهٔ جدید</h3>
             <div class="lms-fields">
@@ -331,15 +425,26 @@
         <h3 class="lms-section-title">🗓️ برنامهٔ جلسات</h3>
         ${d.sessions.length ? `<div class="lms-table-wrap"><table class="lms-table">
             <thead><tr><th>جلسه</th><th>شروع</th><th>مکان / لینک</th><th></th></tr></thead><tbody>
-            ${d.sessions.map(s => `<tr><td><b>${esc(s.title)}</b>${s.notes ? `<br><small>${esc(s.notes)}</small>` : ''}</td>
+            ${d.sessions.map(s => `<tr${new Date(s.starts_at).getTime() < Date.now() ? ' style="opacity:.55"' : ''}><td><b>${esc(s.title)}</b>${new Date(s.starts_at).getTime() < Date.now() ? ' <span class="lms-chip">برگزار شد</span>' : ''}${s.notes ? `<br><small>${esc(s.notes)}</small>` : ''}</td>
               <td>${faDate(s.starts_at)}</td><td>${esc(s.location || '—')}</td>
               <td>${manage ? `<button class="lms-btn lms-btn--sm lms-btn--danger" data-del-ses="${s.id}">حذف</button>` : ''}</td></tr>`).join('')}
             </tbody></table></div>` : '<div class="lms-empty">جلسه‌ای برنامه‌ریزی نشده.</div>'}
         <h3 class="lms-section-title">📝 تکلیف‌ها</h3>
         ${asg ? `<div class="lms-grid">${asg}</div>` : '<div class="lms-empty">تکلیفی نیست.</div>'}
         <h3 class="lms-section-title">👥 دانش‌آموزان (${fa(d.students.length)})</h3>
-        ${d.students.length ? `<div class="lms-meta">${d.students.map(s =>
-            `<span class="lms-chip">${esc(s.fullname)}${s.username ? ` (${esc(s.username)})` : ''}</span>`).join('')}</div>`
+        ${d.students.length ? (manage
+            ? `<div class="lms-table-wrap"><table class="lms-table">
+                <thead><tr><th>دانش‌آموز</th><th>نام کاربری</th><th>عملیات</th></tr></thead>
+                <tbody>${d.students.map(s => `<tr>
+                  <td><b>${esc(s.fullname)}</b></td><td dir="ltr">${esc(s.username || '')}</td>
+                  <td><div class="lms-row" style="margin:0">
+                    <button class="lms-btn lms-btn--sm" data-student-report="${s.id}">📊 گزارش</button>
+                    <button class="lms-btn lms-btn--sm lms-btn--danger" data-remove-student="${s.id}"
+                      data-name="${esc(s.fullname)}">حذف از کلاس</button>
+                  </div></td></tr>`).join('')}</tbody></table></div>
+               <div id="lms-student-report"></div>`
+            : `<div class="lms-meta">${d.students.map(s =>
+                `<span class="lms-chip">${esc(s.fullname)}${s.username ? ` (${esc(s.username)})` : ''}</span>`).join('')}</div>`)
           : '<div class="lms-empty">هنوز دانش‌آموزی عضو نشده؛ کد کلاس را به آن‌ها بده.</div>'}
         <div id="lms-grade-area"></div>`;
         const reload = () => viewClass(root, body, classId, role);
@@ -364,7 +469,8 @@
             ev.preventDefault();
             try {
                 await post(`/api/lms/classes/${classId}/announcements`,
-                    { title: val(body, 'ln-title'), body: val(body, 'ln-body') });
+                    { title: val(body, 'ln-title'), body: val(body, 'ln-body'),
+                      pinned: !!body.querySelector('#ln-pinned')?.checked });
                 toast(root, 'اطلاعیه منتشر شد 📢'); reload();
             } catch (e) { toast(root, e.message, true); }
         });
@@ -400,18 +506,124 @@
                 viewSubmissions(root, body.querySelector('#lms-grade-area'), +b.dataset.gradeAsg, reload)));
         const del = (sel, path) => body.querySelectorAll(sel).forEach(b =>
             b.addEventListener('click', async () => {
-                if (!confirm('حذف شود؟')) return;
+                if (!(await askConfirm('این مورد حذف شود؟ این کار قابل برگشت نیست.', 'حذف'))) return;
+                b.disabled = true;
                 try { await api(path(b), { method: 'DELETE' }); toast(root, 'حذف شد'); reload(); }
-                catch (e) { toast(root, e.message, true); }
+                catch (e) { b.disabled = false; toast(root, e.message, true); }
             }));
         del('[data-del-asg]', b => `/api/lms/assignments/${b.dataset.delAsg}`);
         del('[data-del-ann]', b => `/api/lms/announcements/${b.dataset.delAnn}`);
         del('[data-del-ses]', b => `/api/lms/sessions/${b.dataset.delSes}`);
+        bindClassCards(root, body, role);
+        body.querySelectorAll('[data-remove-student]').forEach(b =>
+            b.addEventListener('click', async () => {
+                if (!(await askConfirm(`«${b.dataset.name}» از این کلاس حذف شود؟ تحویل‌هایش می‌ماند ولی دیگر عضو کلاس نیست.`, 'حذف دانش‌آموز'))) return;
+                b.disabled = true;
+                try {
+                    await api(`/api/lms/classes/${classId}/students/${b.dataset.removeStudent}`, { method: 'DELETE' });
+                    toast(root, 'دانش‌آموز از کلاس حذف شد');
+                    reload();
+                } catch (e) { b.disabled = false; toast(root, e.message, true); }
+            }));
+        body.querySelectorAll('[data-student-report]').forEach(b =>
+            b.addEventListener('click', async () => {
+                const area = body.querySelector('#lms-student-report');
+                if (!area) return;
+                area.innerHTML = '<div class="lms-loading">در حال ساخت گزارش دانش‌آموز…</div>';
+                try {
+                    const r = await api(`/api/lms/students/${b.dataset.studentReport}/report`);
+                    const rep2 = r.report || {};
+                    area.innerHTML = `<div class="lms-card" style="margin-top:12px">
+                        <h3>📊 گزارش ${esc(rep2.fullname || '')}</h3>
+                        <div class="lms-stats">
+                          <div class="lms-stat"><b>${fa(rep2.submitted)}/${fa(rep2.assignments_total)}</b><span>تحویل تکلیف</span></div>
+                          <div class="lms-stat"><b>${rep2.average_percent == null ? '—' : fa(rep2.average_percent) + '٪'}</b><span>میانگین نمره</span></div>
+                          <div class="lms-stat"><b>${rep2.mastery_percent == null ? '—' : fa(rep2.mastery_percent) + '٪'}</b><span>تسلط یادگیری</span></div>
+                          <div class="lms-stat"><b>${fa(rep2.xp)}</b><span>XP</span></div>
+                        </div>
+                        ${(rep2.weak_lessons || []).length
+                            ? `<p><b>🎯 درس‌های نیازمند تمرین بیشتر:</b></p>
+                               <div class="lms-meta">${rep2.weak_lessons.map(w =>
+                                   `<span class="lms-chip lms-chip--amber" dir="ltr">${esc(w.lesson_id)} — ${fa(w.mastery_percent)}٪</span>`).join('')}</div>`
+                            : '<p>درس ضعیفی ثبت نشده است. ✅</p>'}
+                      </div>`;
+                    area.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                } catch (e) { area.innerHTML = `<div class="lms-err">${esc(e.message)}</div>`; }
+            }));
+        body.querySelectorAll('[data-edit-asg]').forEach(b =>
+            b.addEventListener('click', () => {
+                const a = d.assignments.find(x => String(x.id) === b.dataset.editAsg);
+                const host = body.querySelector(`[data-edit-host="${b.dataset.editAsg}"]`);
+                if (!a || !host) return;
+                if (host.innerHTML) { host.innerHTML = ''; return; }
+                host.innerHTML = `<form class="lms-form" style="margin-top:10px"><h3>✏️ ویرایش تکلیف</h3>
+                  <div class="lms-fields">
+                    ${field('ea-title-' + a.id, 'عنوان', inp('عنوان تکلیف'))}
+                    ${field('ea-max-' + a.id, 'نمرهٔ کامل', inp('20', 'number', 'min="1" max="1000"'))}
+                  </div>
+                  <label class="lms-field" style="margin-top:10px">شرح<textarea id="ea-desc-${a.id}" rows="2"></textarea></label>
+                  <div class="lms-row"><button class="lms-btn lms-btn--primary lms-btn--sm" type="submit">ذخیرهٔ ویرایش</button></div>
+                </form>`;
+                host.querySelector('#ea-title-' + a.id).value = a.title || '';
+                host.querySelector('#ea-max-' + a.id).value = a.max_score || 20;
+                host.querySelector('#ea-desc-' + a.id).value = a.description || '';
+                host.querySelector('form').addEventListener('submit', async ev => {
+                    ev.preventDefault();
+                    try {
+                        await api(`/api/lms/assignments/${a.id}`, { method: 'PATCH', body: {
+                            title: val(host, 'ea-title-' + a.id),
+                            description: val(host, 'ea-desc-' + a.id),
+                            max_score: +val(host, 'ea-max-' + a.id) || a.max_score,
+                        }});
+                        toast(root, 'تکلیف ویرایش شد ✅');
+                        reload();
+                    } catch (e) { toast(root, e.message, true); }
+                });
+            }));
+        const editClassBtn = body.querySelector('#lms-edit-class-btn');
+        if (editClassBtn) editClassBtn.addEventListener('click', () => {
+            const host = body.querySelector('#lms-edit-class-host');
+            if (host.innerHTML) { host.innerHTML = ''; return; }
+            host.innerHTML = `<form class="lms-form"><h3>⚙️ ویرایش کلاس</h3>
+              <div class="lms-fields">
+                ${field('ec-name', 'نام کلاس', inp('نام کلاس'))}
+                ${field('ec-desc', 'توضیح', inp('توضیح کوتاه'))}
+                ${field('ec-active', 'وضعیت', `<select id="__ID__">
+                    <option value="1">فعال</option><option value="0">بایگانی (غیرفعال)</option></select>`)}
+              </div>
+              <div class="lms-row"><button class="lms-btn lms-btn--primary" type="submit">ذخیره</button></div>
+            </form>`;
+            host.querySelector('#ec-name').value = c.name || '';
+            host.querySelector('#ec-desc').value = c.description || '';
+            host.querySelector('#ec-active').value = c.active ? '1' : '0';
+            host.querySelector('form').addEventListener('submit', async ev => {
+                ev.preventDefault();
+                try {
+                    await api(`/api/lms/classes/${classId}`, { method: 'PATCH', body: {
+                        name: val(host, 'ec-name'), description: val(host, 'ec-desc'),
+                        active: val(host, 'ec-active') === '1',
+                    }});
+                    toast(root, 'کلاس به‌روز شد ✅');
+                    reload();
+                } catch (e) { toast(root, e.message, true); }
+            });
+        });
         const repBtn = body.querySelector('#lms-report-btn');
         if (repBtn) repBtn.addEventListener('click', async () => {
             const area = body.querySelector('#lms-class-report');
             area.innerHTML = '<div class="lms-loading">در حال ساخت گزارش…</div>';
-            try { area.innerHTML = reportHtml(await api(`/api/lms/classes/${classId}/report`)); }
+            try {
+                const repData = await api(`/api/lms/classes/${classId}/report`);
+                area.innerHTML = reportHtml(repData) +
+                    `<div class="lms-row"><button class="lms-btn" id="lms-report-export">⬇️ خروجی گزارش کلاس (CSV)</button></div>`;
+                area.querySelector('#lms-report-export')?.addEventListener('click', () => {
+                    downloadCsv([['دانش‌آموز', 'نام کاربری', 'تحویل', 'کل تکلیف', 'نرخ تحویل٪', 'میانگین٪', 'XP', 'تسلط٪'],
+                        ...(repData.students || []).map(st => [st.fullname || '', st.username || '',
+                            st.submitted, st.assignments_total, st.completion_percent,
+                            st.average_percent ?? '', st.xp, st.mastery_percent ?? ''])], 'class-report');
+                    toast(root, 'خروجی گزارش آماده شد ⬇️');
+                });
+            }
             catch (e) { area.innerHTML = `<div class="lms-err">${esc(e.message)}</div>`; }
         });
     }
@@ -429,8 +641,19 @@
               <td>${fa(st.submitted)}/${fa(st.assignments_total)}
                 <div class="lms-bar"><i style="width:${Math.min(100, st.completion_percent)}%"></i></div></td>
               <td>${st.average_percent == null ? '—' : fa(st.average_percent) + '٪'}</td>
-              <td>${fa(st.xp)}</td><td>${st.mastery_percent == null ? '—' : fa(st.mastery_percent) + '٪'}</td></tr>`).join('')}
-            </tbody></table></div>` : '<div class="lms-empty">دانش‌آموزی در کلاس نیست.</div>'}`;
+              <td>${fa(st.xp)}</td><td>${st.mastery_percent == null ? '—' : fa(st.mastery_percent) + '٪'}
+                ${(st.weak_lessons || []).length ? `<br><small>🎯 ${fa(st.weak_lessons.length)} درس ضعیف</small>` : ''}</td></tr>`).join('')}
+            </tbody></table></div>` : '<div class="lms-empty">دانش‌آموزی در کلاس نیست.</div>'}
+          ${(r.assignments || []).length ? `<h3 class="lms-section-title">📝 عملکرد هر تکلیف</h3>
+            <div class="lms-table-wrap"><table class="lms-table">
+            <thead><tr><th>تکلیف</th><th>تحویل</th><th>میانگین</th><th>در انتظار نمره</th></tr></thead>
+            <tbody>${r.assignments.map(a => `<tr><td><b>${esc(a.title)}</b>
+                <span class="lms-chip">${KIND[a.kind] || 'تکلیف'}</span></td>
+              <td>${fa(a.submitted)}/${fa(a.students_total)}
+                <div class="lms-bar"><i style="width:${Math.min(100, a.completion_percent)}%"></i></div></td>
+              <td>${a.average_percent == null ? '—' : fa(a.average_percent) + '٪'}</td>
+              <td>${fa(a.pending)}</td></tr>`).join('')}
+            </tbody></table></div>` : ''}`;
     }
 
     /* ─── تصحیح ─── */
@@ -481,17 +704,24 @@
         const d = await api('/api/lms/teacher/dashboard');
         body.innerHTML = `<div class="lms-stats">
             <div class="lms-stat"><b>${fa(d.classes.length)}</b><span>کلاس</span></div>
-            <div class="lms-stat"><b>${fa(d.pending_grading)}</b><span>تحویل در انتظار نمره</span></div></div>
+            <div class="lms-stat"><b>${fa(d.students_total ?? 0)}</b><span>دانش‌آموز</span></div>
+            <div class="lms-stat"><b>${fa(d.pending_grading)}</b><span>تحویل در انتظار نمره</span></div>
+            <div class="lms-stat"><b>${fa(d.overdue_assignments ?? 0)}</b><span>تکلیف سررسیدگذشته</span></div></div>
+          <div id="lms-grading-area"></div>
           <h3 class="lms-section-title">آخرین تحویل‌ها</h3>
           ${d.recent_submissions.length ? `<div class="lms-table-wrap"><table class="lms-table">
-            <thead><tr><th>دانش‌آموز</th><th>تکلیف</th><th>وضعیت</th><th>نمره</th><th>زمان</th></tr></thead><tbody>
+            <thead><tr><th>دانش‌آموز</th><th>تکلیف</th><th>وضعیت</th><th>نمره</th><th>زمان</th><th></th></tr></thead><tbody>
             ${d.recent_submissions.map(s => `<tr><td><b>${esc(s.student_name)}</b></td>
               <td>${esc(s.assignment_title)}</td>
               <td><span class="lms-chip lms-chip--${STATUS[s.status][1]}">${STATUS[s.status][0]}</span></td>
               <td>${s.score == null ? '—' : fa(s.score) + '/' + fa(s.max_score)}</td>
-              <td>${faDate(s.submitted_at)}</td></tr>`).join('')}</tbody></table></div>
-            <p style="color:var(--ds-ink-3);font-size:13px">برای نمره‌دهی، از تب «کلاس‌ها» وارد کلاس شو و روی «مشاهدهٔ تحویل‌ها» بزن.</p>`
-            : '<div class="lms-empty"><div class="big">✏️</div>هنوز تحویلی ثبت نشده.</div>'}`;
+              <td>${faDate(s.submitted_at)}</td>
+              <td><button class="lms-btn lms-btn--sm lms-btn--primary" data-grade-now="${s.assignment_id}">✏️ نمره‌دهی</button></td></tr>`).join('')}</tbody></table></div>`
+            : '<div class="lms-empty"><div class="big">✏️</div>هنوز تحویلی ثبت نشده؛ وقتی دانش‌آموزها تکلیف تحویل بدهند، این‌جا برای تصحیح می‌آید.</div>'}`;
+        body.querySelectorAll('[data-grade-now]').forEach(b =>
+            b.addEventListener('click', () =>
+                viewSubmissions(root, body.querySelector('#lms-grading-area'),
+                    +b.dataset.gradeNow, () => viewGrading(root, body, role))));
     }
 
     async function viewMyHomework(root, body) {
@@ -508,7 +738,7 @@
                 <p>${esc(a.description || '')}</p><div class="lms-meta">
                 <span class="lms-chip lms-chip--sky">${esc(a.class_name)}</span>
                 <span class="lms-chip">${KIND[a.kind] || 'تکلیف'}</span>
-                ${a.due_at ? `<span class="lms-chip lms-chip--amber">مهلت: ${faDate(a.due_at)}</span>` : ''}
+                ${a.due_at ? `<span class="lms-chip ${isOverdue(a) && !sub ? 'lms-chip--red' : 'lms-chip--amber'}">${isOverdue(a) && !sub ? '⏰ مهلت گذشته: ' : 'مهلت: '}${faDate(a.due_at)}</span>` : ''}
                 ${st ? `<span class="lms-chip lms-chip--${st[1]}">${st[0]}${sub.score != null ? ` — ${fa(sub.score)}/${fa(a.max_score)}` : ''}</span>`
                      : '<span class="lms-chip lms-chip--red">تحویل نشده</span>'}
                 </div>${sub && sub.feedback ? `<div class="lms-answer">💬 ${esc(sub.feedback)}</div>` : ''}

@@ -7,7 +7,7 @@
     let conversations = [];
     let activeConvId = null;
     let messages = [];
-    let aiStatus = { configured: false, model: '' };
+    let aiStatus = { configured: false, model: '', status_known: false };
     let sending = false;
     let initialized = false;
     let statusPollTimer = null;
@@ -557,8 +557,8 @@
 
         /* راند ۲۴: امضای وضعیت — اگر هیچ تغییری نبود، بازنویسی DOM نکن (رفع چَرن پولینگ) */
         const sig = JSON.stringify([
-            aiStatus.configured, aiStatus.model, aiStatus.chat_allowed,
-            aiStatus.chat_block_reason, aiStatus.chat_usage, aiStatus.exam_active,
+            aiStatus.status_known, aiStatus.configured, aiStatus.model, aiStatus.chat_allowed,
+            aiStatus.chat_block_reason, aiStatus.chat_usage, aiStatus.image_usage, aiStatus.exam_active,
             window.OfflineSync ? window.OfflineSync.isOnline() : true,
         ]);
         if (el.dataset.statusSig === sig) return;
@@ -592,15 +592,19 @@
             ? ` <span class="chat-model-chip" title="پاسخ‌ها توسط معلم هوشمند ریاضی تولید می‌شود">🤖 معلم هوشمند</span>`
             : '';
 
-        if (aiStatus.configured) {
+        if (!aiStatus.status_known) {
+            el.className = 'chat-status-banner';
+            el.innerHTML = `<span class="chat-status-dot"></span> ⏳ در حال بررسی وضعیت هوش مصنوعی…`;
+        } else if (aiStatus.configured) {
             el.className = 'chat-status-banner chat-status-banner--ok';
             el.innerHTML = `<span class="chat-status-dot"></span> ✅ آماده${limitsSuffix}${modelChip}`;
         } else if (window.OfflineSync && !window.OfflineSync.isOnline()) {
             el.className = 'chat-status-banner chat-status-banner--warn';
             el.innerHTML = `<span class="chat-status-dot"></span> 📡 اتصال اینترنت برقرار نیست — چت بات پس از اتصال مجدد فعال می‌شود${limitsSuffix}`;
         } else {
-            el.className = 'chat-status-banner chat-status-banner--ok';
-            el.innerHTML = `<span class="chat-status-dot"></span> آماده${limitsSuffix}${modelChip}`;
+            // بدون کلید: صادقانه بگو فعال نیست، نه «آماده» — و راه جایگزین بده
+            el.className = 'chat-status-banner chat-status-banner--warn';
+            el.innerHTML = `<span class="chat-status-dot"></span> 🦜 هوش مصنوعی هنوز روی سرور فعال نشده است؛ درس‌ها، آزمون‌ها، مرور و حل‌گر داخلی کامل کار می‌کنند.`;
         }
         renderUsageLimits();
         updateComposerAccess();
@@ -611,11 +615,23 @@
         const input = document.getElementById('chat-input');
         const sendBtn = document.getElementById('chat-send-btn');
         const attachBtn = document.getElementById('chat-attach-btn');
+        const imageBtn = document.getElementById('chat-image-btn');
         const attachInput = document.getElementById('chat-attach-input');
         const waitHint = document.getElementById('chat-waiting-hint');
         if (input) input.disabled = blocked;
         if (sendBtn) sendBtn.disabled = blocked;
         if (attachBtn) attachBtn.disabled = blocked;
+        if (imageBtn) {
+            const iu = aiStatus.image_usage || {};
+            const remaining = iu.unlimited ? null : iu.image_daily_remaining;
+            imageBtn.disabled = blocked || aiStatus.exam_active || remaining === 0;
+            imageBtn.title = remaining === 0
+                ? 'سقف امروز ساخت تصویر تمام شده (روزی ۵ تصویر)؛ فردا دوباره'
+                : (remaining === null || remaining === undefined
+                    ? 'ساخت شکل آموزشی (روزی ۵ تصویر)'
+                    : `ساخت شکل آموزشی — امروز ${faNum(remaining)} تصویر دیگر مانده`);
+            imageBtn.setAttribute('aria-label', imageBtn.title);
+        }
         if (attachInput && blocked) attachInput.disabled = true;
         else if (attachInput) attachInput.disabled = false;
         if (waitHint) waitHint.hidden = !sending;
@@ -745,6 +761,21 @@
                 if (typeof window.navigateToPage === 'function') window.navigateToPage(btn.dataset.chatNav);
             });
         });
+        box.querySelectorAll('[data-retry-msg]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (sending) return;
+                const idx = messages.findIndex(x => String(x.id) === String(btn.dataset.retryMsg));
+                const prevUser = [...messages.slice(0, idx < 0 ? messages.length : idx)]
+                    .reverse().find(x => x.role === 'user');
+                const retryText = (prevUser?.content || '')
+                    .replace(/\n?\[\[FILE:[^\]]*\]\]/g, '').trim();
+                if (!retryText) return;
+                btn.disabled = true;
+                const input = document.getElementById('chat-input');
+                if (input) input.value = retryText;
+                sendCurrentMessage();
+            });
+        });
         box.querySelectorAll('[data-speak-msg]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const m = messages.find(x => String(x.id) === String(btn.dataset.speakMsg));
@@ -796,9 +827,14 @@
         /* راند ۱۸: پیوست — تصویر (data-url) یا فایل متنی (نشان [[FILE:...]] یا آبجکت) */
         const markerMatch = isUser ? String(msg.content || '').match(/\[\[FILE:([^\]]+)\]\]/) : null;
         const attachSrc = (typeof msg.attachment === 'string' && msg.attachment) || '';
+        const imageErrorHtml = (!isUser && msg.meta?.image_error?.message)
+            ? `<div class="chat-image-error" role="alert" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.14)">${msg.meta.image_error.kind === 'quota' ? '🎨' : '⚠️'} ${escapeHtml(msg.meta.image_error.message)}</div>`
+            : '';
         let attachHtml = '';
         if (attachSrc) {
-            attachHtml = `<img class="chat-msg__attachment" src="${attachSrc}" alt="پیوست">`;
+            const generated = !isUser && (msg.meta?.generated_image_stored || msg.meta?.image_model);
+            attachHtml = `<img class="chat-msg__attachment" src="${attachSrc}" alt="${generated ? 'شکل آموزشی ساخته‌شده' : 'پیوست'}">`
+                + (generated ? `<div><a href="${attachSrc}" download="math-figure.png">⬇️ ذخیرهٔ شکل</a></div>` : '');
         } else if (msg.attachment && typeof msg.attachment === 'object' && msg.attachment.kind === 'file') {
             attachHtml = fileChipHtml(msg.attachment.name, msg.attachment.size);
         } else if (markerMatch) {
@@ -825,17 +861,21 @@
                         </div>
                     </header>
                     ${attachHtml}
+                    ${imageErrorHtml}
                     ${contentHtml}
+                    ${isError ? '<div class="chat-msg__retry"><button type="button" class="chat-retry-btn" data-retry-msg="' + msg.id + '">🔄 دوباره تلاش کن</button></div>' : ''}
                     ${modelFooter}
                 </div>
             </article>
         `;
     }
 
-    function renderTypingIndicator({ imagePending = false } = {}) {
+    function renderTypingIndicator({ imagePending = false, imageGenerating = false } = {}) {
         const box = document.getElementById('chat-messages');
         if (!box) return;
-        const label = imagePending
+        const label = imageGenerating
+            ? '🎨 در حال کشیدن شکل… چند لحظه صبر کن'
+            : imagePending
             ? 'در حال خواندن و بررسی تصویر پیوست… لطفاً صبر کنید'
             : 'در حال پردازش… تا دریافت پاسخ نمی‌توانید پیام بفرستید';
         const el = document.createElement('article');
@@ -931,11 +971,13 @@
                 throw new Error(data.error || 'خطا در بارگذاری وضعیت چت');
             }
             aiStatus = {
+                status_known: true,
                 configured: !!data.configured,
                 model: data.model || '',
                 chat_allowed: data.chat_allowed !== false,
                 chat_block_reason: data.chat_block_reason || '',
                 chat_usage: data.chat_usage || {},
+                image_usage: data.image_usage || {},
                 exam_active: !!data.exam_active,
             };
             applyOfflineChatBlock();
@@ -1067,13 +1109,13 @@
         updateEnvConvTitle();
     }
 
-    async function sendCurrentMessage() {
+    async function sendCurrentMessage({ imageRequest = false } = {}) {
         if (sending) return;
         const input = document.getElementById('chat-input');
         const text = (input?.value || '').trim();
-        const attachment = pendingAttachment;
+        const attachment = imageRequest ? null : pendingAttachment;
         const hasFile = !!(attachment && (attachment.kind === 'file' ? attachment.text : attachment.data));
-        if (!text && !hasFile) return;
+        if (!text && !hasFile && !imageRequest) return;
 
         const userId = getUserId();
         if (!userId) return;
@@ -1110,7 +1152,7 @@
             role: 'user',
             content: isFileAtt
                 ? (text || '') + `\n[[FILE:${attachment.name}]]`
-                : (text || '📷 تصویر'),
+                : (text || (imageRequest ? '🎨 ساخت شکل' : '📷 تصویر')),
             attachment: isImageAtt ? attachment.data : (isFileAtt ? { kind: 'file', name: attachment.name, size: attachment.size } : null),
             created_at: new Date().toISOString(),
         };
@@ -1118,7 +1160,7 @@
         if (input) input.value = '';
         clearAttachmentPreview();
         renderMessages();
-        renderTypingIndicator({ imagePending: isImageAtt });
+        renderTypingIndicator({ imagePending: isImageAtt, imageGenerating: imageRequest });
 
         try {
             const body = chatDeviceBody({ user_id: userId, content: text });
@@ -1141,6 +1183,7 @@
             } catch (_) { }
             /* راند ۱۲: حالت آزمون — فقط سوال ساختاری؛ سوال درسی سرور رد می‌کند */
             if (examMode) body.exam_mode = true;
+            if (imageRequest) body.image_request = true;
             if (isImageAtt) body.attachment = attachment.data;
             if (isFileAtt) {
                 body.file_name = attachment.name;
@@ -1165,6 +1208,12 @@
                 },
             };
             messages.push(data.user_message, assistantMsg);
+            if (data.image_usage) aiStatus.image_usage = data.image_usage;
+            if (data.image_error && typeof showAppAlert === 'function') {
+                showAppAlert(data.image_error.message || 'ساخت تصویر ناموفق بود',
+                    data.image_error.kind === 'quota' ? 'سقف امروز تمام شد' : 'ساخت تصویر',
+                    'warning');
+            }
             if (!data.ai_error && typeof window.runAppAiTags === 'function') {
                 try { window.runAppAiTags(assistantMsg.content || ''); } catch (_) {}
             }
@@ -1190,6 +1239,8 @@
             await loadStatus();
         } catch (err) {
             messages = messages.filter(m => m.id !== optimistic.id);
+            const inputEl0 = document.getElementById('chat-input');
+            if (inputEl0 && !inputEl0.value && text) inputEl0.value = text;
             if (err && err.exam_locked && typeof window.showExamLockNotice === 'function') {
                 window.showExamLockNotice();
             } else if (typeof showAppAlert === 'function') {
@@ -1410,6 +1461,29 @@
             if (e.target.closest('#chat-send-btn')) {
                 e.preventDefault();
                 sendCurrentMessage();
+                return;
+            }
+            if (e.target.closest('#chat-image-btn')) {
+                e.preventDefault();
+                if (sending) return;
+                const iu = aiStatus.image_usage || {};
+                if (!iu.unlimited && iu.image_daily_remaining === 0) {
+                    if (typeof showAppAlert === 'function') {
+                        showAppAlert('سقف امروز ساخت تصویر برای این دستگاه تمام شده است (روزی ۵ تصویر). فردا دوباره می‌توانم شکل بکشم. 🦜', 'سقف امروز تمام شد', 'warning');
+                    }
+                    return;
+                }
+                (async () => {
+                    const input = document.getElementById('chat-input');
+                    if (input && !input.value.trim() && typeof showAppPrompt === 'function') {
+                        const topic = await showAppPrompt(
+                            'چه شکلی بکشم؟ مثلاً: مثلث قائم‌الزاویه و قضیهٔ فیثاغورس',
+                            '', '🎨 ساخت شکل آموزشی');
+                        if (!topic || !String(topic).trim()) return;
+                        input.value = String(topic).trim();
+                    }
+                    sendCurrentMessage({ imageRequest: true });
+                })();
                 return;
             }
             const del = e.target.closest('[data-delete-conv]');

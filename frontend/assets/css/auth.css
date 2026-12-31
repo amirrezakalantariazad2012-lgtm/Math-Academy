@@ -939,3 +939,10 @@ body::before { animation: none !important; opacity: 0.45 !important; }
     .auth-card h1 { font-size: 20px !important; }
     .auth-card input, .auth-card select { font-size: 16px !important; }
 }
+
+/* ═══ راند ۵ QA: پیام ورود/ثبت‌نام و زوم iOS ═══ */
+#msg:empty { display: none; }
+@media (max-width: 720px) {
+    .auth-card input, .auth-card select, .auth-card textarea { font-size: 16px; }
+    .auth-card button { min-height: 48px; }
+}

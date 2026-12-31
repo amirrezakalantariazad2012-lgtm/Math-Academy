@@ -213,9 +213,14 @@ body.duo4 ::selection {
     background: rgba(var(--palette-15-rgb), 0.35);
 }
 
-/* ── ۷ تیترهای صفحهٔ خانه — گرادیان متنی لوکس ────────────────────── */
+/* ── ۷ تیترهای صفحهٔ خانه — گرادیان متنی فقط در تم تیره ─────────────
+   راند ۵: گرادیان سفید روی پس‌زمینهٔ روشن خوانا نبود؛ روشن = جوهر تیره */
 body.duo4 .home-quick-access-title,
 body.duo4 .home-grade-title {
+    color: var(--ds-ink, #17181a);
+}
+html[data-theme="dark"] body.duo4 .home-quick-access-title,
+html[data-theme="dark"] body.duo4 .home-grade-title {
     background: linear-gradient(180deg, rgb(var(--w)) 20%, var(--palette-lighter, #aed98a) 95%);
     -webkit-background-clip: text;
     background-clip: text;

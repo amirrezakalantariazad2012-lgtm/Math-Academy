@@ -182,6 +182,9 @@ def build_file_response(path: str, stored_name: str, display_name: str):
         f"{'inline' if inline else 'attachment'}; filename=\"{download}\""
     )
     resp.headers["Cache-Control"] = "private, no-store"
+    # R5: user files render in a sandbox — a polyglot PDF/HTML must never
+    # execute script in the app origin (after_request preserves this CSP).
+    resp.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
     return resp
 
 

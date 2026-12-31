@@ -23,18 +23,21 @@ def _now_iso() -> str:
 
 
 def _client_ip(request) -> str:
+    # R5: never trust the first (client-supplied) XFF entry.
     if request is None:
         return ""
-    forwarded = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
-    if forwarded:
-        return forwarded
-    return (request.remote_addr or "").strip()
+    try:
+        from backend.rate_limit import client_ip
+
+        return client_ip()
+    except Exception:
+        return (request.remote_addr or "").strip()
 
 
 def normalize_device_payload(data: dict | None, request=None) -> dict:
     payload = dict(data or {})
     base = {
-        "ip": (payload.get("ip") or _client_ip(request) or "—"),
+        "ip": (_client_ip(request) or "—"),  # R5: observed, not client-claimed
         "os_name": (payload.get("os_name") or payload.get("os") or "—"),
         "os_version": (payload.get("os_version") or "—"),
         "hostname": (payload.get("hostname") or "—"),
@@ -44,7 +47,7 @@ def normalize_device_payload(data: dict | None, request=None) -> dict:
         "screen": (payload.get("screen") or "—"),
         "language": (payload.get("language") or "—"),
         "timezone": (payload.get("timezone") or "—"),
-        "public_ip": (payload.get("public_ip") or "—"),
+        "public_ip": (_client_ip(request) or "—"),
     }
     for key in _EXTRA_KEYS:
         if payload.get(key) not in (None, "", "—"):

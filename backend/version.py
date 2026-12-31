@@ -22,11 +22,11 @@ import os
 
 logger = logging.getLogger("backend.version")
 
-APP_VERSION = "4.0.0"
+APP_VERSION = "5.0.0"
 APP_NAME = "آموزشگاه ریاضی هوشمند"
 
 # با هر تغییر محتوای آموزشی (بانک سؤال، درس‌ها، اثبات‌ها) بالا برود.
-CONTENT_VERSION = "r4-2026.12.31"
+CONTENT_VERSION = "r5-2026.12.31"
 
 # آخرین نسخهٔ اسکیمای دیتابیس؛ مهاجرت‌ها در backend/migrations.py هستند.
 SCHEMA_VERSION = 1

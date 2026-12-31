@@ -1294,6 +1294,7 @@ function getPageTemplate(page) {
                                     <div class="chat-composer__inner">
                                         <input type="file" id="chat-attach-input" accept="image/*,.txt,.md,.csv,.json,.py,.js,.html,.css,.xml,.log" hidden>
                                         <button type="button" id="chat-attach-btn" class="chat-attach-btn" title="پیوست تصویر یا فایل" aria-label="پیوست تصویر یا فایل">📎</button>
+                                        <button type="button" id="chat-image-btn" class="chat-attach-btn" title="ساخت شکل آموزشی (روزی ۵ تصویر)" aria-label="ساخت شکل آموزشی">🎨</button>
                                         <textarea id="chat-input" class="chat-input" rows="1" aria-label="پیام به دستیار ریاضی" placeholder="سوال ریاضی‌ات را بنویس یا فایل بفرست… (Enter ارسال، Shift+Enter خط جدید)"></textarea>
                                         <button type="button" id="chat-send-btn" class="chat-send-btn" aria-label="ارسال">➤</button>
                                     </div>
@@ -1781,6 +1782,11 @@ function navigateToPage(page, options = {}) {
         }
         openProfileRoute(page === 'history' ? 'history' : null);
         return;
+    }
+    /* رفتن به هر بخش دیگر، مودال پروفایل را می‌بندد (روی صفحه نماند) */
+    if (typeof window.closeProfileModal === 'function'
+            && !document.getElementById('profile-modal')?.hidden) {
+        window.closeProfileModal();
     }
 
     /* باندل تنبل بخش: اولین ورود، کد آن بخش دانلود می‌شود؛ تا آماده‌شدن،

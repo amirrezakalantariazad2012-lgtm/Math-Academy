@@ -60,7 +60,15 @@
     function activate() {
         if (!ensureRoot()) return;
         const r = rootEl();
+        /* راند ۵ (موج ۲): محتوای تب قبلی پاک شود — قبلاً بانک سوالات زیر
+           محتوای تب قبلی (مثلاً جامعه) رندر می‌شد و دو بخش روی هم می‌افتادند. */
+        const content = document.getElementById('adm-content');
+        if (content) {
+            Array.from(content.children).forEach(ch => { if (ch !== r) ch.remove(); });
+            if (r.parentElement !== content) content.appendChild(r);
+        }
         r.hidden = false;
+        document.getElementById('admin-tab-questions')?.scrollIntoView({ block: 'nearest', inline: 'center' });
         load();
     }
 
@@ -152,7 +160,11 @@
             const opts = Array.isArray(it.options) ? it.options : [];
             const optHtml = isNumeric
                 ? `<span class="aqb-chip aqb-chip--num">پاسخ عددی: ${esc(it.correct)}</span>`
-                : opts.map((o, i) => `<span class="aqb-opt ${String(it.correct) === String(i) ? 'aqb-opt--correct' : ''}">${'الفبتپث'.slice(i * 2, i * 2 + 1) || i}) ${esc(o)}</span>`).join('');
+                : opts.map((o, i) => {
+                    const letter = ['الف', 'ب', 'ج', 'د'][i] || String(i + 1);
+                    const isCorrect = String(it.correct) === letter || String(it.correct) === String(i);
+                    return `<span class="aqb-opt ${isCorrect ? 'aqb-opt--correct' : ''}">${letter}) ${esc(String(o).replace(/^(?:الف|ب|ج|د)\s*\)/, '').trim())}${isCorrect ? ' ✓' : ''}</span>`;
+                }).join('');
             return `
             <div class="aqb-card" data-id="${it.id}">
                 <div class="aqb-card-head">
@@ -217,7 +229,7 @@
             st.form = null;
             renderForm();
             rootEl()?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } catch (e) { alert(e.message); }
+        } catch (e) { if (typeof showAppAlert === 'function') showAppAlert(e.message, 'بانک سوالات', 'error'); }
     }
 
     async function del(id, card) {
@@ -229,7 +241,7 @@
             st.total = Math.max(0, st.total - 1);
             const cnt = rootEl()?.querySelector('.aqb-count');
             if (cnt) cnt.textContent = '📚 ' + faNum(st.total) + ' سوال';
-        } catch (e) { alert('حذف نشد: ' + e.message); }
+        } catch (e) { if (typeof showAppAlert === 'function') showAppAlert('حذف نشد: ' + e.message, 'بانک سوالات', 'error'); }
     }
 
     /* ═══ فرم افزودن/ویرایش ═══ */
@@ -364,7 +376,7 @@
             renderForm();
             load();
         } catch (e) {
-            alert('ذخیره نشد: ' + e.message);
+            if (typeof showAppAlert === 'function') showAppAlert('ذخیره نشد: ' + e.message, 'بانک سوالات', 'error');
         }
     }
 
@@ -384,7 +396,9 @@
     else tryInit();
     /* اگر پنل ادمین بعداً mount شود (SPA)، دوباره تلاش کن */
     const mo = new MutationObserver(() => {
-        if (document.getElementById('adm-tabs') && !document.getElementById('admin-tab-questions') && window.__aqbInit !== 'done') {
+        /* پنل ادمین در هر ورود از نو ساخته می‌شود؛ تب سوالات باید دوباره بیاید */
+        if (document.getElementById('adm-tabs') && !document.getElementById('admin-tab-questions')) {
+            window.__aqbInit = null;
             tries = 0; tryInit();
         }
     });

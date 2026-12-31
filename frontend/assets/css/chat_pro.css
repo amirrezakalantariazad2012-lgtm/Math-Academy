@@ -993,3 +993,20 @@ html:not([data-theme="dark"]) .chat-inline-code { color: #4c812c; }
     background: linear-gradient(180deg, rgba(122, 182, 72, 0.4), rgba(91, 150, 53, 0.4));
     border-radius: 99px;
 }
+
+/* راند ۵: دکمهٔ تلاش مجدد در حباب خطای چت‌بات */
+.chat-msg__retry { margin-top: 8px; }
+.chat-retry-btn {
+    border: 1.5px solid rgba(122, 182, 72, .55);
+    background: rgba(122, 182, 72, .12);
+    color: inherit;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 12.5px;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+    min-height: 38px;
+}
+.chat-retry-btn:hover { background: rgba(122, 182, 72, .3); }
+.chat-retry-btn:disabled { opacity: .5; cursor: default; }

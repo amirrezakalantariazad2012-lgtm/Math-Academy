@@ -314,14 +314,21 @@ def _student_stats(conn, student_id: int, class_id: int | None = None) -> dict:
     u = conn.execute("SELECT xp, fullname, username, grade FROM users WHERE id=%s",
                      (student_id,)).fetchone() or {}
     mastery = None
+    weak_lessons = []
     try:
         st = conn.execute("SELECT state_json FROM user_app_state WHERE user_id=%s",
                           (student_id,)).fetchone()
         if st and st["state_json"]:
             learning = (json.loads(st["state_json"]) or {}).get("learning") or {}
             vals = []
-            for v in (learning.get("skillMastery") or {}).values():
-                vals.append(float(v.get("mastery", 0)) * 100 if isinstance(v, dict) else float(v))
+            for _lid, v in (learning.get("skillMastery") or {}).items():
+                _m = float(v.get("mastery", 0)) * 100 if isinstance(v, dict) else float(v)
+                vals.append(_m)
+                if _m < 60:
+                    weak_lessons.append({"lesson_id": str(_lid).removeprefix("tb:"),
+                                         "mastery_percent": round(_m, 1)})
+            weak_lessons.sort(key=lambda w: w["mastery_percent"])
+            weak_lessons = weak_lessons[:8]
             if vals:
                 mastery = round(sum(vals) / len(vals), 1)
     except Exception:
@@ -334,6 +341,7 @@ def _student_stats(conn, student_id: int, class_id: int | None = None) -> dict:
         "graded": len(graded),
         "completion_percent": round(100.0 * len(rows) / total, 1) if total else 0.0,
         "average_percent": round(sum(pct) / len(pct), 1) if pct else None,
+        "weak_lessons": weak_lessons,
     }
 
 
@@ -377,8 +385,45 @@ def teacher_dashboard():
                if role == "teacher" else "")
             + "ORDER BY s.submitted_at DESC LIMIT 15",
             (user["id"],) if role == "teacher" else ()).fetchall()
+        # راند ۵ (موج ۲): KPI معلم — دانش‌آموز، جلسهٔ پیش‌رو، تکلیف سررسیدگذشته
+        students_total = overdue = 0
+        upcoming = []
+        try:
+            if role == "teacher":
+                students_total = conn.execute(
+                    "SELECT COUNT(DISTINCT e.student_id) AS n FROM lms_enrollments e "
+                    "JOIN lms_class_teachers ct ON ct.class_id=e.class_id AND ct.teacher_id=%s "
+                    "WHERE e.status='active'", (user["id"],)).fetchone()["n"]
+                overdue = conn.execute(
+                    "SELECT COUNT(*) AS n FROM lms_assignments a "
+                    "JOIN lms_class_teachers ct ON ct.class_id=a.class_id AND ct.teacher_id=%s "
+                    "WHERE a.published=1 AND a.due_at IS NOT NULL AND a.due_at <> '' AND a.due_at < %s",
+                    (user["id"], _now())).fetchone()["n"]
+                upcoming = [dict(r) for r in conn.execute(
+                    "SELECT s.id, s.title, s.starts_at, s.location, c.name AS class_name "
+                    "FROM lms_sessions s JOIN lms_classes c ON c.id=s.class_id "
+                    "JOIN lms_class_teachers ct ON ct.class_id=s.class_id AND ct.teacher_id=%s "
+                    "WHERE s.starts_at >= %s ORDER BY s.starts_at LIMIT 5",
+                    (user["id"], _now())).fetchall()]
+            else:
+                students_total = conn.execute(
+                    "SELECT COUNT(DISTINCT student_id) AS n FROM lms_enrollments "
+                    "WHERE status='active'").fetchone()["n"]
+                overdue = conn.execute(
+                    "SELECT COUNT(*) AS n FROM lms_assignments WHERE published=1 "
+                    "AND due_at IS NOT NULL AND due_at <> '' AND due_at < %s", (_now(),)).fetchone()["n"]
+                upcoming = [dict(r) for r in conn.execute(
+                    "SELECT s.id, s.title, s.starts_at, s.location, c.name AS class_name "
+                    "FROM lms_sessions s JOIN lms_classes c ON c.id=s.class_id "
+                    "WHERE s.starts_at >= %s ORDER BY s.starts_at LIMIT 5",
+                    (_now(),)).fetchall()]
+        except Exception:
+            pass
         return jsonify({"success": True, "classes": classes,
                         "pending_grading": int(pending),
+                        "students_total": int(students_total),
+                        "overdue_assignments": int(overdue),
+                        "upcoming_sessions": upcoming,
                         "recent_submissions": [_submission_public(r) for r in recent]})
     finally:
         conn.close()
@@ -491,8 +536,11 @@ def admin_create_teacher():
             if not ok:
                 return _err(uerr)
             password = str(data.get("password") or "")
-            if len(password) < 8:
-                return _err("رمز عبور معلم باید دست‌کم ۸ نویسه باشد")
+            from backend.security import validate_password_strength
+
+            pw_err = validate_password_strength(password, username)
+            if pw_err:
+                return _err(pw_err)
             grade = _grade(data.get("grade")) or "8"
             if conn.execute("SELECT 1 FROM users WHERE LOWER(username)=LOWER(%s)",
                             (username,)).fetchone():
@@ -586,8 +634,12 @@ def admin_teacher_action(teacher_id: int, action: str):
             conn.commit()
         else:  # reset-password
             password = str(_body().get("password") or "")
-            if password and len(password) < 8:
-                return _err("رمز جدید باید دست‌کم ۸ نویسه باشد")
+            if password:
+                from backend.security import validate_password_strength
+
+                pw_err = validate_password_strength(password)
+                if pw_err:
+                    return _err(pw_err)
             if not password:
                 password = "Tch-" + "".join(
                     secrets.choice(string.ascii_letters + string.digits) for _ in range(10))
@@ -598,6 +650,14 @@ def admin_teacher_action(teacher_id: int, action: str):
             conn.commit()
             destroy_user_sessions(teacher_id, keep_current=False)
         row = _admin_teacher_or_404(conn, teacher_id)
+        try:
+            from backend.admin_security import log_admin_action
+            from backend.rate_limit import client_ip
+
+            log_admin_action(admin["id"], f"lms_teacher_{action}",
+                             target=f"teacher#{teacher_id}", ip=client_ip())
+        except Exception:
+            pass
         return jsonify({"success": True,
                         "teacher": _teacher_public(conn, row) if row else None, **extra})
     finally:
@@ -667,6 +727,14 @@ def join_class():
     code = _txt(_body().get("code"), 12).upper().replace("-", "").replace(" ", "")
     if not code:
         return _err("کد کلاس لازم است")
+    # R5: class codes are short by design (kids type them) — bound guessing.
+    from backend.rate_limit import client_ip, rate_limited
+
+    _join_uid = current_user_id()
+    if rate_limited(f"lms-join:u{_join_uid}", 10, 600) or rate_limited(
+        f"lms-join:ip{client_ip()}", 30, 600
+    ):
+        return _err("تلاش‌های زیاد برای کد کلاس؛ کمی بعد دوباره امتحان کنید", 429)
     conn = get_db()
     try:
         user, role, bad = _require(conn, "student")
@@ -1261,9 +1329,28 @@ def class_report(class_id: int):
                                     -(r["average_percent"] or 0)))
         avgs = [r["average_percent"] for r in reports if r["average_percent"] is not None]
         comps = [r["completion_percent"] for r in reports]
+        asg_stats = []
+        for a in conn.execute(
+                "SELECT id, title, kind, max_score, due_at FROM lms_assignments "
+                "WHERE class_id=%s AND published=1 ORDER BY id", (class_id,)).fetchall():
+            subs = conn.execute(
+                "SELECT status, score FROM lms_submissions WHERE assignment_id=%s",
+                (a["id"],)).fetchall()
+            graded = [100.0 * float(x["score"]) / float(a["max_score"])
+                      for x in subs if x["status"] == "graded" and x["score"] is not None
+                      and float(a["max_score"] or 0) > 0]
+            asg_stats.append({
+                "id": a["id"], "title": a["title"], "kind": a["kind"],
+                "due_at": a["due_at"], "submitted": len(subs),
+                "students_total": len(reports),
+                "completion_percent": round(100.0 * len(subs) / len(reports), 1) if reports else 0.0,
+                "average_percent": round(sum(graded) / len(graded), 1) if graded else None,
+                "pending": sum(1 for x in subs if x["status"] == "submitted"),
+            })
         return jsonify({"success": True,
                         "class": _class_public(conn, row, user, role),
                         "students": reports,
+                        "assignments": asg_stats,
                         "summary": {
                             "student_count": len(reports),
                             "average_percent": round(sum(avgs) / len(avgs), 1) if avgs else None,

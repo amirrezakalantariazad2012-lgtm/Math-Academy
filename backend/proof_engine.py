@@ -88,12 +88,23 @@ def list_proofs(grade, is_sampad: bool = False) -> list[dict]:
             if is_sampad or not p.get("sampad")]
 
 
+_LEGACY_IDS = {
+    "pythagorean": "g8-pythagoras-proof",
+    "g8-pythagoras": "g8-pythagoras-proof",
+}
+
+
 def get_proof(grade, proof_id: str) -> dict | None:
     g = normalize_grade(grade)
     if g is None:
         return None
+    proof_id = _LEGACY_IDS.get(str(proof_id or ""), proof_id)
     for p in _load_proofs(g):
         if p.get("id") == proof_id:
+            return p
+    # شناسهٔ قدیمی بدون پسوند -proof
+    for p in _load_proofs(g):
+        if p.get("id") == f"{proof_id}-proof":
             return p
     return None
 

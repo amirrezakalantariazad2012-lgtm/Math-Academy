@@ -1500,3 +1500,28 @@ html[data-theme="dark"] .r36-plreport__tag--gap { color: #a5b4fc; }
     .duo-node__caption { max-width: 140px; font-size: 12.5px; }
     .duo-player__body { padding-inline: 12px; }
 }
+
+/* ═══════════ راند ۵ (موج ۲): صیقل مسیر یادگیری و پلیر ═══════════ */
+.duo-node--shake { animation: duoNodeShake .4s ease; }
+@keyframes duoNodeShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(5px); }
+    55% { transform: translateX(-5px); }
+    80% { transform: translateX(3px); }
+}
+.duo-node__caption .duo-node__xp { margin-inline-start: 6px; opacity: .75; font-size: 11px; font-weight: 800; }
+.duo-player__counter { flex: 0 0 auto; font-size: 12.5px; font-weight: 900;
+    color: var(--duo-text-dim, inherit); white-space: nowrap; }
+.learn-resume-banner { margin-bottom: 14px; }
+.learn-error .duo-quest__claim { margin-top: 12px; min-height: 44px; }
+/* گزینه‌های پلیر: حرف گزینه همیشه خوانا (روشن و تیره) */
+.duo-option__letter { color: #3f6212; background: #ecfccb; border: 1.5px solid #a3e635; }
+html[data-theme="dark"] .duo-option__letter { color: #d9f99d; background: rgba(132, 204, 22, .16); border-color: rgba(163, 230, 53, .5); }
+.duo-option--correct .duo-option__letter, .duo-option--wrong .duo-option__letter { color: #fff; }
+/* نوار تحویل پلیر بالای safe-area و طوطی */
+.duo-checkbar { padding-bottom: env(safe-area-inset-bottom, 0px); }
+@media (max-width: 480px) {
+    .duo-player__counter { font-size: 11.5px; }
+    .duo-node__caption { max-width: 150px; }
+}
+@media (prefers-reduced-motion: reduce) { .duo-node--shake { animation: none; } }

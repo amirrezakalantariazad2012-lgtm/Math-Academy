@@ -220,8 +220,8 @@ async function register() {
         return;
     }
 
-    if (password.length < 5) {
-        showMsg(msg, "رمز عبور باید حداقل ۵ کاراکتر باشد", "error");
+    if (password.length < 8) {
+        showMsg(msg, "رمز عبور باید حداقل ۸ کاراکتر باشد", "error");
         return;
     }
 
@@ -308,6 +308,9 @@ function checkPasswordStrength() {
 function showMsg(el, text, type) {
     el.innerText = text;
     el.className = "msg " + type;
+    /* راند ۵ QA: پیام زیر دکمه‌هاست و روی گوشی زیر قاب می‌ماند؛ کاربر خطای ورود را نمی‌دید */
+    el.setAttribute("role", "alert");
+    try { el.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (_) { /* noop */ }
 }
 
 document.addEventListener("DOMContentLoaded", () => {

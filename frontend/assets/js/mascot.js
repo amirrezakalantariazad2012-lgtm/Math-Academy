@@ -455,8 +455,8 @@
            لنگرِ برچسب «راست» است: margin-right منفی ← حرکت به راست، مثبت ← به چپ */
         let shift = 0;
         const hr = hint.getBoundingClientRect();
-        if (hr.left < 4) shift = hr.left - 4;          // منفی → به راست
-        else if (hr.right > window.innerWidth - 4) shift = hr.right - (window.innerWidth - 4); // مثبت → به چپ
+        if (hr.left < 10) shift = hr.left - 10;          // منفی → به راست (حاشیهٔ امن ۱۰px + بزرگ‌نمایی هاور)
+        else if (hr.right > window.innerWidth - 10) shift = hr.right - (window.innerWidth - 10); // مثبت → به چپ
         hint.style.marginRight = shift ? Math.round(shift) + 'px' : '';
     }
 
@@ -599,6 +599,7 @@
         applySavedPos();
         attachDrag();
         window.addEventListener('resize', clampHostToViewport);
+        window.addEventListener('resize', clampHint);
         /* راند ۱۴: گیرهٔ برچسب دعوت — حتی بدون کشیدن (موقعیت پیش‌فرض CSS) */
         clampHint();
         window.addEventListener('load', clampHint);
@@ -773,7 +774,20 @@
         if (!box) return;
         const el = document.createElement('div');
         el.className = `parrot-msg parrot-msg--${role}` + (opts.error ? ' parrot-msg--err' : '');
-        el.innerHTML = `<div class="parrot-msg__bubble">${displayHtml}</div>`;
+        const retryHtml = opts.retryText
+            ? '<div class="parrot-msg__retry"><button type="button" class="parrot-retry-btn">🔄 دوباره تلاش کن</button></div>'
+            : '';
+        el.innerHTML = `<div class="parrot-msg__bubble">${displayHtml}${retryHtml}</div>`;
+        const retryBtn = el.querySelector('.parrot-retry-btn');
+        if (retryBtn) {
+            retryBtn.addEventListener('click', () => {
+                if (chatBusy) return;
+                retryBtn.disabled = true;
+                const inp = chat.querySelector('#parrot-chat-input');
+                if (inp) inp.value = opts.retryText;
+                sendChat();
+            });
+        }
         box.appendChild(el);
         box.scrollTop = box.scrollHeight;
         renderTexIn(el);
@@ -820,7 +834,7 @@
                 exam_active: !!d.exam_active,
             };
         } catch (_) {
-            aiInfo = { checked: true, checkedAt: 0, userId, configured: false, model: '', allowed: true, exam_active: false };
+            aiInfo = { checked: true, checkedAt: 0, userId, configured: null, model: '', allowed: true, exam_active: false };
         }
         return aiInfo;
     }
@@ -858,13 +872,43 @@
     }
 
     function friendlyHttpError(status, serverMsg) {
-        if (serverMsg && !/^<\s*!?doctype|^<\s*html/i.test(String(serverMsg).trim())) {
+        // پیام سرور فقط وقتی فارسی است نشان داده می‌شود؛ خطای انگلیسی/فنی نه
+        if (serverMsg && /[\u0600-\u06FF]/.test(String(serverMsg))
+                && !/^<\s*!?doctype|^<\s*html/i.test(String(serverMsg).trim())) {
             return serverMsg;
         }
         if (status === 401 || status === 403) return 'نشست شما منقضی شده یا دسترسی گفتگو محدود است؛ لطفاً دوباره وارد شوید.';
         if (status === 429) return 'تعداد درخواست‌ها زیاد است؛ لطفاً چند لحظه صبر کنید و دوباره امتحان کنید.';
         if (status === 502 || status === 503 || status === 504) return 'سرور هوش مصنوعی موقتاً در دسترس نیست (خطای موقت). لطفاً چند لحظه بعد دوباره تلاش کن.';
         return 'خطا در ارتباط با هوش مصنوعی — لطفاً دوباره تلاش کن.';
+    }
+
+    /* فرمان قطعی طوطی بدون کلید AI — /api/parrot/ask + اجرای اکشن مجاز */
+    async function tryParrotCommand(text, user) {
+        try {
+            const res = await fetchWithTimeout('/api/parrot/ask', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    text,
+                    context: { grade: String(user.grade || ''), section: '' },
+                }),
+            }, 10000);
+            const d = await res.json().catch(() => ({}));
+            if (!res.ok || d.source !== 'command') return false;
+            pushMsg('assistant', fmtReply(d.reply || 'چشم! 🦜'));
+            const act = d.action || {};
+            const pageOf = { quiz: 'quiz', review: 'review', learn: 'learn', lab: 'lab' };
+            const target = pageOf[act.target] || act.target;
+            if (act.type && act.type !== 'answer' && act.type !== 'none' && target) {
+                if (typeof navigateToPage === 'function') navigateToPage(target);
+                else document.querySelector(`.menu-btn[data-page="${target}"]`)?.click();
+            }
+            return true;
+        } catch (_) {
+            return false;
+        }
     }
 
     async function sendChat() {
@@ -895,13 +939,18 @@
         let hadError = false;
         try {
             const st = await checkAiStatus(user.id);
-            if (!st.configured) {
+            if (st.configured === false) {
+                // بدون کلید هم فرمان‌های قطعی طوطی («برو آزمون»…) کار می‌کنند
+                const done = await tryParrotCommand(text, user);
                 if (typingEl) typingEl.remove();
+                if (done) { setStatus('آماده'); return; }
                 hadError = true;
                 aiInfo.checkedAt = 0;
-                pushMsg('assistant', 'کلید هوش مصنوعی هنوز تنظیم نشده است یا موقتاً در دسترس نیست. از مدیریت بخواه تنظیمات AI را بررسی کند. 🔑', { error: true });
+                pushMsg('assistant', fmtReply('هوش مصنوعی هنوز فعال نشده است (کلید Gemini روی سرور تنظیم نشده)؛ اما فرمان‌های ساده کار می‌کنند — مثلاً بگو «برو به آزمون» یا «مرور رو شروع کن». بقیهٔ بخش‌های برنامه هم کامل کار می‌کنند. 🦜'), { error: true });
                 if (typeof Hoosha !== 'undefined') Hoosha.sad(1200);
-                setStatus('کلید AI تنظیم نشده');
+                setStatus('هوش مصنوعی فعال نشده');
+                // چیپ‌های سؤال درسی بدون کلید مرده‌اند؛ فرمان‌های کارآمد نشان بده
+                setChips(['برو به آزمون', 'مرور رو شروع کن', 'درس رو شروع کن', 'آزمایشگاه رو باز کن']);
                 return;
             }
             let convId = await ensureConversation(user.id);
@@ -934,14 +983,14 @@
             if (!res.ok || !d.success) {
                 hadError = true;
                 const errText = friendlyHttpError(res.status, d && d.error);
-                pushMsg('assistant', esc(errText), { error: true });
+                pushMsg('assistant', esc(errText), { error: true, retryText: text });
                 if (typeof Hoosha !== 'undefined') Hoosha.sad(1200);
                 setStatus('خطا در پاسخ‌گویی');
             } else if (d.ai_error) {
                 hadError = true;
                 aiInfo.checkedAt = 0;
                 const errReply = (d.assistant_message && d.assistant_message.content) || 'ارتباط با هوش مصنوعی موقتاً برقرار نشد. لطفاً دوباره امتحان کن.';
-                pushMsg('assistant', fmtReply(errReply), { error: true });
+                pushMsg('assistant', fmtReply(errReply), { error: true, retryText: text });
                 if (typeof Hoosha !== 'undefined') Hoosha.sad(1200);
                 setStatus('پاسخ ناموفق (موقت)');
             } else {
@@ -973,7 +1022,7 @@
             const msg = (err && err.name === 'AbortError')
                 ? 'زمان پاسخ‌گویی هوش مصنوعی تمام شد (تایم‌اوت ۳۰ ثانیه). لطفاً دوباره امتحان کن. 🙏'
                 : friendlyHttpError(err && err.status, err && err.message && err.status ? err.message : '');
-            pushMsg('assistant', esc(msg), { error: true });
+            pushMsg('assistant', esc(msg), { error: true, retryText: text });
             if (typeof Hoosha !== 'undefined') Hoosha.sad(1200);
             setStatus('خطا در اتصال');
         } finally {

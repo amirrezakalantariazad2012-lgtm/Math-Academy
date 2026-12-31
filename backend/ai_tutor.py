@@ -287,6 +287,17 @@ def build_tutor_context(user_id: int, lesson_id: str | None = None,
 
 # ───────────────────────── هسته‌ی اجرای نقش‌ها ─────────────────────────
 
+def _tutor_error_fa(err: str, text: str) -> str:
+    """کد خطای _ai_chat → پیام فارسی آمادهٔ نمایش (کد ماشینی هرگز به UI نمی‌رود)."""
+    if err == "not_configured":
+        from backend.gemini_api import MSG_NO_KEY
+        return MSG_NO_KEY
+    # api_error: متن خودش پیام فارسی دروازه است؛ اگر خالی/لاتین بود، عمومی
+    msg = str(text or "").strip()
+    if msg and any("\u0600" <= ch <= "\u06ff" for ch in msg):
+        return msg
+    return "معلم هوشمند الان در دسترس نیست؛ کمی بعد دوباره امتحان کن 🌿"
+
 def _run_role(role: str, context: str, task: str, *, max_len: int = 6000,
               reasoning_effort: str = "medium", max_tokens: int | None = None) -> dict:
     """اجرای یک نقش با _ai_chat موجود. هرگز exception نمی‌دهد.
@@ -321,6 +332,16 @@ def _run_role(role: str, context: str, task: str, *, max_len: int = 6000,
             return None
         return out.strip()
 
+    # نقش‌هایی که خروجی‌شان «حل» است و برابری غلط در آن‌ها یعنی رد پاسخ
+    _verify_roles = {"solve", "proof"}
+
+    def _acceptable(cleaned: str | None) -> bool:
+        if not cleaned:
+            return False
+        if role in _verify_roles and _steps_have_false_equality([cleaned]):
+            return False
+        return True
+
     try:
         from backend.chat_ai import _ai_chat
         messages = [
@@ -329,24 +350,36 @@ def _run_role(role: str, context: str, task: str, *, max_len: int = 6000,
         ]
         text, err, model = _ai_chat(messages, reasoning_effort=reasoning_effort, feature="tutor",
                                     max_tokens=max_tokens or 1500)
+        # راند ۵: خطای _ai_chat هرگز پاسخ موفق نیست — متنِ خطا (پیام فارسی
+        # آمادهٔ نمایش) یا کد ماشینی (not_configured) نباید به‌عنوان درس
+        # معلم برگردد؛ فراخوان فالبک قطعی خودش را نشان می‌دهد.
+        if err:
+            return {"success": False, "error": _tutor_error_fa(err, text),
+                    "error_kind": err}
         cleaned = _clean(text)
-        # تلاش دوم فقط وقتی مدل «متن واقعی» داده که فارسی/تمیز نبوده
-        if cleaned is None and text and not err:
-            messages.append({"role": "user", "content":
-                             "پاسخت انگلیسی/فینگلیش بود یا زنجیرهٔ فکر را نشان داد. "
-                             "دوباره بنویس — این‌بار: فقط خط‌به‌خط فارسیِ روان با حروف فارسی "
-                             "(بدون نوشتن فارسی با حروف لاتین)، بدون مقدمه و تحلیل، مستقیم پاسخ."})
+        # تلاش دوم فقط وقتی مدل «متن واقعی» داده که فارسی/تمیز/درست نبوده
+        if not _acceptable(cleaned) and text:
+            reason = ("در پاسخت یک برابری ریاضی غلط هست. محاسبه‌ها را دوباره چک کن و "
+                      "حل را بدون هیچ برابری نادرست، فقط فارسی و مستقیم بازنویسی کن."
+                      if cleaned else
+                      "پاسخت انگلیسی/فینگلیش بود یا زنجیرهٔ فکر را نشان داد. "
+                      "دوباره بنویس — این‌بار: فقط خط‌به‌خط فارسیِ روان با حروف فارسی "
+                      "(بدون نوشتن فارسی با حروف لاتین)، بدون مقدمه و تحلیل، مستقیم پاسخ.")
+            messages.append({"role": "user", "content": reason})
             text2, err2, model = _ai_chat(messages, reasoning_effort=reasoning_effort,
+                                          feature="tutor",
                                           max_tokens=max_tokens or 1500)
+            if err2:
+                return {"success": False, "error": _tutor_error_fa(err2, text2),
+                        "error_kind": err2}
             cleaned = _clean(text2)
-            if cleaned is None:
-                err = err2 or "پاسخ نامعتبر"
-        if cleaned:
+        if _acceptable(cleaned):
             return {"success": True, "text": cleaned, "model": model}
-        return {"success": False, "error": (err or None) or "پاسخ فارسی تمیز از معلم هوشمند نگرفتیم؛ دوباره امتحان کن"}
+        return {"success": False,
+                "error": "پاسخ مطمئنی از معلم هوشمند نگرفتیم؛ دوباره امتحان کن 🌿"}
     except Exception:
         logger.exception("tutor role %s failed", role)
-        return {"success": False, "error": "خطای ارتباط با معلم هوشمند"}
+        return {"success": False, "error": "خطای ارتباط با معلم هوشمند؛ کمی بعد دوباره امتحان کن"}
 
 
 def _extract_json(text: str) -> dict | None:
@@ -858,11 +891,17 @@ def verify_equality(lhs: str, rhs: str) -> dict:
         diff = sympy.simplify(a - b)
         if diff == 0:
             return {"verified": True, "reason": "simplifies_to_zero"}
-        eq = a.equals(b)
-        if eq is True:
-            return {"verified": True, "reason": "equals"}
-        if eq is False or (diff.is_number and diff != 0):
+        # معادلهٔ نمادین (2x=6) ادعای «اتحاد» نیست؛ equals=False فقط یعنی
+        # برای همهٔ xها برابر نیستند، نه اینکه معادله غلط است. فقط وقتی
+        # تفاضل عدد ثابتِ ناصفر است (x+1=x+2 یا 2+2=5) حکم قطعی «غلط» می‌دهیم.
+        if diff.is_number and diff != 0:
             return {"verified": False, "reason": "not_equal"}
+        if not (a.free_symbols or b.free_symbols):
+            eq = a.equals(b)
+            if eq is True:
+                return {"verified": True, "reason": "equals"}
+            if eq is False:
+                return {"verified": False, "reason": "not_equal"}
         return {"verified": None, "reason": "undecided"}
     except Exception:
         return {"verified": None, "reason": "parse_error"}

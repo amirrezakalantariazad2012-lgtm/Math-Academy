@@ -63,7 +63,7 @@ def adaptive_weak_prereqs():
         out = compute_weak_prereqs(uid, grade, kind)
     except Exception as exc:
         logger.warning("/api/adaptive/weak-prereqs failed: %s", exc)
-        return jsonify({"error": str(exc)}), 500
+        return jsonify({"error": "خطای داخلی سرور"}), 500
     return jsonify(out)
 
 
@@ -88,7 +88,7 @@ def adaptive_remedial_path():
         out = suggest_remedial_path(uid, grade, kind, chapter_num)
     except Exception as exc:
         logger.warning("/api/adaptive/remedial-path failed: %s", exc)
-        return jsonify({"error": str(exc)}), 500
+        return jsonify({"error": "خطای داخلی سرور"}), 500
     return jsonify(out)
 
 
@@ -107,7 +107,7 @@ def adaptive_next_topic():
         out = suggest_next_topic(uid, grade, kind)
     except Exception as exc:
         logger.warning("/api/adaptive/next-topic failed: %s", exc)
-        return jsonify({"error": str(exc)}), 500
+        return jsonify({"error": "خطای داخلی سرور"}), 500
     return jsonify(out)
 
 
@@ -126,7 +126,7 @@ def adaptive_review():
         out = suggest_review(uid, grade, kind)
     except Exception as exc:
         logger.warning("/api/adaptive/review failed: %s", exc)
-        return jsonify({"error": str(exc)}), 500
+        return jsonify({"error": "خطای داخلی سرور"}), 500
     return jsonify(out)
 
 
@@ -146,7 +146,7 @@ def adaptive_difficulty():
         out = suggest_difficulty_adjustment(uid, topic_id)
     except Exception as exc:
         logger.warning("/api/adaptive/difficulty failed: %s", exc)
-        return jsonify({"error": str(exc)}), 500
+        return jsonify({"error": "خطای داخلی سرور"}), 500
     return jsonify(out)
 
 
@@ -179,4 +179,4 @@ def adaptive_overview():
         })
     except Exception as exc:
         logger.warning("/api/adaptive/overview failed: %s", exc)
-        return jsonify({"error": str(exc)}), 500
+        return jsonify({"error": "خطای داخلی سرور"}), 500

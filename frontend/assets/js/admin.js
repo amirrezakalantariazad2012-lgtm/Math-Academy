@@ -12,6 +12,9 @@
         query: '',
         roleFilter: '',
         statusFilter: '',
+        gradeFilter: '',
+        auditQuery: '',
+        feedQuery: '',
         feedKind: 'all',
         pollTimer: null,
         booted: false,
@@ -65,7 +68,8 @@
 
     function fmtDuration(sec) {
         sec = Math.max(0, Math.floor(Number(sec || 0)));
-        if (sec < 60) return faNum(sec) + ' ثانیه';
+        if (sec === 0) return '—';
+        if (sec < 60) return 'کمتر از ۱ دقیقه';
         const m = Math.floor(sec / 60);
         if (m < 60) return faNum(m) + ' دقیقه';
         const h = Math.floor(m / 60), rm = m % 60;
@@ -138,6 +142,8 @@
         'audit:view_user': '👁 مشاهدهٔ جزئیات کاربر',
         'audit:add_limits': '🎁 افزودن سهمیه',
         'audit:denied': '⛔ تلاش دسترسی غیرمجاز',
+        'audit:role_change': '🎭 تغییر نقش کاربر',
+        'audit:bulk': '👥 عملیات گروهی کاربران',
     };
     function activityMeta(item) {
         const a = String(item.action || '');
@@ -207,7 +213,10 @@
         tabTicket();
         /* پاک‌سازی پولینگ چالش هنگام خروج از تب چالش‌ها */
         if (prevTab === 'challenges' && tab !== 'challenges') unmountChallengeBridge();
-        $$('#adm-tabs .adm-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        $$('#adm-tabs .adm-tab').forEach(b => {
+            b.classList.toggle('active', b.dataset.tab === tab);
+            if (b.dataset.tab === tab) b.scrollIntoView({ block: 'nearest', inline: 'center' });
+        });
         const content = $('#adm-content');
         if (!content) return;
         content.innerHTML = `<div class="adm-loading"><div class="spin"></div>در حال بارگذاری…</div>`;
@@ -467,10 +476,11 @@
         const seq = tabTicket();
         const content = $('#adm-content');
         try {
-            const [ov, feed, health] = await Promise.all([
+            const [ov, feed, health, ver] = await Promise.all([
                 api('/api/admin/panel/overview'),
                 api('/api/admin/panel/activity?limit=12'),
                 api('/api/admin/panel/health?live=1').catch(() => null),
+                api('/api/version').catch(() => null),
             ]);
             const live = $('#adm-live-txt');
             if (live) {
@@ -490,7 +500,27 @@
                 ['💬', ov.chats_total, 'پیام چت با هوش مصنوعی', '#ec4899'],
                 ['⭐', ov.xp_total, 'مجموع XP کاربران', '#facc15'],
                 ['🕐', fmtDuration((ov.online_minutes_today || 0) * 60), 'زمان آنلاین امروز (همه)', '#14b8a6'],
+                ['👩‍🏫', ov.teachers_total ?? 0, 'معلم', '#0284c7'],
+                ['🏫', ov.classes_active ?? 0, 'کلاس فعال مدرسه', '#059669'],
+                ['✏️', ov.pending_grading ?? 0, 'تحویل در انتظار نمره', '#dc2626'],
+                ['🚫', ov.blocked_total ?? 0, 'حساب مسدود', '#7c3aed'],
             ];
+            const gd = ov.grade_distribution || {};
+            const gdMax = Math.max(1, gd['7'] || 0, gd['8'] || 0, gd['9'] || 0);
+            const gradeBars = [['۷', 'هفتم', gd['7'] || 0], ['۸', 'هشتم', gd['8'] || 0], ['۹', 'نهم', gd['9'] || 0]]
+                .map(([n, lbl, c]) => `<div class="adm-gradebar">
+                    <span>پایهٔ ${lbl}</span>
+                    <div class="adm-gradebar__track"><i style="width:${Math.round(c / gdMax * 100)}%"></i></div>
+                    <b>${fmtInt(c)}</b></div>`).join('');
+            const verHtml = ver ? `<div class="adm-section adm-vercard">
+                    <div class="adm-section-title">🧩 نسخه و سلامت سامانه</div>
+                    <div class="adm-vergrid">
+                        <span>نسخهٔ برنامه <b dir="ltr">${esc(ver.version || '—')}</b></span>
+                        <span>نسخهٔ محتوا <b dir="ltr">${esc(ver.content_version || '—')}</b></span>
+                        <span>اسکیما <b>${faNum(ver.schema_version ?? '—')}</b></span>
+                        <span>وضعیت <b>${ver.ready ? '✅ آماده' : '⏳ در حال آماده‌سازی'}</b></span>
+                        <span>کامیت <b dir="ltr">${esc(String(ver.git_sha || '—').slice(0, 10))}</b></span>
+                    </div></div>` : '';
             const chart = Array.isArray(ov.activity_14d) ? ov.activity_14d : [];
             const maxUsers = Math.max(1, ...chart.map(d => d.users || 0));
             const dayLabel = (iso) => {
@@ -500,7 +530,6 @@
             };
             if (!tabIsCurrent(seq)) return; /* راند ۲۳: پاسخِ کهنه — کاربر تب دیگر را باز کرده */
             content.innerHTML = `
-                <div id="adm-health-slot">${renderHealthPanel(health)}</div>
                 <div class="adm-stats adm-stats--wide">
                     ${stats.map(([ico, num, lbl, c]) => `
                         <div class="adm-stat" style="--sc:${c}">
@@ -520,22 +549,63 @@
                             </div>`).join('')}
                     </div>
                 </div>` : ''}
+                <div class="adm-section">
+                    <div class="adm-section-title">🎓 توزیع کاربران بر اساس پایه</div>
+                    ${gradeBars}
+                </div>
+                <div id="adm-health-slot">${renderHealthPanel(health)}</div>
                 <div class="adm-quick">
                     <button class="adm-btn" data-quick-tab="users">👥 مدیریت کاربران</button>
+                    <button class="adm-btn" data-quick-tab="lms">🏫 مدرسه و معلم‌ها</button>
+                    <button class="adm-btn" data-quick-tab="questions">🧮 بانک سوالات</button>
                     <button class="adm-btn" data-quick-tab="challenges">🎯 مرکز چالش‌ها</button>
                     <button class="adm-btn" data-quick-tab="activity">⚡ فید فعالیت</button>
-                    <button class="adm-btn" data-quick-tab="security">🔒 امنیت</button>
+                    <button class="adm-btn" data-quick-tab="security">🔒 امنیت و حسابرسی</button>
+                    <button class="adm-btn" data-quick-tab="ai">🤖 هوش مصنوعی</button>
+                    <button class="adm-btn ghost" id="adm-export-activity">⬇️ خروجی فعالیت‌ها (CSV)</button>
                 </div>
+                ${verHtml}
                 <div class="adm-section">
                     <div class="adm-section-title">⚡ آخرین فعالیت‌ها <span class="hint">۱۲ رویداد اخیر</span></div>
                     <div class="adm-tl-list">${feedBlock(feed.items || [])}</div>
                 </div>`;
-            $$('[data-quick-tab]', content).forEach(b => b.addEventListener('click', () => setTab(b.dataset.quickTab)));
+            $$('[data-quick-tab]', content).forEach(b => b.addEventListener('click', () => {
+                if (b.dataset.quickTab === 'questions') {
+                    const qt = document.getElementById('admin-tab-questions');
+                    if (qt) { qt.click(); return; }
+                }
+                setTab(b.dataset.quickTab);
+            }));
+            const expBtn = $('#adm-export-activity', content);
+            if (expBtn) expBtn.addEventListener('click', async () => {
+                expBtn.disabled = true;
+                try {
+                    const data = await api('/api/admin/panel/activity?limit=300');
+                    const rows = [['زمان', 'کاربر', 'اقدام', 'جزئیات', 'IP']];
+                    (data.items || []).forEach(it => rows.push([
+                        it.created_at || '', it.username || '', activityMeta(it).label,
+                        it.detail || it.path || '', it.ip || '']));
+                    downloadCsv(rows, 'activity');
+                    toast('خروجی فعالیت‌ها آماده شد ⬇️');
+                } catch (e) { toast(e.message || 'خطا در خروجی', true); }
+                expBtn.disabled = false;
+            });
             bindHealthActions(content, ov.online_now);
         } catch (e) {
             if (!tabIsCurrent(seq)) return;
-            content.innerHTML = errBlock(e);
+            content.innerHTML = errBlock(e, 'dashboard');
+            bindRetry(content);
         }
+    }
+
+    function downloadCsv(rows, name) {
+        const csv = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
     }
 
     function feedBlock(items) {
@@ -551,8 +621,16 @@
         }).join('');
     }
 
-    function errBlock(e) {
-        return `<div class="admin-denied"><div class="big">😕</div><h3>${esc(e.message || 'خطا')}</h3></div>`;
+    function errBlock(e, retryTab) {
+        return `<div class="admin-denied" role="alert"><div class="big">😕</div>
+            <h3>${esc(e.message || 'خطا در بارگذاری')}</h3>
+            <p>اتصال یا سرور پاسخ نداد؛ دوباره تلاش کنید.</p>
+            ${retryTab ? `<button type="button" class="adm-btn adm-btn--primary" data-adm-retry="${retryTab}">🔄 تلاش دوباره</button>` : ''}
+        </div>`;
+    }
+    function bindRetry(content) {
+        const b = content && content.querySelector('[data-adm-retry]');
+        if (b) b.addEventListener('click', () => setTab(b.dataset.admRetry));
     }
 
     /* ─── کاربران ──────────────────────────────────────────── */
@@ -580,6 +658,12 @@
                         <option value="blocked"${state.statusFilter === 'blocked' ? ' selected' : ''}>مسدود</option>
                         <option value="chat_blocked"${state.statusFilter === 'chat_blocked' ? ' selected' : ''}>چت قطع</option>
                     </select>
+                    <select class="adm-select" id="adm-grade-f" aria-label="فیلتر پایه">
+                        <option value="">همهٔ پایه‌ها</option>
+                        <option value="7"${state.gradeFilter === '7' ? ' selected' : ''}>پایهٔ هفتم</option>
+                        <option value="8"${state.gradeFilter === '8' ? ' selected' : ''}>پایهٔ هشتم</option>
+                        <option value="9"${state.gradeFilter === '9' ? ' selected' : ''}>پایهٔ نهم</option>
+                    </select>
                     <button class="adm-btn ghost" id="adm-refresh">🔄 بازخوانی</button>
                     <button class="adm-btn ghost" id="adm-export">⬇️ خروجی CSV</button>
                 </div>
@@ -603,6 +687,7 @@
         }, 350));
         $('#adm-role-f').addEventListener('change', e => { state.roleFilter = e.target.value; renderUsers(); });
         $('#adm-status-f').addEventListener('change', e => { state.statusFilter = e.target.value; renderUsers(); });
+        $('#adm-grade-f').addEventListener('change', e => { state.gradeFilter = e.target.value; renderUsers(); });
         $('#adm-refresh').addEventListener('click', renderUsers);
         state.selectedIds = state.selectedIds || new Set();
         $('#adm-bulk-clear')?.addEventListener('click', () => {
@@ -661,6 +746,10 @@
         if (action === 'delete' && !(await showAppConfirm(`آیا از ${labels[action]} مطمئن هستید؟ این کار قابل برگشت نیست.`, 'حذف دائمی کاربر'))) {
             return;
         }
+        if ((action === 'block' || action === 'chat_block') &&
+            !(await showAppConfirm(`آیا از ${labels[action]} مطمئن هستید؟`, 'تأیید عملیات گروهی'))) {
+            return;
+        }
         try {
             const res = await api('/api/admin/panel/users/bulk-action', {
                 method: 'POST',
@@ -671,7 +760,7 @@
             await renderUsers(true);
             syncBulkUI();
         } catch (e) {
-            toast(e.message || 'خطا در عملیات گروهی');
+            toast(e.message || 'خطا در عملیات گروهی', true);
         }
     }
 
@@ -688,8 +777,18 @@
             const data = await api('/api/admin/panel/users?' + params.toString());
             if (seq !== state.tabSeq) return; /* راند ۲۳: پاسخِ کهنه */
             state.users = data.users || [];
+            if (state.gradeFilter) {
+                const fa2en = { '۷': '7', '۸': '8', '۹': '9' };
+                state.users = state.users.filter(u =>
+                    String(u.grade || '').replace(/[۷۸۹]/g, d => fa2en[d]) === state.gradeFilter);
+            }
             state.selectedIds = state.selectedIds || new Set();
             body.innerHTML = usersTable(sortUsers(state.users));
+            const clr = $('#adm-clear-filters', body);
+            if (clr) clr.addEventListener('click', () => {
+                state.query = ''; state.roleFilter = ''; state.statusFilter = ''; state.gradeFilter = '';
+                loadUsers();
+            });
             const allCb = $('#adm-chk-all', body);
             if (allCb) {
                 allCb.addEventListener('change', () => {
@@ -760,18 +859,14 @@
             u.id, u.fullname || '', u.username || '', u.grade || '', u.xp || 0,
             u.role || 'user', u.access_blocked ? 'بله' : 'خیر', u.online_seconds_total || 0, u.last_seen_at || '',
         ]);
-        const csv = [head, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
-        const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `users-${new Date().toISOString().slice(0, 10)}.csv`;
-        a.click();
-        URL.revokeObjectURL(a.href);
+        downloadCsv([head, ...rows], 'users');
         toast(`خروجی ${faNum(users.length)} کاربر آماده شد`);
     }
 
     function usersTable(users) {
-        if (!users.length) return `<div class="adm-empty">کاربری یافت نشد.</div>`;
+        if (!users.length) return `<div class="adm-empty"><div class="big">👥</div>
+            کاربری با این جست‌وجو/فیلتر یافت نشد.<br>
+            <button type="button" class="adm-btn ghost" id="adm-clear-filters" style="margin-top:10px">پاک‌کردن فیلترها</button></div>`;
         const sk = state.sortKey || 'id';
         const arrow = k => (sk === k ? (state.sortDir === 'asc' ? ' ▲' : ' ▼') : '');
         const sel = state.selectedIds || new Set();
@@ -780,7 +875,7 @@
                 <thead><tr>
                     <th class="adm-th-chk"><input type="checkbox" class="adm-chk-all" id="adm-chk-all" title="انتخاب همه"></th>
                     <th data-sort="fullname" class="adm-th-sort">کاربر${arrow('fullname')}</th><th>نقش</th><th data-sort="grade" class="adm-th-sort">پایه${arrow('grade')}</th><th data-sort="xp" class="adm-th-sort">XP${arrow('xp')}</th>
-                    <th>وضعیت</th><th data-sort="online_seconds_total" class="adm-th-sort">آنلاین (کل)${arrow('online_seconds_total')}</th><th data-sort="last_seen_at" class="adm-th-sort">آخرین فعالیت${arrow('last_seen_at')}</th><th>رمز</th><th></th>
+                    <th>وضعیت</th><th data-sort="online_seconds_total" class="adm-th-sort">آنلاین (کل)${arrow('online_seconds_total')}</th><th data-sort="last_seen_at" class="adm-th-sort">آخرین فعالیت${arrow('last_seen_at')}</th><th title="آیا رمز کاربر برای مدیر قابل نمایش است؟">رمز قابل‌نمایش</th><th></th>
                 </tr></thead>
                 <tbody>
                 ${users.map(u => {
@@ -802,13 +897,13 @@
                             <div class="adm-avatar">${esc(initial)}</div>
                             <div><div class="nm">${esc(u.fullname || '—')}</div><div class="un">@${esc(u.username)}</div></div>
                         </div></td>
-                        <td>${badges.filter(b => b.includes('ادمین') || b.includes('مدیر')).join(' ') || '<span class="adm-badge">کاربر</span>'}</td>
+                        <td>${badges.filter(b => b.includes('ادمین') || b.includes('مدیر') || b.includes('معلم')).join(' ') || '<span class="adm-badge">کاربر</span>'}</td>
                         <td>${u.grade ? faNum(u.grade) : '—'}</td>
                         <td>${fmtInt(u.xp)}</td>
-                        <td>${badges.filter(b => !b.includes('ادمین') && !b.includes('مدیر')).join(' ') || (u.online_now ? '<span class="adm-badge ok"><span class="adm-online-dot"></span>آنلاین</span>' : '<span class="adm-badge info"><span class="adm-off-dot"></span>آفلاین</span>')}</td>
+                        <td>${badges.filter(b => !b.includes('ادمین') && !b.includes('مدیر') && !b.includes('معلم')).join(' ') || (u.online_now ? '<span class="adm-badge ok"><span class="adm-online-dot"></span>آنلاین</span>' : '<span class="adm-badge info"><span class="adm-off-dot"></span>آفلاین</span>')}</td>
                         <td title="امروز: ${esc(fmtDuration(u.online_seconds_today))}">${fmtDuration(u.online_seconds_total)}</td>
                         <td>${timeAgo(u.last_seen_at)}</td>
-                        <td>${u.has_password ? '<span class="adm-badge ok">🔑 موجود</span>' : '<span class="adm-badge warn">—</span>'}</td>
+                        <td>${u.has_password ? '<span class="adm-badge ok">🔑 بله</span>' : '<span class="adm-badge info">خیر</span>'}</td>
                         <td><div class="adm-actions"><button class="adm-kebab" title="اقدامات">⋯</button></div></td>
                     </tr>`;
                 }).join('')}
@@ -913,9 +1008,9 @@
     }
 
     async function actResetPassword(u) {
-        const pw = await showAppInput(`رمز عبور جدید برای «${u.username}» (حداقل ۵ کاراکتر):\n⚠️ نشست‌های فعلی این کاربر بسته می‌شود.`, '', 'تنظیم رمز عبور');
+        const pw = await showAppInput(`رمز عبور جدید برای «${u.username}» (حداقل ۸ کاراکتر):\n⚠️ نشست‌های فعلی این کاربر بسته می‌شود.`, '', 'تنظیم رمز عبور');
         if (pw === null) return;
-        if (pw.trim().length < 5) { toast('رمز باید حداقل ۵ کاراکتر باشد', true); return; }
+        if (pw.trim().length < 8) { toast('رمز باید حداقل ۸ کاراکتر باشد', true); return; }
         doAction(u.id, 'reset_password', { new_password: pw.trim() },
             `رمز «${u.username}» تغییر کند؟`);
     }
@@ -937,8 +1032,9 @@
             document.body.appendChild(back);
             back.addEventListener('click', ev => { if (ev.target === back) closeDetail(); });
         }
-        back.innerHTML = `<div class="adm-modal"><div class="adm-loading"><div class="spin"></div>در حال بارگذاری…</div></div>`;
+        back.innerHTML = `<div class="adm-modal" role="dialog" aria-modal="true" aria-label="جزئیات کاربر"><div class="adm-loading"><div class="spin"></div>در حال بارگذاری…</div></div>`;
         back.style.display = 'grid';
+        document.addEventListener('keydown', detailEsc);
         try {
             const data = await api(`/api/admin/panel/users/${uid}`);
             renderDetail(back, data.user);
@@ -947,7 +1043,9 @@
         }
     }
 
+    function detailEsc(ev) { if (ev.key === 'Escape') closeDetail(); }
     function closeDetail() {
+        document.removeEventListener('keydown', detailEsc);
         const back = $('#adm-modal-back');
         if (back) back.remove();
     }
@@ -1062,7 +1160,7 @@
                 if (a === 'reset_password') { actResetPassword({ id: d.id, username: d.username }); return; }
                 await doAction(d.id, a, {}, a === 'delete' ? `حساب «${d.username}» برای همیشه حذف شود؟` : null);
                 closeDetail();
-                openUserDetail(d.id);
+                if (a !== 'delete') openUserDetail(d.id);
             });
         });
     }
@@ -1085,6 +1183,8 @@
                 <div class="adm-section-title">⚡ جریان فعالیت کاربران <span class="hint">۳۰۰ رویداد اخیر</span></div>
                 <div class="adm-feed-filters" id="adm-feed-chips">
                     ${chips.map(([id, lbl]) => `<button class="adm-chip${state.feedKind === id ? ' active' : ''}" data-k="${id}">${lbl}</button>`).join('')}
+                    <input id="adm-feed-q" type="search" placeholder="جست‌وجو در فعالیت‌ها (نام، اقدام، IP)…"
+                        value="${esc(state.feedQuery)}" aria-label="جست‌وجو در فعالیت‌ها">
                 </div>
                 <div id="adm-feed-body"><div class="adm-loading"><div class="spin"></div>در حال بارگذاری…</div></div>
             </div>`;
@@ -1095,6 +1195,10 @@
                 renderFeed();
             });
         });
+        $('#adm-feed-q').addEventListener('input', debounce(e => {
+            state.feedQuery = e.target.value.trim();
+            renderFeed();
+        }, 300));
         await renderFeed();
     }
 
@@ -1112,6 +1216,11 @@
             let items = data.items || [];
             if (kind === 'api') items = items.filter(it => it.action === 'api');
             else if (kind !== 'all') items = items.filter(it => it.action === kind);
+            if (state.feedQuery) {
+                const q = state.feedQuery.toLowerCase();
+                items = items.filter(it => [it.username, it.fullname, it.action, it.detail, it.path, it.ip]
+                    .some(v => String(v || '').toLowerCase().includes(q)));
+            }
             body.innerHTML = `<div class="adm-tl-list">${feedBlock(items)}</div>
                 <div style="margin-top:8px;font-size:11.5px;color:var(--adm-ink-muted);font-weight:700">${faNum(items.length)} رویداد</div>`;
         } catch (e) {
@@ -1164,11 +1273,41 @@
                 </div>
                 <div class="adm-section">
                     <div class="adm-section-title">🛡️ ردِ حسابرسی ادمین‌ها <span class="hint">هر اقدام مدیریتی ثبت شده است</span></div>
-                    <div class="adm-tl-list">${audit.items?.length ? feedBlock(audit.items) : '<div class="adm-empty">هنوز اقدام مدیریتی ثبت نشده است.</div>'}</div>
+                    <div class="adm-feed-filters">
+                        <input id="adm-audit-q" type="search" placeholder="جست‌وجو در حسابرسی (اقدام، کاربر، جزئیات)…"
+                            value="${esc(state.auditQuery)}" aria-label="جست‌وجو در حسابرسی">
+                        <button type="button" class="adm-btn ghost" id="adm-audit-export">⬇️ خروجی CSV</button>
+                    </div>
+                    <div class="adm-tl-list" id="adm-audit-list"></div>
                 </div>`;
+            const auditItems = audit.items || [];
+            const renderAudit = () => {
+                const q = state.auditQuery.toLowerCase();
+                const items = q ? auditItems.filter(it =>
+                    [it.username, it.fullname, it.action, it.detail, it.path, it.ip,
+                     activityMeta(it).label].some(v => String(v || '').toLowerCase().includes(q)))
+                    : auditItems;
+                const host = $('#adm-audit-list', content);
+                if (host) host.innerHTML = items.length ? feedBlock(items)
+                    : '<div class="adm-empty">موردی با این جست‌وجو در رد حسابرسی نیست.</div>';
+                return items;
+            };
+            renderAudit();
+            $('#adm-audit-q', content)?.addEventListener('input', debounce(e => {
+                state.auditQuery = e.target.value.trim();
+                renderAudit();
+            }, 250));
+            $('#adm-audit-export', content)?.addEventListener('click', () => {
+                const rows = [['زمان', 'مدیر', 'اقدام', 'جزئیات', 'IP']];
+                renderAudit().forEach(it => rows.push([it.created_at || '', it.username || '',
+                    activityMeta(it).label, it.detail || it.path || '', it.ip || '']));
+                downloadCsv(rows, 'audit-log');
+                toast('خروجی رد حسابرسی آماده شد ⬇️');
+            });
         } catch (e) {
             if (!tabIsCurrent(seq)) return;
-            content.innerHTML = errBlock(e);
+            content.innerHTML = errBlock(e, 'security');
+            bindRetry(content);
         }
     }
 
@@ -1202,6 +1341,10 @@
                     <div class="adm-section-title">📊 بینش هوشمند پلتفرم — آمار مصرف و توصیهٔ AI</div>
                     <div id="adm-ai-insights"><div class="adm-loading"><div class="spin"></div>در حال بارگذاری…</div></div>
                 </div>`;
+            const statusBox = $('#adm-ai-status-box');
+            if (statusBox && cfg.key_source) {
+                statusBox.innerHTML += `<br>منبع کلید: <b dir="ltr">${esc(cfg.key_source)}</b>`;
+            }
             const refreshBtn = $('#adm-ai-refresh');
             if (refreshBtn) refreshBtn.addEventListener('click', () => {
                 refreshBtn.disabled = true;
@@ -1214,7 +1357,8 @@
             }
         } catch (e) {
             if (!tabIsCurrent(seq)) return;
-            content.innerHTML = errBlock(e);
+            content.innerHTML = errBlock(e, 'ai');
+            bindRetry(content);
         }
     }
 
@@ -1254,10 +1398,10 @@
                 <div class="adm-section">
                     <div class="adm-section-title">📢 انتشار اطلاعیه جدید (نمایش در صفحهٔ اصلی)</div>
                     <div style="display:grid;gap:8px;margin-top:10px">
-                        <input id="adm-ann-title" type="text" placeholder="عنوان اطلاعیه (مثلاً: مسابقه بزرگ ریاضی این هفته)" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(128,128,128,.35)">
-                        <textarea id="adm-ann-body" rows="2" placeholder="متن اطلاعیه…" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(128,128,128,.35)"></textarea>
+                        <input id="adm-ann-title" type="text" placeholder="عنوان اطلاعیه (مثلاً: مسابقه بزرگ ریاضی این هفته)" class="adm-input">
+                        <textarea id="adm-ann-body" rows="2" placeholder="متن اطلاعیه…" class="adm-input"></textarea>
                         <div style="display:flex;gap:10px;align-items:center">
-                            <select id="adm-ann-level" style="padding:8px;border-radius:8px;border:1px solid rgba(128,128,128,.35)">
+                            <select id="adm-ann-level" class="adm-input">
                                 <option value="info">📢 اطلاعیه عمومی</option>
                                 <option value="success">🎉 خبر خوش / مسابقه</option>
                                 <option value="warn">⚠️ هشدار مهم</option>
@@ -1307,12 +1451,19 @@
             });
             content.querySelectorAll('[data-ann-del]').forEach(btn => {
                 btn.addEventListener('click', async () => {
-                    await api(`/api/admin/announcements/${btn.getAttribute('data-ann-del')}`, { method: 'DELETE' });
-                    loadCommunity();
+                    if (!(await showAppConfirm('این اطلاعیه حذف شود؟', 'حذف اطلاعیه'))) return;
+                    btn.disabled = true;
+                    try {
+                        await api(`/api/admin/announcements/${btn.getAttribute('data-ann-del')}`, { method: 'DELETE' });
+                        toast('اطلاعیه حذف شد');
+                        loadCommunity();
+                    } catch (e) { btn.disabled = false; toast(e.message || 'خطا', true); }
                 });
             });
         } catch (e) {
-            content.innerHTML = errBlock(e);
+            if (!tabIsCurrent(seq)) return;
+            content.innerHTML = errBlock(e, 'community');
+            bindRetry(content);
         }
     }
 

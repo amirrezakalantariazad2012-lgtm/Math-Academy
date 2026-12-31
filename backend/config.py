@@ -327,6 +327,17 @@ def _validate_server_production_env() -> None:
         raise ValueError(
             "SECRET_KEY and JWT_SECRET must be set in server production environment"
         )
+    # R5: weak secrets silently undermine every signed/encrypted artefact.
+    # Warn loudly (not raise: rotating is an ops action, not a crash).
+    for _name in ("SECRET_KEY", "JWT_SECRET"):
+        _val = os.getenv(_name) or ""
+        if len(_val) < 32 or _val.lower() in ("secret", "changeme", "password"):
+            logger.warning(
+                "%s is weak (<32 chars or a known placeholder); rotate it "
+                "to a long random value (e.g. secrets.token_urlsafe(48))", _name,
+            )
+    if os.getenv("SECRET_KEY") == os.getenv("JWT_SECRET"):
+        logger.warning("SECRET_KEY and JWT_SECRET are identical; use distinct values")
 
 
 def get_config(env: str | None = None) -> Config:

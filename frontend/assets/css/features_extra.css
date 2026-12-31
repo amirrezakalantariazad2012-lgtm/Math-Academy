@@ -81,3 +81,29 @@
 /* نام کاربری در پروفایل */
 .prf-username-row{display:flex;gap:8px;align-items:center}
 .prf-username-hint{font-size:.78rem;opacity:.75}
+
+/* ═══════════ راند ۵ (موج ۲): داشبورد معلم ═══════════ */
+.tt-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; }
+.tt-kpi { display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 14px 8px; border-radius: 16px; text-align: center;
+    background: var(--ds-surface-2, rgba(127,127,127,.08));
+    border: 1px solid var(--ds-line, rgba(127,127,127,.2)); }
+.tt-kpi__ico { font-size: 20px; }
+.tt-kpi b { font-size: 22px; font-weight: 900; }
+.tt-kpi span:last-child { font-size: 12px; opacity: .75; font-weight: 700; }
+.tt-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.tt-quick .tt-btn { min-height: 44px; }
+.tt-search { width: 100%; box-sizing: border-box; min-height: 44px; margin: 0 0 12px;
+    padding: 9px 14px; border-radius: 99px; font-family: inherit; font-size: 14px;
+    border: 1.5px solid var(--ds-line-strong, rgba(127,127,127,.4));
+    background: var(--ds-bg, transparent); color: var(--ds-ink, inherit); }
+.tt-search:focus { outline: none; border-color: var(--ds-brand, #58a422);
+    box-shadow: 0 0 0 3px var(--ds-brand-soft, rgba(88,164,34,.18)); }
+.tt-students-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.tt-students-tools .tt-search { flex: 1 1 180px; width: auto; }
+.tt-students-tools .tt-search--sel { flex: 0 1 170px; }
+@media (max-width: 640px) {
+    .tt-kpis { grid-template-columns: repeat(3, 1fr); }
+    .tt-kpi b { font-size: 18px; }
+}
+.tt-kpi b { font-family: var(--ds-font, inherit); }

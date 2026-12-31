@@ -225,7 +225,8 @@
     }
     /* QA r4: placeholder جستجوی هدر روی موبایل بریده می‌شد */
     #global-search-input {
-        font-size: 13px !important;
+        /* راند ۵ QA: 13px باعث زوم خودکار iOS هنگام فوکوس می‌شد */
+        font-size: 16px !important;
     }
     #global-search-input::placeholder {
         font-size: 12.5px;
@@ -307,4 +308,51 @@
 @media (max-width: 720px) {
     .quiz-tabs { flex-wrap: nowrap; gap: 4px; padding: 4px; }
     .quiz-tab { flex: 1 1 0; padding: 10px 4px; font-size: 13px; line-height: 1.5; white-space: normal; }
+}
+
+/* ═══ راند ۵ QA: هدف لمس ≥44px، مودال‌ها و کشو روی موبایل ═══ */
+@media (max-width: 720px) {
+    .soc-tab, .tt-btn, .mlt-chip, .pt-filter-btn, .adm-tab, .prf-tab,
+    .quiz-stepper-reset, .about-card__email, .exam-teacher__btn {
+        min-height: 44px !important;
+    }
+    .quiz-stepper-btn { min-width: 44px !important; min-height: 44px !important; }
+    .quiz-source-option, .pred-check, .ws-topic, .ws-check {
+        min-height: 44px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    }
+    .quiz-source-option input[type="radio"],
+    .ws-topic input[type="checkbox"], .ws-check input[type="checkbox"] {
+        width: 22px; height: 22px; flex: none;
+    }
+    .sidebar { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important; }
+    .onb-spotlight { display: none !important; }
+    .profile-modal { padding: 10px !important; }
+    .profile-modal__panel { max-height: calc(100dvh - 20px) !important; }
+    .profile-modal__close { width: 44px !important; height: 44px !important; }
+    .ws-overlay { padding: 10px 10px calc(18px + env(safe-area-inset-bottom, 0px)) !important; }
+    #page-content table { max-width: 100%; }
+}
+
+/* راند ۵ QA (۲): چیپ نوع سؤال و دکمه‌های ریز باقی‌مانده */
+@media (max-width: 720px) {
+    .quiz-type-chip, .quiz-random-btn, .lms-tab, .mlt-tab, .gh-filter {
+        min-height: 44px !important;
+    }
+}
+
+/* راند ۵ QA (۳): کارت فصل‌های خانه روی موبایل دو ستونه — تک‌ستونه خیلی بلند و خالی بود */
+@media (max-width: 720px) {
+    body .home-chapters-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+    .home-chapter-card { min-height: 104px !important; padding: 12px 8px !important; }
+}
+
+/* راند ۵ QA (۴): دکمه‌های کوچک پنل مدیریت هم ≥44px */
+@media (max-width: 720px) {
+    .adm-btn, .adm-quick .adm-btn { min-height: 44px !important; }
+}
+@media (max-width: 720px) {
+    .oly-admin-btn, .adm-mini-btn { min-height: 44px !important; }
 }

@@ -213,3 +213,47 @@ curl -s http://127.0.0.1:18050/api/version
 - تست مسیر آپگرید: `python3 -m pytest tests/test_r4_deploy.py`
   (دیتابیس قدیمی + دادهٔ کاربر ← آپگرید ← حفظ داده + محتوای تازه +
   idempotent بودن).
+
+## ریپوی خصوصی (Private) و Deploy Key سرور
+
+اگر ریپو را در GitHub خصوصی (Private) کنید، سرور دیگر با آدرس HTTPS
+عمومی نمی‌تواند `git pull` بزند. راه درست و امن، **Deploy Key فقط‌خواندنی**
+است؛ سرور فقط می‌خواند و هیچ دسترسی نوشتنی به ریپو ندارد:
+
+۱. روی سرور، داخل پوشهٔ برنامه، کلید بسازید (بدون رمز عبور):
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/math_academy_deploy -N "" -C "math-academy-server"
+cat ~/.ssh/math_academy_deploy.pub
+```
+
+۲. خروجی دستور دوم (کلید عمومی، یک خط با `ssh-ed25519`) را کپی کنید.
+در GitHub بروید به ریپو ← **Settings ← Deploy keys ← Add deploy key**،
+یک عنوان بدهید (مثلاً `server`)، کلید را بچسبانید و تیک
+**Allow write access را نزنید** (فقط‌خواندنی بماند).
+
+۳. به SSH بگویید برای GitHub از همین کلید استفاده کند:
+
+```bash
+cat >> ~/.ssh/config <<'CFG'
+Host github.com
+  IdentityFile ~/.ssh/math_academy_deploy
+  IdentitiesOnly yes
+CFG
+chmod 600 ~/.ssh/config ~/.ssh/math_academy_deploy
+```
+
+۴. آدرس ریموت را SSH کنید و تست بگیرید:
+
+```bash
+git remote set-url origin git@github.com:amirrezakalantariazad2012-lgtm/Math-Academy.git
+ssh -T git@github.com        # باید پیام خوش‌آمد GitHub بیاید
+git pull                     # باید بدون رمز کار کند
+bash deploy/update.sh        # آپدیت یک‌دستوری مثل قبل کار می‌کند
+```
+
+`deploy/update.sh` فقط `git fetch`/`git merge --ff-only` می‌زند و با
+ریموت SSH هم بدون هیچ تغییری کار می‌کند. نکته: خصوصی‌کردن ریپو روی
+دسترسی Muse (توکن PAT خودش) اثری ندارد و پوش‌های بعدی مثل قبل انجام
+می‌شوند؛ Deploy Key فقط برای خواندن سرور است و اگر سرور عوض شد، همان
+کلید را از Settings ← Deploy keys حذف کنید.

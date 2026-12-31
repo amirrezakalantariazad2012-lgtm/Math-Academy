@@ -1583,3 +1583,192 @@ html[data-theme="dark"] body .duo-node__stars { background: var(--ds-surface-2);
     .sidebar-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
     .sidebar-date { flex: 0 0 auto; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   راند ۵ — فونت + تم (مرجع: مینیمال تیره؛ پس‌زمینهٔ نزدیک‌مشکی، کارت
+   تیرهٔ ظریف با حاشیهٔ نازک، تیتر نمایشی درشت، برچسب کوچک تمیز،
+   CTA اصلی قرصی سفید، سایدبار راست)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── توکن‌ها: روشن خنثی‌تر، تیره نزدیک‌مشکی مثل مرجع ── */
+:root {
+    --ds-bg: #f7f7f5;
+    --ds-surface: #ffffff;
+    --ds-surface-2: #f0f0ec;
+    --ds-surface-3: #e6e6e0;
+    --ds-ink: #17181a;
+    --ds-ink-2: #4f5056;
+    --ds-ink-3: #6e6f76;
+    --ds-line: #e5e5df;
+    --ds-line-strong: #d2d2ca;
+    --ds-cta-bg: #17181a;
+    --ds-cta-ink: #ffffff;
+}
+html[data-theme="dark"] {
+    --ds-bg: #0a0a0b;
+    --ds-surface: #141416;
+    --ds-surface-2: #1b1b1e;
+    --ds-surface-3: #242428;
+    --ds-ink: #f4f4f5;
+    --ds-ink-2: #b8b8be;
+    --ds-ink-3: #96969e;
+    --ds-line: #26262a;
+    --ds-line-strong: #38383f;
+    --ds-brand-soft: #1d2b16;
+    --ds-brand-softer: #16220f;
+    --ds-cta-bg: #ffffff;
+    --ds-cta-ink: #111113;
+    --ds-shadow-1: none;
+    --ds-shadow-2: 0 12px 32px -16px rgba(0, 0, 0, .65);
+    --ds-shadow-3: 0 24px 56px -20px rgba(0, 0, 0, .75);
+}
+
+/* ── تایپ: تیترها از نقش‌های fonts.css (ds.css دیرتر لود می‌شود) ── */
+h1 { font-family: var(--font-display, var(--ds-font)); font-weight: 400; line-height: 1.55; }
+h2, h3 { font-family: var(--font-heading, var(--ds-font)); font-weight: 800; line-height: 1.7; }
+h4 { font-family: var(--font-ui, var(--ds-font)); }
+body .ds-card__title, body .card .card-title,
+body .home-grade-title, body .home-quick-access-title {
+    font-family: var(--font-heading, var(--ds-font));
+    -webkit-text-fill-color: currentColor;
+    background: none;
+    color: var(--ds-ink) !important;
+    filter: none;
+}
+
+/* ── CTA اصلی: قرصی؛ در تیره سفید مثل مرجع، در روشن مشکی ── */
+body .primary-btn,
+body .app-notify-btn--primary,
+body .onb-btn--primary {
+    background: var(--ds-cta-bg) !important;
+    color: var(--ds-cta-ink) !important;
+    border: 1px solid var(--ds-cta-bg) !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+    font-family: var(--font-ui, var(--ds-font));
+    font-weight: 800;
+}
+body .primary-btn:hover,
+body .app-notify-btn--primary:hover { filter: brightness(1.12); }
+html[data-theme="dark"] body .primary-btn:hover,
+html[data-theme="dark"] body .app-notify-btn--primary:hover { filter: brightness(.92); }
+
+/* ── سایدبار تیره: هم‌رنگ پس‌زمینه + حاشیهٔ نازک (مرجع) ── */
+html[data-theme="dark"] body .sidebar {
+    background: var(--ds-bg) !important;
+    border-inline-end: 1px solid var(--ds-line) !important;
+}
+html[data-theme="dark"] body .app .sidebar .menu-btn.active {
+    background: var(--ds-surface-3) !important;
+    color: var(--ds-ink) !important;
+    box-shadow: inset 0 0 0 1px var(--ds-line-strong) !important;
+}
+html[data-theme="dark"] body .app .sidebar .menu-btn.active .ds-ico-wrap,
+html[data-theme="dark"] body .app .sidebar .menu-btn.active .menu-sub {
+    color: var(--ds-ink-2) !important;
+}
+html[data-theme="dark"] body .topbar {
+    background: color-mix(in srgb, var(--ds-bg) 88%, transparent) !important;
+    border-bottom: 1px solid var(--ds-line) !important;
+}
+
+/* ── رفع باگ «سلام، مهمان!»: پدینگ سمت خط جداکننده بود و متن به خط
+      می‌چسبید/بریده می‌شد؛ پدینگ به سمت درست (inline-start) رفت ── */
+@media (min-width: 860px) {
+    body .page-header-copy:has(> .page-badge) > .welcome-inline {
+        padding: 4px 0;
+        padding-inline-start: 26px;
+        padding-inline-end: 0;
+        border-inline-start: 1px solid var(--ds-line);
+        min-width: 0;
+    }
+}
+body #welcome-text {
+    font-family: var(--font-heading, var(--ds-font));
+    color: var(--ds-ink) !important;
+    line-height: 1.7;
+    overflow: visible;
+    white-space: normal;
+}
+body .welcome-sub { color: var(--ds-ink-2) !important; line-height: 1.9; }
+
+/* ── پروفایل سایدبار: متن روی آواتار/نشان‌ها نیفتد ── */
+body .user-info {
+    display: flex; align-items: center; gap: 10px;
+    min-width: 0; overflow: hidden;
+}
+body .user-info .user-avatar { flex: 0 0 auto; }
+body .user-info-text { min-width: 0; flex: 1 1 auto; }
+body .user-name {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    line-height: 1.7;
+}
+body .user-meta-row {
+    display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center;
+    min-width: 0;
+}
+/* لینک‌های تماس/ایمیل بلند در «درباره» روی کارت پروفایل نیفتند */
+body .about-card__email {
+    display: inline-block; max-width: 100%;
+    overflow-wrap: anywhere; word-break: break-word;
+    line-height: 1.8; direction: ltr; unicode-bidi: isolate;
+}
+
+/* ── ورودی/مودال/بج/کاتک/چارت: کنتراست از توکن‌ها ── */
+body input, body textarea, body select {
+    background: var(--ds-surface) !important;
+    color: var(--ds-ink) !important;
+    border-color: var(--ds-line-strong) !important;
+    font-family: var(--font-ui, var(--ds-font));
+    line-height: 1.8;
+}
+body input::placeholder, body textarea::placeholder { color: var(--ds-ink-3) !important; opacity: 1; }
+html[data-theme="dark"] body .app-notify-dialog,
+html[data-theme="dark"] body .chapter-nav-modal__panel,
+html[data-theme="dark"] body .global-search-dropdown {
+    background: var(--ds-surface) !important;
+    border: 1px solid var(--ds-line) !important;
+    color: var(--ds-ink) !important;
+}
+body .page-badge, body .learn-grade-badge, body .duo-badge, body .notif-badge {
+    font-family: var(--font-ui, var(--ds-font));
+    line-height: 1.7;
+}
+body .katex { color: var(--ds-ink); }
+body .katex-display {
+    background: var(--ds-surface-2);
+    border: 1px solid var(--ds-line);
+    border-radius: var(--ds-r-md);
+    padding: 10px 12px;
+}
+body canvas { color-scheme: light; }
+html[data-theme="dark"] body canvas { color-scheme: dark; }
+
+/* ── پنل طوطی: سطح و حاشیهٔ هم‌تم (فونت چت در fonts.css) ── */
+html[data-theme="dark"] body .parrot-chat {
+    background: var(--ds-surface) !important;
+    border: 1px solid var(--ds-line) !important;
+    color: var(--ds-ink) !important;
+}
+body .hoosha-bubble {
+    background: var(--ds-surface) !important;
+    color: var(--ds-ink) !important;
+    border: 1px solid var(--ds-line) !important;
+}
+
+/* راند ۵ (ادامه): رنگ خط خوش‌آمد در تیره + زیرنویس منو زیر دکمه نرود */
+html[data-theme="dark"] body .page-header-copy:has(> .page-badge) > .welcome-inline {
+    border-inline-start-color: var(--ds-line);
+}
+body .sidebar .menu-btn {
+    height: auto !important;
+    align-content: center;
+    row-gap: 1px;
+}
+body .sidebar .menu-btn .menu-sub { margin-top: 0; line-height: 1.65; }
+
+/* راند ۵ (ادامه): کارت پروفایل و دکمه‌های منو در ستون اسکرول سایدبار
+   فشرده (flex-shrink) می‌شدند و روی المان بعدی می‌افتادند */
+body .sidebar-scroll > * { flex-shrink: 0; }
+body .user-info { flex: 0 0 auto; min-height: 78px; }
+body .user-info .user-avatar { width: 52px; height: 52px; }

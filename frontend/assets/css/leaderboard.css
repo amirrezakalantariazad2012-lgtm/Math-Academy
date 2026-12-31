@@ -1916,3 +1916,10 @@ html[data-theme="dark"] .challenge-lb-table td:last-child {
     .ch-admin--v2 .ch-admin__hero { animation: none; }
     .league-ladder__step { transition: none; }
 }
+
+/* ═══ راند ۵ QA: پله‌های لیگ روی موبایل جمع‌وجورتر + اسنپ اسکرول ═══ */
+@media (max-width: 720px) {
+    .league-ladder { scroll-snap-type: x proximity; padding-inline: 2px; }
+    .league-ladder__step { min-width: 64px; padding: 8px 6px 7px; scroll-snap-align: start; }
+    .league-ladder__label { font-size: 0.68rem; }
+}

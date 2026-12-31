@@ -75,25 +75,21 @@ def _owns_conversation(
     conversation_id: int,
     device_id: str | None = None,
 ) -> bool:
-    # Prefer account ownership: if the conversation belongs to the same user_id
-    # then consider it owned regardless of device fingerprint. If not, allow
-    # ownership by matching an explicit device fingerprint (useful for guest
-    # or device-scoped conversations).
-    fp = _normalize_device_id(device_id)
+    # R5 IDOR fix: ownership is the account ONLY. The old device-fingerprint
+    # fallback let any signed-in user who supplied the victim's (client-
+    # generated, low-entropy, shared-school-PC) device_id read/send/rename
+    # another student's conversations. Chat routes require a session, so
+    # no guest flow needs the fallback. device_id remains a rate-limit key.
     row = conn.execute(
-        "SELECT id, user_id, device_id FROM chat_conversations WHERE id = %s",
+        "SELECT id, user_id FROM chat_conversations WHERE id = %s",
         (conversation_id,),
     ).fetchone()
     if not row:
         return False
     try:
-        if int(row.get("user_id") or 0) == int(user_id or 0):
-            return True
+        return int(row.get("user_id") or 0) == int(user_id or 0) and bool(user_id)
     except Exception:
-        pass
-    if fp and row.get("device_id") and row.get("device_id") == fp:
-        return True
-    return False
+        return False
 
 
 def _make_title(text: str) -> str:
@@ -280,6 +276,7 @@ def send_message(
     exam_mode: bool = False,
     file_name: str | None = None,
     file_text: str | None = None,
+    image_request: bool = False,
 ) -> dict | None:
     import json
 
@@ -308,7 +305,7 @@ def send_message(
     except ValueError as exc:
         return {"blocked": True, "error": str(exc)}
 
-    if not text and not attachment_data:
+    if not text and not attachment_data and not image_request:
         return None
 
     allowed, block_reason = is_chat_allowed(user_id)
@@ -349,17 +346,28 @@ def send_message(
 
     history_rows = conn.execute(
         """
-        SELECT role, content FROM chat_messages
+        SELECT role, content, meta_json FROM chat_messages
         WHERE conversation_id = %s AND role IN ('user', 'assistant')
         ORDER BY id ASC
         """,
         (conversation_id,),
     ).fetchall()
-    history = [{"role": r["role"], "content": r["content"]} for r in history_rows]
+    # پیام خطای دستیار (قطعی/بدون کلید) وارد کانتکست مدل نمی‌شود؛
+    # وگرنه مدل متن خطا را «حرف خودش» می‌پندارد و ادامه‌اش می‌دهد.
+    history = []
+    for r in history_rows:
+        if r["role"] == "assistant" and r["meta_json"]:
+            try:
+                if json.loads(r["meta_json"]).get("is_error"):
+                    continue
+            except (ValueError, AttributeError):
+                pass
+        history.append({"role": r["role"], "content": r["content"]})
     is_first_turn = not history
 
     now = _now_iso()
-    user_display = text or ("[تصویر پیوست‌شده]" if attachment_data else "")
+    user_display = text or ("🎨 ساخت شکل" if image_request
+                            else "[تصویر پیوست‌شده]" if attachment_data else "")
     is_sqlite = getattr(conn, '_is_sqlite', False)
     insert_sql = """
         INSERT INTO chat_messages(conversation_id, role, content, created_at, device_id, attachment)
@@ -378,26 +386,49 @@ def send_message(
     conn.commit()
     conn.close()
 
-    # راند ۳: مدل واحد Gemini قابلیت ساخت تصویر ندارد و مدل تصویرساز
-    # دومی هم نیست؛ درخواست تصویر به توضیح متنی/شکل متنی تبدیل می‌شود
-    # (نه دکمهٔ مرده، نه خطای خام). پرچم فقط برای راهنمای پرامپت است.
-    wants_image = (wants_image_generation(text) or bool(pending_ctx and is_affirmative(text))) and not exam_mode
+    # راند ۵: ساخت شکل با gemini-2.5-flash-image از همان دروازه/کلید/رله،
+    # سهمیه روزی ۵ تصویر هر دستگاه (روز تهران). دکمهٔ «ساخت شکل»، درخواست
+    # متنی («شکلش رو بکش») و «بله» بعد از پیشنهاد شکل هر سه این‌جا می‌آیند.
+    wants_image = (image_request or wants_image_generation(text)
+                   or bool(pending_ctx and is_affirmative(text))) and not exam_mode
 
     assistant_text = ""
     ai_error = None
     ai_model = ""
     image_meta = None
+    image_error = None
     proof_offers: list[str] = []
     pending_image_ctx_update: str | None = "__skip__"
 
-    if True:
+    if wants_image:
+        from backend.chat_image_gen import generate_chat_image
+        topic = text
+        if not topic or is_affirmative(text):
+            topic = pending_ctx or next(
+                (h["content"] for h in reversed(history)
+                 if h.get("role") == "user" and h.get("content")), "") or "شکل آموزشی ریاضی"
+        img = generate_chat_image(user_id, fp, topic, pending_context=pending_ctx)
+        if img.get("ok"):
+            image_meta = {"generated_image": img["data_url"],
+                          "image_model": img.get("image_model"),
+                          "image_usage": img.get("image_usage")}
+            assistant_text = ("اینم شکلش 🦜🎨\n"
+                              "اگه خواستی، بخش‌های شکل رو قدم‌به‌قدم برات توضیح می‌دم.")
+            pending_image_ctx_update = None
+        else:
+            # سهمیه/خطا: پیام فارسی دقیق + ادامه با توضیح متنی (نه بن‌بست)
+            image_error = {"kind": img.get("error_kind") or "server",
+                           "message": img.get("error") or "ساخت تصویر ناموفق بود.",
+                           "image_usage": img.get("image_usage")}
+
+    if not image_meta:
         try:
             prompt_text = text or "لطفاً این تصویر را بررسی کن."
-            if wants_image:
+            if wants_image and image_error:
                 prompt_text += (
-                    "\n\n(یادداشت سیستم: کاربر تصویر آموزشی خواست؛ ساخت تصویر در برنامه فعال نیست. "
-                    "صادقانه و کوتاه بگو تصویرسازی فعلاً در دسترس نیست و به‌جای آن مفهوم را با توضیح "
-                    "روشن و در صورت امکان یک شکل متنی ساده (مثل محور/جدول/نمودار متنی) یاد بده.)"
+                    "\n\n(یادداشت سیستم: ساخت تصویر انجام نشد؛ دلیل دقیق به کاربر "
+                    f"نشان داده می‌شود: «{image_error['message']}» همان را تکرار نکن؛ "
+                    "مفهوم را با توضیح روشن و در صورت امکان شکل متنی ساده یاد بده.)"
                 )
             raw_reply, ai_error, ai_model = generate_ai_reply(
                 history,
@@ -418,6 +449,9 @@ def send_message(
             ai_model = ""
 
         assistant_text, offered = strip_image_marker(raw_reply or "")
+        if offered:
+            # مدل پیشنهاد شکل داده؛ «بله»ی بعدی ساخت تصویر را فعال می‌کند
+            pending_image_ctx_update = (text or assistant_text)[:300]
         assistant_text, proof_offers = strip_proof_markers(assistant_text)
         if not assistant_text.strip():
             assistant_text = normalize_reply(raw_reply or "") or "پاسخی دریافت نشد."
@@ -439,8 +473,7 @@ def send_message(
                 proof_offers.append(pid)
         proof_offers = proof_offers[:2]
 
-        # ساخت تصویر فعال نیست؛ کانتکست معلق تصویر قدیمی هم پاک می‌شود
-        if pending_ctx:
+        if pending_ctx and pending_image_ctx_update == "__skip__":
             pending_image_ctx_update = None
 
     if not (assistant_text or "").strip():
@@ -448,10 +481,14 @@ def send_message(
 
     meta_obj: dict = {}
     if image_meta:
-        meta_obj.update(image_meta)
+        meta_obj.update({k: v for k, v in image_meta.items()
+                         if k != "generated_image"})
+        meta_obj["generated_image_stored"] = True
+    if image_error:
+        meta_obj["image_error"] = image_error
     if proof_offers:
         meta_obj["proof_offers"] = proof_offers
-    if ai_error in ("api_error",):
+    if ai_error in ("api_error", "not_configured"):
         meta_obj["is_error"] = True
         meta_obj["error_type"] = ai_error
     meta_json = json.dumps(meta_obj, ensure_ascii=False) if meta_obj else None
@@ -535,4 +572,6 @@ def send_message(
         "ai_model": ai_model,
         "image_generated": bool(image_meta),
         "image_model": image_meta.get("image_model") if image_meta else None,
+        "image_error": image_error,
+        "image_usage": (image_meta or image_error or {}).get("image_usage"),
     }

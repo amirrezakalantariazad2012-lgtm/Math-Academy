@@ -383,7 +383,19 @@ def _ensure_quests_for_today(learning: dict) -> None:
     # deterministic per (date) so all devices agree; seed rotates through the pool
     seed = int(today.replace("-", ""))
     rng = random.Random(seed)
-    ids = rng.sample(_QUEST_POOL, k=3)
+    # راند ۵ (موج ۲): از هر متریک حداکثر یک مأموریت — قبلاً xp30+xp60 یا
+    # lesson1+lesson2 با هم می‌آمدند و فهرست تکراری به نظر می‌رسید.
+    pool = _QUEST_POOL[:]
+    rng.shuffle(pool)
+    ids, seen_metrics = [], set()
+    for qid in pool:
+        metric = _QUEST_DEFS[qid]["metric"]
+        if metric in seen_metrics:
+            continue
+        seen_metrics.add(metric)
+        ids.append(qid)
+        if len(ids) == 3:
+            break
     learning["quests"] = {"date": today, "ids": ids, "progress": {}, "claimed": []}
 
 
@@ -618,6 +630,7 @@ def get_path_with_progress(state: dict, grade: str | None = None, is_sampad: boo
                 "subtitle": lesson.get("subtitle") or "",
                 "icon": lesson.get("icon") or "📘",
                 "xp": lesson.get("xp", 15),
+                "exerciseCount": len(lesson.get("exercises") or []),
                 "state": st,
                 # راند ۴۰: stateCode استاندارد چهارحالته + شرط‌ها + گرهٔ بعدی
                 "stateCode": (

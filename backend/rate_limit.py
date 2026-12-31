@@ -30,17 +30,46 @@ def rate_limited(key: str, limit: int, window_sec: float = 60.0) -> bool:
     return False
 
 
+def _valid_ip(value: str) -> str:
+    import ipaddress
+
+    try:
+        return str(ipaddress.ip_address((value or "").strip()))
+    except ValueError:
+        return ""
+
+
 def client_ip() -> str:
-    """Real client IP behind the local proxy/tunnel (see app._real_client_ip)."""
+    """Real client IP, resistant to X-Forwarded-For spoofing (R5).
+
+    Forwarding headers are honoured ONLY when the direct peer is loopback
+    (the local reverse proxy / Cloudflare tunnel — the deployed shape),
+    and only when the value parses as a real IP address, so rotating junk
+    header values cannot mint fresh rate-limit buckets. Set
+    TRUST_PROXY_HEADERS=0 when the app is ever exposed directly, and
+    TRUSTED_PROXY_IPS=<csv> to trust specific non-loopback proxies.
+    """
+    import os
+
     from flask import request
 
     ra = (request.remote_addr or "").strip()
-    if ra in ("127.0.0.1", "::1", ""):
-        cf_ip = (request.headers.get("CF-Connecting-IP") or "").strip()
+    if os.getenv("TRUST_PROXY_HEADERS", "1").strip().lower() in ("0", "false", "no"):
+        return _valid_ip(ra) or ra or "unknown"
+    trusted = {"127.0.0.1", "::1", ""}
+    trusted.update(
+        p.strip() for p in os.getenv("TRUSTED_PROXY_IPS", "").split(",") if p.strip()
+    )
+    if ra in trusted:
+        cf_ip = _valid_ip(request.headers.get("CF-Connecting-IP") or "")
         if cf_ip:
             return cf_ip
+        # LAST entry = address our proxy actually saw; earlier entries are
+        # client-supplied and spoofable.
         parts = [p.strip() for p in
                  (request.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
         if parts:
-            return parts[-1]
-    return ra or "unknown"
+            last = _valid_ip(parts[-1])
+            if last:
+                return last
+    return _valid_ip(ra) or ra or "unknown"

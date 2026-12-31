@@ -55,7 +55,7 @@ def kb_stats():
         return jsonify({"available": True, **stats})
     except Exception as exc:
         logger.warning("/api/kb/stats failed: %s", exc)
-        return jsonify({"available": False, "reason": str(exc)}), 500
+        return jsonify({"available": False, "reason": "knowledge_base_unavailable"}), 500
 
 
 @kb_bp.route("/api/kb/chapters")
@@ -118,7 +118,7 @@ def kb_chapter_detail(grade: str, kind: str, num: int):
 
 @kb_bp.route("/api/kb/search")
 def kb_search():
-    q = (request.args.get("q") or "").strip()
+    q = (request.args.get("q") or "").strip()[:200]
     grade = (request.args.get("grade") or "").strip() or None
     kind = (request.args.get("kind") or "").strip() or None
     if len(q) < 2:
@@ -134,7 +134,7 @@ def kb_search():
         hits = kb.search(q, grade=grade, kind=kind, max_results=20)
     except Exception as exc:
         logger.warning("/api/kb/search failed: %s", exc)
-        return jsonify({"error": str(exc)}), 500
+        return jsonify({"error": "خطای داخلی سرور"}), 500
     return jsonify({"query": q, "hits": hits, "count": len(hits)})
 
 
@@ -147,7 +147,10 @@ def kb_context():
     chapter_num = body.get("chapter_num")
     topic = body.get("topic")
     query = body.get("query")
-    max_chars = int(body.get("max_chars") or 2000)
+    try:
+        max_chars = max(200, min(8000, int(body.get("max_chars") or 2000)))
+    except (TypeError, ValueError):
+        max_chars = 2000
     if grade not in ("7", "8", "9"):
         return jsonify({"error": "grade نامعتبر"}), 400
     if kind not in ("official", "sampad"):
@@ -168,7 +171,7 @@ def kb_context():
         )
     except Exception as exc:
         logger.warning("/api/kb/context failed: %s", exc)
-        return jsonify({"error": str(exc)}), 500
+        return jsonify({"error": "خطای داخلی سرور"}), 500
     return jsonify(ctx)
 
 
@@ -223,5 +226,5 @@ def kb_insights():
         out = get_kb_insights_for_user(uid, grade=grade, is_sampad=is_sampad)
     except Exception as exc:
         logger.warning("/api/kb/insights failed: %s", exc)
-        return jsonify({"available": False, "reason": str(exc)}), 500
+        return jsonify({"available": False, "reason": "knowledge_base_unavailable"}), 500
     return jsonify(out)

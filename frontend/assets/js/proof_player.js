@@ -136,7 +136,12 @@
                 }
                 return list;
             }).catch(function () { state.lists[g] = []; return []; });
-        })).then(function () { return state.lists; });
+        })).then(function () {
+            /* QA راند ۵: اگر همهٔ فهرست‌ها خالی برگشتند (قطعی شبکه)،
+               Promise را نگه نداریم تا ورود بعدی دوباره تلاش کند */
+            if (!allProofs().length) state.listsPromise = null;
+            return state.lists;
+        });
         return state.listsPromise;
     }
     function loadDone(force) {
@@ -148,9 +153,10 @@
             return state.donePromise;
         }
         state.donePromise = fetchJson('/api/proofs/done').then(function (r) {
+            if (!r.ok) { state.donePromise = null; return state.done; }
             state.done = new Set((r.data && r.data.done) || []);
             return state.done;
-        }).catch(function () { return state.done; });
+        }).catch(function () { state.donePromise = null; return state.done; });
         return state.donePromise;
     }
     function allProofs() {
@@ -503,8 +509,11 @@
         e.container.innerHTML = '<div class="pp-root"><div class="pp-loading">در حال بارگذاری اثبات…</div></div>';
         return loadLists().then(function () {
             var summary = findSummary(id);
-            var g = grade && GRADES.indexOf(String(grade)) >= 0 ? String(grade)
-                  : (summary ? summary.grade : userGrade());
+            /* پایهٔ واقعی اثبات از کاتالوگ می‌آید؛ grade ورودی ممکن است
+               از لینک قدیمی/جست‌وجو اشتباه باشد و نباید ۴۰۴ بسازد */
+            var g = summary ? summary.grade
+                  : (grade && GRADES.indexOf(String(grade)) >= 0 ? String(grade)
+                     : userGrade());
             return fetchJson('/api/solver/proof/' + g + '/' + encodeURIComponent(id))
                 .then(function (r) {
                     if (epoch !== state.epoch) return false;
@@ -1068,4 +1077,18 @@
     window.ProofsStudio = { mount: initProofsInteractions, openProof: openProof };
     /* ماژول کشف قدیمی دیگر روی داشبورد سوار نمی‌شود */
     window.mountProofsDiscovery = function () { /* replaced by proof_player (R4) */ };
+    /* QA راند ۵: ورود مستقیم/رفرش روی /proofs — قالب صفحه قبل از لود
+       باندل تنبل سوار می‌شود و initProofsInteractions آن لحظه هنوز وجود
+       ندارد، پس داشبورد خالی می‌ماند. اگر همین حالا روی صفحهٔ اثبات‌ها
+       هستیم و داشبورد رندر نشده، خودمان را راه بیندازیم. */
+    (function selfInitIfDirectEntry() {
+        var e = els();
+        var onProofsPage = document.body &&
+            document.body.dataset.activePage === 'proofs';
+        if (onProofsPage && e.dashboard && e.container &&
+                !e.dashboard.querySelector('.pp-root') &&
+                !e.container.querySelector('.pp-root')) {
+            initProofsInteractions();
+        }
+    })();
 })();

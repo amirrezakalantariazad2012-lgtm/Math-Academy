@@ -149,6 +149,9 @@ def _proxy_remote_shared_api(payload: dict | None = None):
         return jsonify({"success": False, "error": "اتصال به سرور برقرار نشد. دوباره تلاش کنید."}), 503
 
 app = Flask(__name__)
+# R5: hard body cap enforced while reading (teacher upload is 10MB;
+# everything else is already limited to 2MB by _reject_oversized_payload).
+app.config['MAX_CONTENT_LENGTH'] = 12 * 1024 * 1024
 from backend.math_api import math_bp
 
 app.register_blueprint(math_bp)
@@ -370,16 +373,44 @@ def no_cache_api(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-        response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self' data: blob:; "
-            "script-src 'self' 'unsafe-inline'; "
-            "style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data: blob:; "
-            "connect-src 'self'; "
-            "font-src 'self' data:;"
+        # HSTS only over https (direct or via the loopback TLS proxy);
+        # sending it on plain-http desktop installs is meaningless.
+        _https = request.is_secure or (
+            (request.remote_addr or "") in ("127.0.0.1", "::1", "")
+            and request.headers.get("X-Forwarded-Proto", "") == "https"
         )
+        if _https:
+            response.headers["Strict-Transport-Security"] = (
+                "max-age=31536000; includeSubDomains"
+            )
+        response.headers["Permissions-Policy"] = (
+            "camera=(self), microphone=(self), geolocation=(), payment=(), "
+            "usb=(), bluetooth=(), serial=(), midi=()"
+        )
+        response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+        # R5: never overwrite a route-set CSP — upload/download routes set
+        # a sandbox policy for user files, which this used to clobber.
+        # 'unsafe-inline' remains: index.html still carries an inline
+        # bootstrap script (frontend-owned); every other directive is
+        # locked down, incl. WASM voice ('wasm-unsafe-eval'), the PWA
+        # service worker and blob media, self-hosted fonts/KaTeX.
+        if "Content-Security-Policy" not in response.headers:
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; "
+                "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; "
+                "style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data: blob:; "
+                "media-src 'self' data: blob:; "
+                "connect-src 'self'; "
+                "font-src 'self' data:; "
+                "worker-src 'self' blob:; "
+                "manifest-src 'self'; "
+                "object-src 'none'; "
+                "base-uri 'self'; "
+                "form-action 'self'; "
+                "frame-ancestors 'self'"
+            )
         response.headers["Server"] = "SmartMath"
         if (request.path or "").startswith("/api/"):
             # Routes may opt into caching (public static-ish payloads, PDFs)
@@ -417,6 +448,48 @@ def no_cache_api(response):
     except Exception:
         pass
     return response
+
+
+@app.before_request
+def csrf_origin_guard():
+    """CSRF defence-in-depth (R5) on top of SameSite=Lax + JSON-only APIs.
+
+    State-changing requests that carry the session cookie must not come
+    from another site: a mismatched Origin/Referer, or Sec-Fetch-Site:
+    cross-site, is rejected. Requests without those headers (API clients,
+    desktop app, tests) and Bearer-token clients (no cookie) pass through,
+    so nothing legitimate breaks. Multipart uploads are the classic
+    simple-request CSRF vector this closes.
+    """
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+    if not request.cookies.get(auth_session.COOKIE_NAME):
+        # Login/register CSRF: no cookie yet, but a cross-site Origin on a
+        # credential POST is never legitimate for this same-origin app.
+        if request.path not in ("/login", "/register", "/guest-login"):
+            return None
+    fetch_site = (request.headers.get("Sec-Fetch-Site") or "").strip().lower()
+    if fetch_site == "cross-site":
+        return jsonify({"success": False, "error": "درخواست از مبدأ نامعتبر رد شد",
+                        "csrf_blocked": True}), 403
+    origin = (request.headers.get("Origin") or "").strip()
+    referer = (request.headers.get("Referer") or "").strip()
+    from urllib.parse import urlparse
+
+    for value in (origin, referer):
+        if not value:
+            continue
+        host = urlparse(value).netloc
+        allowed_hosts = {request.host}
+        if (request.remote_addr or "") in ("127.0.0.1", "::1", ""):
+            fwd_host = (request.headers.get("X-Forwarded-Host") or "").split(",")[0].strip()
+            if fwd_host:
+                allowed_hosts.add(fwd_host)
+        if host and host not in allowed_hosts:
+            return jsonify({"success": False, "error": "درخواست از مبدأ نامعتبر رد شد",
+                            "csrf_blocked": True}), 403
+        break  # Origin present and same-host: Referer need not be checked
+    return None
 
 
 @app.before_request
@@ -789,21 +862,10 @@ _LOGIN_IP_FAILS: dict[str, list[float]] = {}
 
 
 def _real_client_ip() -> str:
-    ra = (request.remote_addr or "").strip()
-    if ra in ("127.0.0.1", "::1", ""):
-        # Behind the local reverse proxy / Cloudflare tunnel only.
-        # CF-Connecting-IP is overwritten by the Cloudflare edge, so a
-        # client cannot spoof it through the tunnel.
-        cf_ip = (request.headers.get("CF-Connecting-IP") or "").strip()
-        if cf_ip:
-            return cf_ip
-        # X-Forwarded-For: the LAST entry is the address our proxy actually
-        # saw; earlier entries are client-supplied and spoofable (they used
-        # to defeat the login/register rate limits).
-        xff_parts = [p.strip() for p in (request.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
-        if xff_parts:
-            return xff_parts[-1]
-    return ra or "unknown"
+    """Spoof-resistant client IP (shared helper in backend.rate_limit)."""
+    from backend.rate_limit import client_ip
+
+    return client_ip()
 
 
 # ─── ریت‌لیمیت سبک برای مسیرهای عمومیِ پرهزینه (AI/TTS/STT) ───
@@ -873,8 +935,11 @@ def register():
     if not ok_name:
         return jsonify({"success": False, "error": name_err}), 400
 
-    if len(password) < 5:
-        return jsonify({"success": False, "error": "رمز عبور باید حداقل ۵ کاراکتر باشد"}), 400
+    from backend.security import validate_password_strength
+
+    pw_err = validate_password_strength(password, username)
+    if pw_err:
+        return jsonify({"success": False, "error": pw_err}), 400
 
     avatar, av_err = _validate_avatar_value(data.get("avatar"))
     if av_err:
@@ -927,6 +992,7 @@ def register():
             except Exception:
                 pass
             # Auto-login: mint an HttpOnly session cookie right away (1.3)
+            destroy_session()  # R5 anti-fixation, as in login
             try:
                 session_token = create_session(user_id)
             except Exception:
@@ -989,6 +1055,17 @@ def login_page_redirect():
     return send_from_directory(FRONTEND_DIR, "login.html")
 
 
+def _audit_login_lockout(username: str, ip: str) -> None:
+    """Security audit event for brute-force lockouts (no secrets/PII)."""
+    try:
+        from backend.admin_security import log_activity
+
+        log_activity(None, "login_lockout", detail=(username or "")[:60], ip=ip or "")
+    except Exception:
+        pass
+    logging.warning("login lockout username=%s ip=%s", username, ip)
+
+
 @app.route("/login", methods=["POST"])
 def login():
     data = request.json or {}
@@ -1011,9 +1088,11 @@ def login():
         for _k in [k for k, v in _LOGIN_IP_FAILS.items() if not v or now_ts - v[-1] > 900]:
             _LOGIN_IP_FAILS.pop(_k, None)
     if len(recent_fails) >= 5:
+        _audit_login_lockout(username, client_ip)
         return jsonify({"success": False, "error": "تعداد تلاش‌های ناموفق زیاد است؛ ۱۵ دقیقه دیگر امتحان کنید"}), 429
     allowed, rate_msg = check_login_allowed(client_ip, username)
     if not allowed:
+        _audit_login_lockout(username, client_ip)
         return jsonify({"success": False, "error": rate_msg}), 429
 
     conn = get_db()
@@ -1054,6 +1133,10 @@ def login():
 
         # ادمین مثل بقیه مستقیم وارد می‌شود (تأیید بات بله حذف شد)
         clear_login_attempts(client_ip, username)
+        _LOGIN_IP_FAILS.pop(fail_key, None)
+        # R5 anti-fixation: any pre-login session cookie dies here; the
+        # authenticated session below is always freshly minted.
+        destroy_session()
         record_user_session(user["id"], "login", device, request=request)
 
         # راند ۲۱: گاوصندوق رمز (بک‌فیل کاربران قدیمی) + تاریخ عضویت + لاگ ورود
@@ -3469,6 +3552,9 @@ def textbook_search_route():
         grade = None
     if kind not in (None, "official", "sampad"):
         kind = None
+    guard = _public_ai_rate_guard("tb-search", 60)
+    if guard:
+        return guard
     from backend.knowledge_base import get_kb
     results = get_kb().search(q, grade=grade, kind=kind, max_results=8)
     return jsonify({"success": True, "results": results})
@@ -4337,7 +4423,8 @@ def chat_status():
 
     device_id = resolve_device_fingerprint(device_id=request.args.get("device_id"))
     usage = get_chat_usage_for_user(user_id, device_id)
-    image_usage = {"enabled": False}  # ساخت تصویر در مدل واحد فعال نیست
+    from backend.chat_image_limits import get_image_usage
+    image_usage = get_image_usage(user_id, device_id)  # راند ۵: روزی ۵ تصویر/دستگاه
     return jsonify({
         "success": True,
         **get_ai_status(),
@@ -4498,7 +4585,8 @@ def chat_messages_send(conversation_id):
         page_context = str(payload.get("page_context") or "").strip() or None
         if not user_id:
             return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
-        if not content and not attachment and not file_text:
+        image_request = bool(payload.get("image_request"))
+        if not content and not attachment and not file_text and not image_request:
             return jsonify({"success": False, "error": "متن یا فایل پیوست الزامی است"}), 400
         # راند ۱۲: حالت آزمون — به‌جای قطعِ کامل چت، سوال‌های درسی در سطح
         # پیامِ سیستم رد می‌شوند و فقط سوال‌های ساختاری جواب می‌گیرند.
@@ -4510,6 +4598,7 @@ def chat_messages_send(conversation_id):
             user_id, conversation_id, content, device_id, attachment=attachment,
             page_context=page_context, exam_mode=exam_mode,
             file_name=file_name, file_text=file_text,
+            image_request=image_request,
         )
         if not result:
             return jsonify({"success": False, "error": "گفتگو یافت نشد"}), 404

@@ -1,34 +1,35 @@
 # Web Framework & Server
 # 5.6: نسخه‌های پین‌شده به بازهٔ سازگار تغییر کردند (سازگار با Python 3.10+)
-Flask>=2.3,<4
-Flask-CORS>=4.0
-Werkzeug>=3.0
-gunicorn>=21.2
-PyJWT>=2.8
-cryptography>=41.0
-python-dotenv>=1.0
+# R5 security: floor versions raised past known-CVE releases (gunicorn<22, requests<2.32.4, cryptography<42, Flask-CORS<5, Pillow<11 …)
+Flask>=3.1,<4
+Flask-CORS>=5.0
+Werkzeug>=3.1
+gunicorn>=22.0
+PyJWT>=2.10.1
+cryptography>=43.0
+python-dotenv>=1.0.1
 
 # Database (server runtime only)
-psycopg2-binary>=2.9
+psycopg2-binary>=2.9.10
 
 # Data Processing & Math
-sympy>=1.12
+sympy>=1.13
 numpy>=2.0
-scikit-learn>=1.5
-pandas>=2.2
+scikit-learn>=1.5.2
+pandas>=2.2.3
 
 # PDF & File Handling
-pypdf>=4.0
+pypdf>=5.0
 pymupdf>=1.24
-Pillow>=10.0
+Pillow>=11.0
 
 # Desktop Application
 pywebview>=4.2.1
 
 # API & Data
-requests>=2.31
+requests>=2.32.4
 
 # AI: فقط Gemini از راه REST با requests (backend/gemini_api.py) — SDK جدا لازم نیست
 
 # Testing
-pytest>=7.4
+pytest>=8.3

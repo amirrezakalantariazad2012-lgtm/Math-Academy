@@ -380,7 +380,7 @@
 
                     <!-- امنیت -->
                     <div class="profile-tab-panel" data-profile-panel="security">
-                        <div class="prf-sec-note">🔑 رمزت را قوی انتخاب کن: حداقل ۵ نویسه؛ ترکیب حروف و عدد آن را امن‌تر می‌کند. رمزت را با کسی در میان نگذار.</div>
+                        <div class="prf-sec-note">🔑 رمزت را قوی انتخاب کن: حداقل ۸ نویسه؛ ترکیب حروف و عدد آن را امن‌تر می‌کند. رمزت را با کسی در میان نگذار.</div>
                         <label class="prf-field">
                             <span>رمز عبور فعلی</span>
                             <input type="password" id="profile-current-pass" autocomplete="current-password">
@@ -965,8 +965,8 @@
             showMsg(msgEl, 'رمز عبور فعلی را وارد کن', 'error');
             return;
         }
-        if (newPass.length < 5) {
-            showMsg(msgEl, 'رمز جدید باید حداقل ۵ نویسه باشد', 'error');
+        if (newPass.length < 8) {
+            showMsg(msgEl, 'رمز جدید باید حداقل ۸ نویسه باشد', 'error');
             return;
         }
         if (newPass === current) {
@@ -1006,7 +1006,7 @@
 
     function strengthOf(pass) {
         let s = 0;
-        if (String(pass).length >= 6) s++;
+        if (String(pass).length >= 8) s++;
         if (String(pass).length >= 10) s++;
         if (/[a-zA-Z]/.test(pass) && /\d/.test(pass)) s++;
         if (/[^a-zA-Z0-9]/.test(pass)) s++;

@@ -201,3 +201,14 @@ APP_RUNTIME_MODE=desktop python3 -m backend.app   # http://127.0.0.1:5000
 ```
 
 Server mode uses PostgreSQL: copy `.env.example` to `.env.server`, fill in `DATABASE_URL`, `SECRET_KEY`, `JWT_SECRET` and `ADMIN_PASSWORD`, then run `python3 main.py server` (or Gunicorn: `gunicorn -w 1 --threads 24 -b 127.0.0.1:8000 backend.app:app`). A Dockerfile (`Dockerfile.smartmath`) and compose file are included. Note: `python3 main.py desktop` is defined in `main.py` but the `desktop/` package is not in this repository, so that mode does not currently run. No LICENSE file is present in the repo.
+
+## راند ۵ (نسخهٔ ۵٫۰٫۰)
+
+- **اثبات‌ها**: هر ۵۲ اثبات در گوشی و دسکتاپ، هر دو تم، هر سه حالت (یادگیری/چالش/آزمونک) مثل کاربر واقعی تست و شکل‌های ناسازگار با متن و خلأهای منطقی اصلاح شدند.
+- **فونت و تم**: فونت‌های حرفه‌ای گوگل به‌صورت خودمیزبان و ساب‌ست‌شده (بدون لینک زنده به گوگل) با نقش جدا برای هر بخش — تیتر نمایشی Lalezar، تیتر بخش Noto Kufi Arabic، متن وزیرمتن، خواندن درس Noto Naskh Arabic، چت Noto Sans Arabic، مدیریت IBM Plex Sans Arabic، اعداد Rubik. نگاشت کامل در `docs/fonts.md`. تم تیره نزدیک‌به‌مشکی با کارت‌های ظریف و CTA قرصی سفید؛ هم‌پوشانی «سلام مهمان» و کارت پروفایل سایدبار رفع شد.
+- **موبایل و همهٔ بخش‌ها**: اسکرین‌شات و کلیک‌تست همهٔ صفحه‌ها در ۳۶۰/۳۹۰/۱۲۸۰ و هر دو تم؛ هدف لمس ≥۴۴px، بدون اسکرول افقی و خطای کنسول.
+- **هوش مصنوعی**: رفع گارد sympy معادله‌ها، خطاهای فارسی و دکمهٔ تلاش دوباره، طوطی بدون کلید فرمان‌های قطعی را اجرا می‌کند، تایم‌اوت/429/JSON خراب با UX فارسی و تست mock.
+- **رلهٔ Gemini و ساخت تصویر چت**: ورکر کلادفلر امن (`docs/gemini_relay_worker.js`، راهنما `docs/GEMINI_RELAY_SETUP.md`) با `GEMINI_API_BASE` + `GEMINI_RELAY_SECRET` برای وقتی IP سرور از گوگل 403 می‌گیرد؛ ساخت شکل در چت با `gemini-2.5-flash-image`، سقف ۵ تصویر در روز برای هر دستگاه (روز تهران)، ذخیرهٔ آفلاین تا ۸MB.
+- **امنیت چندلایه**: رفع IDOR چت با device_id، CSRF، سقف brute-force حساب/IP، ضد جعل X-Forwarded-For، سیاست رمز حداقل ۸ + رد رمزهای رایج، CSP و هدرهای امنیتی، سقف بدنه، محدودیت حدس کد کلاس، لاگ ممیزی و کف نسخهٔ وابستگی‌ها — هر لایه با تست (`tests/test_r5_security.py`).
+- **پنل ادمین/معلم/یادگیری**: داشبورد KPI و نمودار، بانک سؤال سالم، خروجی CSV، ویرایش کلاس/تکلیف و گزارش دانش‌آموز با درس‌های ضعیف، تاریخ شمسی، گره‌های قفل توضیح‌دار و بنر درس نیمه‌کاره.
+- آپدیت سرور مثل قبل: `bash deploy/update.sh` و بررسی `curl -s http://127.0.0.1:18050/api/version` (باید `5.0.0` باشد). ریپوی خصوصی و Deploy Key در `docs/fa/DEPLOY.md`.

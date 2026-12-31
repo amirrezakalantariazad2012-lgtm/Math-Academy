@@ -681,7 +681,7 @@ def test_proofs_studio_interactive_3_modes_svg_highlight_and_quiz(browser, live_
         assert svg.is_visible(), "Proofs Studio SVG theorem diagram must be visible"
 
         # Check 3 interactive modes tabs exist and can be clicked cleanly
-        mode_tabs = page.locator("[data-ps-mode], .ps-mode-tab")
+        mode_tabs = page.locator("[data-pp-mode]")
         assert mode_tabs.count() >= 3, f"Expected >= 3 Proofs Studio mode tabs, found {mode_tabs.count()}"
         for i in range(min(3, mode_tabs.count())):
             mode_tabs.nth(i).click()

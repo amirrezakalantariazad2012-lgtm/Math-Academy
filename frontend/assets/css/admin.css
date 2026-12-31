@@ -943,3 +943,49 @@ html[data-theme="light"] .adm-badge.sampad {
     background: linear-gradient(135deg, rgba(250, 204, 21, 0.30), rgba(245, 158, 11, 0.18));
     color: #92600a;
 }
+
+/* ═══ راند ۵ QA: نمودار ادمین روی موبایل — ستون باریک‌تر، اسنپ ═══ */
+@media (max-width: 720px) {
+    .adm-chart { scroll-snap-type: x proximity; gap: 5px; padding-inline: 8px; }
+    .adm-chart__col { flex-basis: 28px; min-width: 28px; scroll-snap-align: start; }
+    .adm-tab { min-height: 44px; }
+}
+
+/* ═══════════ راند ۵ (موج ۲): صیقل پنل مدیریت ═══════════ */
+/* تب‌ها یک ردیف اسکرول‌پذیر — روی دسکتاپ دو ردیف نامرتب نمی‌شوند */
+.adm-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.adm-tab { flex: 0 0 auto; white-space: nowrap; min-height: 44px; }
+.adm-gradebar { display: flex; align-items: center; gap: 12px; margin: 8px 0; font-weight: 800; }
+.adm-gradebar > span { flex: 0 0 92px; }
+.adm-gradebar__track { flex: 1; height: 14px; border-radius: 99px; overflow: hidden;
+    background: var(--adm-softer, rgba(127,127,127,.14)); border: 1px solid var(--adm-divider, rgba(127,127,127,.2)); }
+.adm-gradebar__track i { display: block; height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, #38bdf8, #6d5ef0); transition: width .5s ease; }
+.adm-vergrid { display: flex; flex-wrap: wrap; gap: 10px 22px; font-size: 13.5px; }
+.adm-input { padding: 9px 12px; border-radius: 10px; width: 100%; box-sizing: border-box;
+    border: 1.5px solid var(--adm-divider, rgba(127,127,127,.35));
+    background: var(--adm-card, transparent); color: inherit; font-family: inherit; font-size: 14px; }
+.adm-input:focus { outline: none; border-color: #6d5ef0; box-shadow: 0 0 0 3px rgba(109,94,240,.18); }
+.adm-feed-filters input[type="search"] { flex: 1 1 220px; min-height: 42px; padding: 8px 12px;
+    border-radius: 99px; border: 1.5px solid var(--adm-divider, rgba(127,127,127,.35));
+    background: var(--adm-card, transparent); color: inherit; font-family: inherit; font-size: 13.5px; }
+.adm-feed-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* جدول کاربران: ستون اقدامات همیشه دیده شود، اعداد دوجهته نپرند */
+.adm-table td, .adm-table th { unicode-bidi: isolate; }
+.adm-table-wrap { scrollbar-width: thin; }
+.adm-kebab { min-width: 40px; min-height: 40px; }
+.adm-empty .big { font-size: 38px; margin-bottom: 6px; }
+@media (max-width: 720px) {
+    .adm-gradebar > span { flex-basis: 72px; font-size: 13px; }
+    .adm-vergrid { gap: 8px 14px; }
+}
+/* جدول کاربران در عرض متوسط: ستون «آنلاین (کل)» پنهان تا اقدامات بریده نشود */
+@media (max-width: 1180px) {
+    .adm-table { min-width: 720px; }
+    .adm-table th:nth-child(7), .adm-table td:nth-child(7) { display: none; }
+}
+@media (max-width: 860px) {
+    .adm-table { min-width: 640px; }
+    .adm-table th:nth-child(9), .adm-table td:nth-child(9) { display: none; }
+}
+.adm-stat .num { font-family: var(--ds-font, inherit); }

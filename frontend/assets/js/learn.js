@@ -362,8 +362,11 @@
             renderBook(data, host);
             renderTex(host);
         } catch (e) {
-            if (reqGrade === currentGrade)
-                host.innerHTML = `<div class="learn-error" role="alert">${esc(faErr(e))}</div>`;
+            if (reqGrade === currentGrade) {
+                host.innerHTML = `<div class="learn-error" role="alert">${esc(faErr(e))}
+                    <br><button type="button" class="duo-quest__claim" id="learn-retry-book">🔄 تلاش دوباره</button></div>`;
+                document.getElementById('learn-retry-book')?.addEventListener('click', loadBook);
+            }
         }
     }
 
@@ -403,8 +406,11 @@
             hooshaWelcome();
         } catch (e) {
             _pathInflight = null;
-            if (reqGrade === currentGrade)
-                host.innerHTML = `<div class="learn-error" role="alert">${esc(faErr(e))}</div>`;
+            if (reqGrade === currentGrade) {
+                host.innerHTML = `<div class="learn-error" role="alert">${esc(faErr(e))}
+                    <br><button type="button" class="duo-quest__claim" id="learn-retry-path">🔄 تلاش دوباره</button></div>`;
+                document.getElementById('learn-retry-path')?.addEventListener('click', loadPath);
+            }
         }
     }
 
@@ -649,10 +655,31 @@
             });
         });
         host.querySelectorAll('[data-open-lesson]').forEach(el => {
-            el.addEventListener('click', () => openLesson(el.dataset.openLesson));
+            el.addEventListener('click', () => {
+                if (el.dataset.locked) {
+                    try {
+                        if (window.Hoosha && window.Hoosha.say) window.Hoosha.say('این درس قفل است 🔒 اول درس قبلی همین فصل را کامل کن تا باز شود.', 3200);
+                        else toast('این درس قفل است 🔒 اول درس قبلی همین فصل را کامل کن تا باز شود.');
+                    } catch (e) { toast('این درس قفل است 🔒'); }
+                    el.classList.remove('duo-node--shake');
+                    void el.offsetWidth;
+                    el.classList.add('duo-node--shake');
+                    return;
+                }
+                openLesson(el.dataset.openLesson);
+            });
         });
         host.querySelectorAll('[data-open-test]').forEach(el => {
-            el.addEventListener('click', () => openUnitTest(el.dataset.openTest));
+            el.addEventListener('click', () => {
+                if (el.dataset.locked) {
+                    try {
+                        if (window.Hoosha && window.Hoosha.say) window.Hoosha.say('آزمون فصل قفل است 🔒 اول فصل قبلی را تمام کن.', 3200);
+                        else toast('آزمون فصل قفل است 🔒 اول فصل قبلی را تمام کن.');
+                    } catch (e) { toast('آزمون فصل قفل است 🔒'); }
+                    return;
+                }
+                openUnitTest(el.dataset.openTest);
+            });
         });
     }
 
@@ -682,6 +709,7 @@
                 <span class="duo-pathhead__ring">${ringSvg(pctAll, 52, 6)}</span>
             </div>
             ${placementCardHtml(units)}
+            ${resumeBannerHtml(units)}
             ${_unitsHtml(units, activeId, { chapterBadges: false })}
             ${extras.length ? `<div class="duo-extras-head">تمرین و بازی‌های تکمیلی</div>${_unitsHtml(extras, pathExpandedId, { chapterBadges: false })}` : ''}`;
 
@@ -692,7 +720,41 @@
             () => renderPath(pathData, host),
         );
         _wirePlacementCard(units);
+        const resumeBtn = host.querySelector('[data-resume-lesson]');
+        if (resumeBtn) resumeBtn.addEventListener('click', () => openLesson(resumeBtn.dataset.resumeLesson));
         renderTex(host);
+        /* یک‌بار در هر نشست، گرهٔ فعلی جلوی چشم بیاید */
+        try {
+            if (!sessionStorage.getItem('learn-scrolled-current')) {
+                sessionStorage.setItem('learn-scrolled-current', '1');
+                const cur = host.querySelector('.duo-nodewrap--current');
+                if (cur) setTimeout(() => cur.scrollIntoView({ behavior: 'smooth', block: 'center' }), 450);
+            }
+        } catch (e) { /* noop */ }
+    }
+
+    function resumeBannerHtml(units) {
+        try {
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (!key || !key.startsWith('ds-resume:lesson:')) continue;
+                const lessonId = key.slice('ds-resume:lesson:'.length);
+                const lesson = units.flatMap(u => u.lessons || []).find(l => l.id === lessonId);
+                if (!lesson || lesson.state === 'locked') continue;
+                const data = JSON.parse(localStorage.getItem(key) || 'null');
+                if (!data || !(data.cardIdx > 0)) continue;
+                if (Date.now() - (data.ts || 0) > 7 * 24 * 3600 * 1000) continue;
+                return `<div class="r36-placement r36-placement--cta learn-resume-banner">
+                    <span class="r36-placement__icon" aria-hidden="true">${ico('refresh')}</span>
+                    <div class="r36-placement__body">
+                        <b>درس نیمه‌کاره داری: «${esc(lesson.title)}»</b>
+                        <small>از همان‌جا که ماندی ادامه بده؛ پیشرفتت حفظ شده است.</small>
+                    </div>
+                    <button type="button" class="r36-placement__btn" data-resume-lesson="${esc(lesson.id)}">ادامهٔ درس</button>
+                </div>`;
+            }
+        } catch (e) { /* noop */ }
+        return '';
     }
 
     /* ═════════ راند ۳۶: تعیین سطح — کارت و پخش‌کننده ═════════ */
@@ -877,13 +939,14 @@
             <div class="duo-nodewrap ${isCurrent ? 'duo-nodewrap--current' : ''}" style="transform:translateX(${offset})">
                 ${isCurrent ? '<span class="duo-node__start">شروع</span>' : ''}
                 <button type="button" class="${cls}"
-                        data-open-lesson="${esc(l.id)}" ${locked ? 'disabled' : ''}
+                        data-open-lesson="${esc(l.id)}" ${locked ? 'data-locked="1" aria-disabled="true"' : ''}
+                        title="${esc(l.title)}${l.exerciseCount ? ` — ${fa(l.exerciseCount)} تمرین` : ''}${l.xp ? ` · ${fa(l.xp)} XP` : ''}"
                         ${isCurrent ? 'aria-current="step"' : ''}
-                        aria-label="${esc(l.title)}${locked ? ' — قفل است' : done ? ' — کامل شده' : isCurrent ? ' — درس فعلی' : ''}">
+                        aria-label="${esc(l.title)}${l.exerciseCount ? `، ${fa(l.exerciseCount)} تمرین` : ''}${locked ? ' — قفل است؛ اول درس قبل را کامل کن' : done ? ' — کامل شده' : isCurrent ? ' — درس فعلی' : ''}">
                     <span class="duo-node__orb" aria-hidden="true">${icon}</span>
                     ${done ? `<span class="duo-node__stars" aria-hidden="true">${stars}</span>` : ''}
                 </button>
-                <span class="duo-node__caption${locked ? ' duo-node__caption--locked' : ''}">${esc(l.title)}${done && l.xp ? `<span class="duo-node__xp">${fa(l.xp)} XP</span>` : ''}</span>
+                <span class="duo-node__caption${locked ? ' duo-node__caption--locked' : ''}">${esc(l.title)}${l.exerciseCount ? `<span class="duo-node__xp">${fa(l.exerciseCount)} تمرین</span>` : ''}${done && l.xp ? `<span class="duo-node__xp">${fa(l.xp)} XP</span>` : ''}</span>
             </div>`;
     }
 
@@ -895,7 +958,7 @@
         return `
             <div class="duo-nodewrap duo-nodewrap--test ${isCurrent ? 'duo-nodewrap--current' : ''}">
                 ${isCurrent ? '<span class="duo-node__start">آزمون!</span>' : ''}
-                <button type="button" class="${cls}" data-open-test="${esc(u.id)}" ${locked ? 'disabled' : ''}
+                <button type="button" class="${cls}" data-open-test="${esc(u.id)}" ${locked ? 'data-locked="1" aria-disabled="true"' : ''}
                         ${isCurrent ? 'aria-current="step"' : ''}
                         aria-label="${esc(t.title || 'آزمون فصل')}${locked ? ' — قفل است' : passed ? ' — قبول شده' : ''}">
                     <span class="duo-node__orb" aria-hidden="true">${ico(passed ? 'trophy' : 'medal')}</span>
@@ -1562,6 +1625,15 @@
 
     function startPlayer(cfg) {
         closePlayer();
+        if (Array.isArray(cfg.exercises)) {
+            const seen = new Set();
+            cfg = { ...cfg, exercises: cfg.exercises.filter(ex => {
+                const q = String((ex && (ex.q || ex.question)) || '').trim();
+                if (!q || seen.has(q)) return !q;
+                seen.add(q);
+                return true;
+            }) };
+        }
         const cards = buildCards(cfg);
         player = {
             cfg: cfg,
@@ -1602,6 +1674,11 @@
         document.querySelectorAll('#duo-complete').forEach(n => n.remove());
         document.body.style.overflow = '';
         player = null;
+        /* بنر «درس نیمه‌کاره» همان لحظه روی مسیر دیده شود */
+        try {
+            const host = document.getElementById('learn-path');
+            if (host && pathData && host.querySelector('.duo-pathhead')) renderPath(pathData, host);
+        } catch (e) { /* noop */ }
     }
     /* QA راند ۴: ناوبری برنامه‌ای (هش/Back/منو) پلیر را هم ببندد */
     window.closeLessonPlayer = closePlayer;
@@ -1634,6 +1711,7 @@
             <div class="duo-player__head">
                 <button type="button" class="duo-player__close" id="duo-close" title="خروج از درس" aria-label="خروج از درس">${ico('x')}</button>
                 <div class="duo-progress" role="progressbar" aria-label="پیشرفت درس" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="duo-progress"><div class="duo-progress__fill" id="duo-progress-fill"></div></div>
+                <span class="duo-player__counter" id="duo-counter" aria-live="polite"></span>
                 <span id="duo-combo-zone"></span>
                 <button type="button" class="duo-player__tool" id="duo-scratch-btn" title="چرک‌نویس" aria-label="باز و بسته کردن چرک‌نویس" aria-pressed="false">${ico('pen')}</button>
                 ${player.cfg.kind === 'lesson' || player.cfg.kind === 'textbook'
@@ -1666,6 +1744,10 @@
         if (e.key === 'Escape') {
             if (document.getElementById('ds-scratch')) closeScratch();
             else closePlayer();
+        } else if (['1', '2', '3', '4'].includes(e.key) && player.phase === 'check') {
+            const opts = document.querySelectorAll('#duo-answer-zone .duo-option:not(:disabled)');
+            const opt = opts[Number(e.key) - 1];
+            if (opt) { e.preventDefault(); opt.click(); }
         } else if (e.key === 'Enter' && player.phase !== 'check') {
             const tag = (e.target && e.target.tagName) || '';
             if (tag !== 'TEXTAREA' && tag !== 'SELECT') {
@@ -1846,6 +1928,12 @@
     }
 
     function updateProgress() {
+        const counter = document.getElementById('duo-counter');
+        if (counter && player) {
+            const totalEx = (player.cfg.exercises || []).length;
+            const doneEx = (player.results || []).length;
+            counter.textContent = totalEx ? `تمرین ${fa(Math.min(doneEx + 1, totalEx))} از ${fa(totalEx)}` : '';
+        }
         const fill = document.getElementById('duo-progress-fill');
         if (fill) {
             const total = Math.max(1, (player.cards || []).length);
@@ -1921,7 +2009,7 @@
                 ${cfg.summary ? `<div class="ds-card__body">${fmt(cfg.summary)}</div>` : ''}
                 <div class="duo-lesson-figure" id="duo-lesson-figure"></div>
                 ${objectives.length ? `<ul class="ds-objectives">${objectives.map(o => `<li>${ico('check')}<span>${esc(o)}</span></li>`).join('')}</ul>` : ''}
-                <div class="ds-card__meta">${totalEx ? `${fa(totalEx)} تمرین کوتاه در این درس` : ''}${player.hearts != null ? ` · ${fa(player.hearts)} قلب` : ''}</div>
+                <div class="ds-card__meta">${totalEx ? `${fa(totalEx)} تمرین کوتاه در این درس · حدود ${fa(Math.max(2, Math.round(totalEx * 0.7)))} دقیقه` : ''}${player.hearts != null ? ` · ${fa(player.hearts)} قلب` : ''}</div>
                 ${(cfg.kind === 'lesson' || cfg.kind === 'textbook') && cfg.lessonId ? tutorBarHtml() : ''}
             </div>`;
             const figHost = document.getElementById('duo-lesson-figure');
@@ -2146,7 +2234,7 @@
         zone.innerHTML = opts.map((opt, i) => `
             <button type="button" class="duo-option" data-i="${i}">
                 <span class="duo-option__letter">${letters[i]}</span>
-                <span>${fmt(String(opt || '').replace(/^[الفبجد]\s*\)/, '').trim())}</span>
+                <span>${fmt(String(opt || '').replace(/^(?:الف|ب|ج|د)\s*\)/, '').trim())}</span>
             </button>`).join('');
         // 2.3: گزینه‌های چهارگزینه‌ای هم باید KaTeX بگیرند (مثل تئوری درس)
         renderTex(zone);

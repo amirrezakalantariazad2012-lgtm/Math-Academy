@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 
 from smart_math_dashboard import math_engine as me
 
@@ -130,6 +131,11 @@ _SEQUENCE_ACTIONS = frozenset({"sequence_formula", "sequence_nth"})
 
 def format_ai_solver_html(text: str, model: str = "", *, sequence: bool = False) -> str:
     safe = html.escape((text or "").strip())
+    # مارک‌داون سبک مدل (**بولد**، تیتر، فهرست) خام نشان داده نمی‌شود
+    import re as _re
+    safe = _re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", safe)
+    safe = _re.sub(r"(?m)^#{1,4}\s*(.+)$", r"<strong>\1</strong>", safe)
+    safe = _re.sub(r"(?m)^\s*[-*•]\s+", "• ", safe)
     body = safe.replace("\n", "<br>")
     model_label = html.escape(model) if model else ""
     model_part = (
@@ -158,6 +164,13 @@ def try_solver_ai_fallback(action: str, params: dict, error_hint: str,
                                                        user_id=user_id)
     if err:
         return None, text if err == "api_error" else None, ""
+    # گارد زبان: پاسخ عمدتاً انگلیسی به دانش‌آموز نمی‌رسد
+    try:
+        from backend.persian_guard import looks_english, looks_foreign_start
+        if looks_english(text) or looks_foreign_start(text):
+            return None, "پاسخ هوش مصنوعی فارسی نبود؛ لطفاً دوباره تلاش کنید.", ""
+    except Exception:
+        pass
     # گارد دقت: برابریِ قطعاً غلط در گام‌ها (چک sympy) یعنی پاسخ نشان داده نمی‌شود
     try:
         from backend.ai_tutor import _steps_have_false_equality

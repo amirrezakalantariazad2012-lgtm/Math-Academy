@@ -63,7 +63,8 @@ def list_admin_users() -> list[dict]:
         uid = int(row["id"])
         usage = get_user_chat_usage(uid)
         device_id = device_id_for_user(uid)
-        image_usage = {"enabled": False}  # ساخت تصویر در مدل واحد فعال نیست
+        from backend.chat_image_limits import get_image_usage
+        image_usage = get_image_usage(uid, device_id)
         bonus = get_user_limit_bonus(uid)
         out.append({
             "id": uid,
@@ -482,8 +483,11 @@ def admin_panel_action(
                 conn.close()
     elif action == "reset_password":
         new_password = (new_password or "").strip()
-        if len(new_password) < 5:
-            return False, "رمز جدید باید حداقل ۵ کاراکتر باشد."
+        from backend.security import validate_password_strength
+
+        pw_err = validate_password_strength(new_password, target_username)
+        if pw_err:
+            return False, pw_err
         new_hash = hash_password(new_password)
         conn = get_db()
         try:
@@ -564,7 +568,7 @@ def admin_overview_stats() -> dict:
     conn = get_db()
     try:
         users_rows = conn.execute(
-            "SELECT id, username, role, access_blocked, xp, last_seen_at, created_at FROM users"
+            "SELECT id, username, role, grade, access_blocked, xp, last_seen_at, created_at FROM users"
         ).fetchall()
         counts = conn.execute("SELECT COUNT(*) AS c FROM questions").fetchone()
         chats = conn.execute("SELECT COUNT(*) AS c FROM chat_messages").fetchone()
@@ -586,6 +590,8 @@ def admin_overview_stats() -> dict:
     admin_name = get_admin_username().lower()
     total = len(users_rows)
     admins = 0
+    teachers = 0
+    grade_dist = {"7": 0, "8": 0, "9": 0, "other": 0}
     blocked = 0
     online_now = 0
     xp_total = 0
@@ -596,6 +602,10 @@ def admin_overview_stats() -> dict:
         role = _role_value(row)
         if role == "admin" or uname == admin_name:
             admins += 1
+        elif role == "teacher":
+            teachers += 1
+        _g = str(row["grade"] or "").strip().translate(str.maketrans("۷۸۹", "789"))
+        grade_dist[_g if _g in grade_dist else "other"] += 1
         if row["access_blocked"]:
             blocked += 1
         if is_recently_online(row["last_seen_at"]):
@@ -643,8 +653,37 @@ def admin_overview_stats() -> dict:
     except Exception:
         pass
 
+    # راند ۵ (موج ۲): نمای مدرسه در داشبورد — جدول‌های LMS ممکن است هنوز
+    # ساخته نشده باشند؛ خطا یعنی صفر، نه شکست داشبورد.
+    lms_stats = {"classes_total": 0, "classes_active": 0,
+                 "students_enrolled": 0, "pending_grading": 0, "assignments_total": 0}
+    try:
+        conn4 = get_db()
+        try:
+            for key, sql in (
+                ("classes_total", "SELECT COUNT(*) AS c FROM lms_classes"),
+                ("classes_active", "SELECT COUNT(*) AS c FROM lms_classes WHERE active=1"),
+                ("students_enrolled",
+                 "SELECT COUNT(DISTINCT student_id) AS c FROM lms_enrollments WHERE status='active'"),
+                ("pending_grading",
+                 "SELECT COUNT(*) AS c FROM lms_submissions WHERE status='submitted'"),
+                ("assignments_total", "SELECT COUNT(*) AS c FROM lms_assignments WHERE published=1"),
+            ):
+                try:
+                    r = conn4.execute(sql).fetchone()
+                    lms_stats[key] = int(r["c"] if r else 0)
+                except Exception:
+                    pass
+        finally:
+            conn4.close()
+    except Exception:
+        pass
+
     return {
         "users_total": total,
+        "teachers_total": teachers,
+        "grade_distribution": grade_dist,
+        **lms_stats,
         "admins_total": admins,
         "blocked_total": blocked,
         "online_now": online_now,

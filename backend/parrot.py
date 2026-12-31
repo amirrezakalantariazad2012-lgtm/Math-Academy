@@ -130,6 +130,11 @@ def deterministic_command(text: str) -> dict | None:
     section = _find_section(norm)
     wants_start = any(w in norm for w in _START_WORDS)
     wants_nav = any(w in norm for w in _NAV_VERBS)
+    # «آزمون چیه؟» سؤال است نه دستور جابه‌جایی — بدون فعل حرکت/شروع، به AI برود
+    if not wants_nav and not wants_start and any(
+            w in norm for w in ("چیه", "چیست", "یعنی", "چرا", "چطور", "چگونه",
+                                "توضیح", "یاد بده", "فرق")):
+        return None
     if section == "quiz" and (wants_start or wants_nav):
         return {"reply": "بریم سراغ آزمون! 📝 موفق باشی.",
                 "action": {"type": "start_quiz", "target": "quiz"}}
@@ -294,7 +299,19 @@ def speakable_text(markdown_text: str) -> str:
     return re.sub(r"\s+", " ", s).strip()[:1200]
 
 
-def _chips_for(text: str, ctx: dict, structured: dict | None = None) -> list[str]:
+OFFLINE_CHIPS = ["برو به آزمون", "مرور رو شروع کن", "درس رو شروع کن",
+                 "آزمایشگاه رو باز کن"]
+
+
+def _chips_for(text: str, ctx: dict, structured: dict | None = None,
+               source: str = "") -> list[str]:
+    if source == "offline":
+        # بدون کلید، فرمان‌های قطعی که واقعاً کار می‌کنند جلو می‌آیند؛
+        # چیپ درسی (قرارداد راند ۴) آخر می‌ماند تا با فعال‌شدن AI آماده باشد.
+        chips = list(OFFLINE_CHIPS[:3])
+        chips.append("این درس رو خلاصه کن"
+                     if is_lesson_intent(text, ctx) else OFFLINE_CHIPS[3])
+        return chips
     chips = []
     for c in ((structured or {}).get("next_steps") or []):
         c = _one_line(c, 60)
@@ -332,7 +349,7 @@ def _result(reply: str, action: dict, source: str, *, text: str = "",
         "reply": md,
         "speak_text": speakable_text(md),
         "structured": structured or {},
-        "chips": _chips_for(text, ctx, structured),
+        "chips": _chips_for(text, ctx, structured, source=source),
         "action": action,
         "source": source,
     }
@@ -400,12 +417,22 @@ def ask_parrot(text: str, context: dict | None = None) -> dict:
                        {"type": "answer", "target": ""}, "ai", text=clean, ctx=ctx)
     action = validate_action(str(data.get("action_type") or "answer"),
                              str(data.get("target") or ""))
+    def _math_ok(item: str) -> bool:
+        try:
+            from backend.ai_tutor import _steps_have_false_equality
+            return not _steps_have_false_equality([item])
+        except Exception:
+            return True
+
+    example = str(data.get("example") or "").strip()[:600]
     structured = {
         "title": _one_line(data.get("title"), 90),
         "intro": _one_line(data.get("reply"), 400),
+        # نکته/مثالی با برابری قطعاً غلط (چک sympy) نشان داده نمی‌شود
         "key_points": [p for p in (_one_line(x, 220)
-                                   for x in (data.get("key_points") or [])[:5]) if p],
-        "example": str(data.get("example") or "").strip()[:600],
+                                   for x in (data.get("key_points") or [])[:5])
+                       if p and _math_ok(p)],
+        "example": example if _math_ok(example) else "",
         "next_steps": [c for c in (_one_line(x, 60)
                                    for x in (data.get("next_steps") or [])[:3]) if c],
     }
@@ -433,7 +460,9 @@ def parrot_ask_route():
         from backend.auth_session import current_user_id
         from backend.rate_limit import rate_limited
         uid = current_user_id()
-        key = f"parrot:u{uid}" if uid else f"parrot:ip{request.remote_addr or 'unknown'}"
+        from backend.rate_limit import client_ip as _cip
+
+        key = f"parrot:u{uid}" if uid else f"parrot:ip{_cip()}"
         if rate_limited(key, 60 if uid else 20, 60.0):
             return jsonify({"success": False, "rate_limited": True,
                             "error": "درخواست‌ها پشت سر هم زیاد شد؛ کمی صبر کن.",

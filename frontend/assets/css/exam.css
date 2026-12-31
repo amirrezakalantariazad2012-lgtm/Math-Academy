@@ -325,3 +325,20 @@ html[data-theme="dark"] .exam-teacher__btn { color: #a5b4fc; }
 .exam-teacher__body { padding: 12px 16px; font-size: 13.5px; line-height: 2.1; }
 .exam-teacher__loading { font-size: 13px; color: var(--ink-soft, #64748b); padding: 10px 0; }
 @media (prefers-reduced-motion: reduce) { .exam-teacher__btn { transition: none; } }
+
+/* ═══ راند ۵ QA: ناوبری آزمون روی پنل روشن هم خوانا باشد ═══ */
+.quiz-nav-btn {
+    min-height: 44px;
+    background: rgba(127, 150, 140, 0.16);
+    color: inherit;
+    border: 1px solid rgba(127, 150, 140, 0.35);
+    font-weight: 700;
+}
+.quiz-nav-btn:hover:not(:disabled) { background: rgba(127, 150, 140, 0.28); }
+.quiz-exam-nav-status { color: inherit; opacity: 0.85; }
+.quiz-error { color: #b91c1c; font-weight: 700; }
+html[data-theme="dark"] .quiz-error { color: #fecaca; }
+
+/* راند ۵ QA: عنوان مودال ثبت آزمون — دیالوگ همیشه تیره است، متن باید روشن باشد */
+.quiz-submit-modal-title, .quiz-submit-modal-stat-num { color: #f2fbf6; }
+.quiz-submit-modal-cancel, .quiz-submit-modal-confirm { min-height: 48px; }

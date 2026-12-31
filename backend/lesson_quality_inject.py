@@ -87,10 +87,13 @@ def inject_quality_exercises(info: dict) -> dict:
         rng = random.Random(f"r52|{lesson.get('id')}|{topic_id}")
         take = min(MAX_INJECT, len(pool))
         picked = rng.sample(pool, take)
+        existing = {str(e.get("q") or "").strip()
+                    for e in lesson.get("exercises") or [] if isinstance(e, dict)}
         added = []
         for row in picked:
             ex = _convert_question(row)
-            if ex:
+            if ex and ex["q"] not in existing:
+                existing.add(ex["q"])
                 added.append(ex)
         if added:
             lesson.setdefault("exercises", []).extend(added)

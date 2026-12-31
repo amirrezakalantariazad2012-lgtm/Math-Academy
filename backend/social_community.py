@@ -812,9 +812,11 @@ def _is_teacher_or_admin(uid: int) -> bool:
 
 
 def _client_ip() -> str:
+    # R5: first XFF entry is client-supplied/spoofable — use shared helper.
     try:
-        fwd = request.headers.get("X-Forwarded-For", "")
-        return (fwd.split(",")[0].strip() if fwd else "") or (request.remote_addr or "")
+        from backend.rate_limit import client_ip
+
+        return client_ip()
     except Exception:
         return ""
 

@@ -10,7 +10,7 @@
     // راند ۴۷: ارقامِ متن عنوان تکلیف در نمای دانش‌آموز فارسی شود (قانون ارقام فارسی)
     const faDigits = (t) => String(t == null ? '' : t).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d]);
 
-    const EXTRA_CSS = '/assets/css/features_extra.css';
+    const EXTRA_CSS = '/assets/css/features_extra.css?v=104';
     function ensureStyles() {
         try {
             if (document.getElementById('features-extra-css') || !document.head) return;
@@ -39,6 +39,17 @@
     function refreshTeacherButton() {
         const btn = document.getElementById('teacher-panel-btn');
         if (btn) btn.hidden = !isTeacherOrAdmin();
+    }
+
+    async function askConfirm(msg, title) {
+        if (typeof showAppConfirm === 'function') return showAppConfirm(msg, title || 'تأیید');
+        return true;
+    }
+    function faDate(iso) {
+        if (!iso) return '';
+        const d = new Date(iso.length <= 10 ? iso + 'T12:00:00' : iso);
+        if (Number.isNaN(d.getTime())) return faDigits(iso);
+        try { return faDigits(d.toLocaleDateString('fa-IR')); } catch { return faDigits(iso); }
     }
 
     function alertBox(msg, title, type) {
@@ -220,7 +231,7 @@
                 ${fileHtml}
                 ${feedbackHtml}
                 <div class="tt-foot">
-                    <small>معلم: ${esc(t.teacher_name)}${t.due_date ? ` · مهلت: ${faNum(t.due_date)}` : ''}</small>
+                    <small>معلم: ${esc(t.teacher_name)}${t.due_date ? ` · مهلت: ${faDate(t.due_date)}` : ''}</small>
                     ${open ? `<button type="button" class="tt-btn" data-task-submit="${t.id}">${submitLabel}</button>` : ''}
                 </div>
                 ${statusHtml}
@@ -309,39 +320,48 @@
         }
         root.innerHTML = `
             <div class="tt-teacher-layout">
-                <section class="tt-panel-box">
+                <section class="tt-panel-box tt-kpi-box">
+                    <div id="tp-kpis" class="tt-kpis"><span>در حال بارگذاری آمار…</span></div>
+                    <div class="tt-quick">
+                        <button type="button" class="tt-btn" data-tp-goto="lms">🏫 کلاس‌های مدرسهٔ آنلاین</button>
+                        <button type="button" class="tt-btn ghost" data-tp-goto="learn">🚀 مسیر یادگیری</button>
+                        <button type="button" class="tt-btn ghost" data-tp-goto="tasks">📝 نمای تکالیف دانش‌آموز</button>
+                        <button type="button" class="tt-btn ghost" id="tp-scroll-new">➕ تکلیف جدید</button>
+                    </div>
+                </section>
+                <section class="tt-panel-box" id="tp-new-box">
                     <h3>➕ تعریف تکلیف یا درس جدید</h3>
                     <div class="tt-ai-box">
-                        <input id="tp-ai-hint" type="text" placeholder="موضوع پیشنهادی برای هوش مصنوعی (مثلاً: فیثاغورس یا معادله خط)...">
+                        <input id="tp-ai-hint" aria-label="موضوع پیشنهادی برای هوش مصنوعی" type="text" placeholder="موضوع پیشنهادی برای هوش مصنوعی (مثلاً: فیثاغورس یا معادله خط)...">
                         <button type="button" id="tp-ai-gen" class="tt-btn">✨ ساخت خودکار با AI (Gemini)</button>
                     </div>
                     <div class="tt-form">
-                        <input id="tp-title" type="text" placeholder="عنوان تکلیف (مثلاً: تمرین معادله‌های درجه اول)">
+                        <input id="tp-title" aria-label="عنوان تکلیف" type="text" placeholder="عنوان تکلیف (مثلاً: تمرین معادله‌های درجه اول)">
                         <div class="tt-form-row">
-                            <select id="tp-grade">
+                            <select id="tp-grade" aria-label="پایه">
                                 <option value="7">پایه هفتم</option>
                                 <option value="8" selected>پایه هشتم</option>
                                 <option value="9">پایه نهم</option>
                                 <option value="all">همه پایه‌ها</option>
                             </select>
-                            <select id="tp-type">
+                            <select id="tp-type" aria-label="نوع تکلیف">
                                 <option value="study">📖 مطالعه و مرور</option>
                                 <option value="exercise">✍️ تمرین تشریحی/تستی</option>
                                 <option value="proof">📐 اثبات و استدلال</option>
                             </select>
-                            <input id="tp-chapter" type="text" placeholder="فصل (مثلاً: فصل ۴)">
-                            <input id="tp-xp" type="number" min="5" max="200" value="30" placeholder="XP">
+                            <input id="tp-chapter" aria-label="فصل" type="text" placeholder="فصل (مثلاً: فصل ۴)">
+                            <input id="tp-xp" aria-label="امتیاز XP" type="number" min="5" max="200" value="30" placeholder="XP">
                         </div>
-                        <textarea id="tp-desc" rows="2" placeholder="توضیحات یا راهنمای مطالعه برای دانش‌آموز…"></textarea>
-                        <input id="tp-q" type="text" placeholder="پرسش اصلی (اختیاری)">
+                        <textarea id="tp-desc" aria-label="توضیحات تکلیف" rows="2" placeholder="توضیحات یا راهنمای مطالعه برای دانش‌آموز…"></textarea>
+                        <input id="tp-q" aria-label="پرسش اصلی" type="text" placeholder="پرسش اصلی (اختیاری)">
                         <div class="tt-form-row">
-                            <input id="tp-opt0" type="text" placeholder="گزینه ۱ (اختیاری — برای سؤال تستی)">
-                            <input id="tp-opt1" type="text" placeholder="گزینه ۲">
-                            <input id="tp-opt2" type="text" placeholder="گزینه ۳">
-                            <input id="tp-opt3" type="text" placeholder="گزینه ۴">
+                            <input id="tp-opt0" aria-label="گزینهٔ 1" type="text" placeholder="گزینه ۱ (اختیاری — برای سؤال تستی)">
+                            <input id="tp-opt1" aria-label="گزینهٔ 2" type="text" placeholder="گزینه ۲">
+                            <input id="tp-opt2" aria-label="گزینهٔ 3" type="text" placeholder="گزینه ۳">
+                            <input id="tp-opt3" aria-label="گزینهٔ 4" type="text" placeholder="گزینه ۴">
                         </div>
                         <div class="tt-form-row">
-                            <select id="tp-correct">
+                            <select id="tp-correct" aria-label="گزینهٔ درست">
                                 <option value="-1">بدون کلید تستی (پاسخ تشریحی/مطالعه — معلم بررسی می‌کند)</option>
                                 <option value="0">گزینه ۱ درست است</option>
                                 <option value="1">گزینه ۲ درست است</option>
@@ -349,8 +369,8 @@
                                 <option value="3">گزینه ۴ درست است</option>
                             </select>
                             <label class="tt-due">
-                                <span>مهلت تحویل (تاریخ میلادی)</span>
-                                <input id="tp-due" type="date">
+                                <span>مهلت تحویل</span>
+                                <input id="tp-due" aria-label="مهلت تحویل" type="date">
                             </label>
                         </div>
                         <label class="tt-file-label">
@@ -363,10 +383,26 @@
                 </section>
                 <section class="tt-panel-box">
                     <h3>📋 تکالیف فعال و آمار تحویل</h3>
+                    <input id="tp-task-search" type="search" placeholder="جست‌وجوی تکلیف…"
+                        aria-label="جست‌وجوی تکلیف" class="tt-search">
                     <div id="tp-tasks-list"><div class="adm-loading"><div class="spin"></div>در حال بارگذاری…</div></div>
                 </section>
                 <section class="tt-panel-box">
                     <h3>🎓 وضعیت دانش‌آموزان</h3>
+                    <div class="tt-students-tools">
+                        <input id="tp-student-search" type="search" placeholder="جست‌وجوی دانش‌آموز…"
+                            aria-label="جست‌وجوی دانش‌آموز" class="tt-search">
+                        <select id="tp-student-grade" aria-label="فیلتر پایه" class="tt-search tt-search--sel">
+                            <option value="">همهٔ پایه‌ها</option>
+                            <option value="7">هفتم</option><option value="8">هشتم</option><option value="9">نهم</option>
+                        </select>
+                        <select id="tp-student-sort" aria-label="مرتب‌سازی" class="tt-search tt-search--sel">
+                            <option value="xp">بیشترین XP</option>
+                            <option value="tasks">بیشترین تکلیف</option>
+                            <option value="name">نام</option>
+                            <option value="weak">کمترین تکلیف (نیازمند توجه)</option>
+                        </select>
+                    </div>
                     <div id="tp-students-list"><div class="adm-loading"><div class="spin"></div>در حال بارگذاری…</div></div>
                 </section>
             </div>`;
@@ -437,9 +473,23 @@
                 alertBox('لطفاً صبر کنید تا آپلود فایل کامل شود.', 'پنل معلم', 'warning');
                 return;
             }
-            const opts = ['tp-opt0', 'tp-opt1', 'tp-opt2', 'tp-opt3']
-                .map(id => (document.getElementById(id)?.value || '').trim())
-                .filter(Boolean);
+            const rawOpts = ['tp-opt0', 'tp-opt1', 'tp-opt2', 'tp-opt3']
+                .map(id => (document.getElementById(id)?.value || '').trim());
+            const opts = rawOpts.filter(Boolean);
+            /* گزینهٔ خالی وسط فهرست، اندیس کلید را جابه‌جا می‌کرد؛ کلید روی
+               گزینهٔ فشرده‌شده دوباره نگاشت می‌شود و کلیدِ گزینهٔ خالی خطاست. */
+            let correctIndex = Number(document.getElementById('tp-correct')?.value ?? -1);
+            if (correctIndex >= 0) {
+                if (!rawOpts[correctIndex]) {
+                    alertBox('گزینهٔ درست خالی است؛ متن آن را بنویس یا کلید را عوض کن.', 'پنل معلم', 'warning');
+                    return;
+                }
+                correctIndex = rawOpts.slice(0, correctIndex + 1).filter(Boolean).length - 1;
+            }
+            if (opts.length === 1) {
+                alertBox('برای سؤال تستی دست‌کم دو گزینه لازم است.', 'پنل معلم', 'warning');
+                return;
+            }
             const payload = {
                 title: (document.getElementById('tp-title')?.value || '').trim(),
                 grade: document.getElementById('tp-grade')?.value || '8',
@@ -449,7 +499,7 @@
                 description: (document.getElementById('tp-desc')?.value || '').trim(),
                 question: (document.getElementById('tp-q')?.value || '').trim(),
                 options: opts,
-                correct_index: Number(document.getElementById('tp-correct')?.value ?? -1),
+                correct_index: correctIndex,
                 due_date: (document.getElementById('tp-due')?.value || '').trim(),
                 attachment_name: uploadedAttachment.name,
                 attachment_path: uploadedAttachment.path,
@@ -458,16 +508,50 @@
                 alertBox('عنوان تکلیف را وارد کنید.', 'پنل معلم', 'warning');
                 return;
             }
+            const createBtn = document.getElementById('tp-create');
+            if (createBtn) { createBtn.disabled = true; createBtn.textContent = '⏳ در حال ارسال…'; }
             try {
                 const res = await api('/api/teacher/tasks', { method: 'POST', body: payload });
                 alertBox(res.message, 'پنل معلم', 'success');
                 initTeacherPanel();
             } catch (err) {
+                if (createBtn) { createBtn.disabled = false; createBtn.textContent = 'ارسال تکلیف برای دانش‌آموزان'; }
                 alertBox(err.message, 'خطا', 'error');
             }
         });
 
+        root.querySelectorAll('[data-tp-goto]').forEach(btn =>
+            btn.addEventListener('click', () => {
+                if (typeof window.navigateToPage === 'function') window.navigateToPage(btn.dataset.tpGoto);
+            }));
+        document.getElementById('tp-scroll-new')?.addEventListener('click', () => {
+            document.getElementById('tp-new-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById('tp-title')?.focus({ preventScroll: true });
+        });
         await Promise.all([loadTeacherTasks(), loadTeacherStudents()]);
+        renderTeacherKpis();
+    }
+
+    let _tpTasks = [];
+    let _tpStudents = [];
+    function renderTeacherKpis() {
+        const box = document.getElementById('tp-kpis');
+        if (!box) return;
+        const pending = _tpTasks.reduce((a, t) => a + (t.pending_count || 0), 0);
+        const subs = _tpTasks.reduce((a, t) => a + (t.submission_count || 0), 0);
+        const correct = _tpTasks.reduce((a, t) => a + (t.correct_count || 0), 0);
+        const overdue = _tpTasks.filter(t => t.due_date &&
+            new Date(t.due_date + 'T23:59:59').getTime() < Date.now()).length;
+        const cards = [
+            ['📋', _tpTasks.length, 'تکلیف فعال'],
+            ['📥', subs, 'تحویل گرفته‌شده'],
+            ['⏳', pending, 'در انتظار بررسی'],
+            ['✅', correct, 'پاسخ درست'],
+            ['🎓', _tpStudents.length, 'دانش‌آموز'],
+            ['⏰', overdue, 'تکلیف سررسیدگذشته'],
+        ];
+        box.innerHTML = cards.map(([ico, n, lbl]) =>
+            `<div class="tt-kpi"><span class="tt-kpi__ico">${ico}</span><b>${faNum(n)}</b><span>${lbl}</span></div>`).join('');
     }
 
     async function loadTeacherTasks() {
@@ -476,15 +560,19 @@
         try {
             const data = await api('/api/teacher/tasks');
             const list = data.tasks || [];
+            _tpTasks = list;
+            renderTeacherKpis();
             if (!list.length) {
-                box.innerHTML = '<p style="opacity:.75">هنوز تکلیفی ثبت نشده است.</p>';
+                box.innerHTML = `<div class="tt-empty"><div style="font-size:2rem">📋</div>
+                    <h3>هنوز تکلیفی ثبت نشده است</h3>
+                    <p>از فرم بالا اولین تکلیف را برای دانش‌آموزان بفرست.</p></div>`;
                 return;
             }
             box.innerHTML = list.map(t => `
                 <div class="tt-row">
                     <div>
                         <b>${faDigits(esc(t.title))}</b>
-                        <small style="display:block;opacity:.8">پایه ${esc(t.grade)} · ${esc(t.chapter || 'عمومی')} · تحویل: ${faNum(t.submission_count)} (درست: ${faNum(t.correct_count)}${t.pending_count ? ` · <span class="tt-pending">در انتظار بررسی: ${faNum(t.pending_count)}</span>` : ''})${t.due_date ? ` · مهلت: ${faNum(t.due_date)}` : ''}${t.has_attachment ? ' · 📎 پیوست' : ''}</small>
+                        <small style="display:block;opacity:.8">پایه ${esc(t.grade)} · ${esc(t.chapter || 'عمومی')} · تحویل: ${faNum(t.submission_count)} (درست: ${faNum(t.correct_count)}${t.pending_count ? ` · <span class="tt-pending">در انتظار بررسی: ${faNum(t.pending_count)}</span>` : ''})${t.due_date ? ` · مهلت: ${faDate(t.due_date)}${new Date(t.due_date + 'T23:59:59').getTime() < Date.now() ? ' ⏰ گذشته' : ''}` : ''}${t.has_attachment ? ' · 📎 پیوست' : ''}</small>
                     </div>
                     <div style="display:flex;gap:8px">
                         <button type="button" class="tt-btn ghost" data-tp-subs="${t.id}">مشاهده و بررسی پاسخ‌ها</button>
@@ -494,12 +582,25 @@
                 <div id="tp-subs-${t.id}" class="tt-subs-box" hidden></div>
             `).join('');
 
+            const search = document.getElementById('tp-task-search');
+            if (search && !search.dataset.bound) {
+                search.dataset.bound = '1';
+                search.addEventListener('input', () => {
+                    const q = search.value.trim().toLowerCase();
+                    box.querySelectorAll('.tt-row').forEach(row => {
+                        row.style.display = !q || row.textContent.toLowerCase().includes(q) ? '' : 'none';
+                    });
+                });
+            }
             box.querySelectorAll('[data-tp-del]').forEach(btn => {
                 btn.addEventListener('click', async () => {
+                    if (!(await askConfirm('این تکلیف و تحویل‌هایش حذف شود؟', 'حذف تکلیف'))) return;
+                    btn.disabled = true;
                     try {
                         await api(`/api/teacher/tasks/${btn.getAttribute('data-tp-del')}`, { method: 'DELETE' });
                         loadTeacherTasks();
                     } catch (err) {
+                        btn.disabled = false;
                         alertBox(err.message, 'خطا', 'error');
                     }
                 });
@@ -648,14 +749,18 @@
         try {
             const data = await api('/api/teacher/students');
             const list = data.students || [];
+            _tpStudents = list;
+            renderTeacherKpis();
             if (!list.length) {
-                box.innerHTML = '<p style="opacity:.75">دانش‌آموزی ثبت نشده است.</p>';
+                box.innerHTML = `<div class="tt-empty"><div style="font-size:2rem">🎓</div>
+                    <h3>دانش‌آموزی ثبت نشده است</h3>
+                    <p>وقتی دانش‌آموزها ثبت‌نام کنند، این‌جا دیده می‌شوند.</p></div>`;
                 return;
             }
             const u = currentUser() || {};
             const isAdmin = String(u.role || '').toLowerCase() === 'admin' || u.is_admin === true || String(u.username || '').toLowerCase() === 'admin';
             box.innerHTML = `<div class="tt-students-grid">${list.map(s => `
-                <div class="tt-student-chip">
+                <div class="tt-student-chip" data-grade="${esc(String(s.grade || '').replace(/[۷۸۹]/g, d => '۷۸۹'.indexOf(d) + 7))}" data-xp="${s.xp || 0}" data-tasks="${s.tasks_done || 0}">
                     <b>${esc(s.fullname || s.username)}</b>
                     <span>پایه ${esc(s.grade || '—')} · ${faNum(s.xp || 0)} XP · ${faNum(s.tasks_done || 0)} تکلیف</span>
                     ${isAdmin ? `<select data-tp-role="${s.id}" style="margin-top:6px;width:100%;padding:4px 6px;border-radius:8px">
@@ -665,8 +770,42 @@
                     </select>` : ''}
                 </div>
             `).join('')}</div>`;
+            const applyStudentTools = () => {
+                const q = (document.getElementById('tp-student-search')?.value || '').trim().toLowerCase();
+                const g = document.getElementById('tp-student-grade')?.value || '';
+                const sort = document.getElementById('tp-student-sort')?.value || 'xp';
+                const chips = Array.from(box.querySelectorAll('.tt-student-chip'));
+                chips.forEach(ch => {
+                    const okQ = !q || ch.textContent.toLowerCase().includes(q);
+                    const okG = !g || ch.dataset.grade === g;
+                    ch.style.display = okQ && okG ? '' : 'none';
+                });
+                const grid = box.querySelector('.tt-students-grid');
+                if (grid) {
+                    chips.sort((a, b) => {
+                        if (sort === 'name') return a.textContent.localeCompare(b.textContent, 'fa');
+                        if (sort === 'tasks') return (+b.dataset.tasks || 0) - (+a.dataset.tasks || 0);
+                        if (sort === 'weak') return (+a.dataset.tasks || 0) - (+b.dataset.tasks || 0);
+                        return (+b.dataset.xp || 0) - (+a.dataset.xp || 0);
+                    }).forEach(ch => grid.appendChild(ch));
+                }
+            };
+            ['tp-student-search', 'tp-student-grade', 'tp-student-sort'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el && !el.dataset.bound) {
+                    el.dataset.bound = '1';
+                    el.addEventListener('input', applyStudentTools);
+                    el.addEventListener('change', applyStudentTools);
+                }
+            });
             box.querySelectorAll('[data-tp-role]').forEach(sel => {
                 sel.addEventListener('change', async () => {
+                    const roleNames = { user: 'دانش‌آموز', teacher: 'معلم', admin: 'ادمین' };
+                    if (!(await askConfirm(
+                        `نقش این کاربر به «${roleNames[sel.value] || sel.value}» تغییر کند؟`, 'تغییر نقش'))) {
+                        sel.value = 'user';
+                        return;
+                    }
                     try {
                         const res = await api('/api/teacher/users/role', {
                             method: 'POST',

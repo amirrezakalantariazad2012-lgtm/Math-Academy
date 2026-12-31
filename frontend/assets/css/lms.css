@@ -78,3 +78,22 @@
   .lms-tab{padding:7px 12px;font-size:13px}
   .lms-btn{width:auto}
 }
+
+/* راند ۵ QA: تب و دکمهٔ LMS هدف لمس ≥44px */
+.lms-tab, .lms-btn { min-height: 44px; }
+.lms-btn--sm { min-height: 40px; }
+@media (max-width: 720px) {
+  .lms-field input, .lms-field select, .lms-field textarea { font-size: 16px; }
+  .lms-btn--sm { min-height: 44px; }
+}
+
+/* ═══════════ راند ۵ (موج ۲): صیقل مدرسهٔ آنلاین ═══════════ */
+.lms-card { transition: transform .18s var(--ds-ease), box-shadow .18s var(--ds-ease); }
+.lms-card:hover { transform: translateY(-2px); box-shadow: var(--ds-shadow-2, var(--ds-shadow-1)); }
+.lms-stat b { font-variant-numeric: tabular-nums; }
+.lms-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: thin; padding-bottom: 2px; }
+.lms-tab { flex: 0 0 auto; white-space: nowrap; }
+.lms-btn:disabled { opacity: .55; cursor: wait; }
+.lms-table tbody tr:hover { background: var(--ds-brand-softer); }
+@media (prefers-reduced-motion: reduce) { .lms-card { transition: none; } .lms-card:hover { transform: none; } }
+.lms-stat b { font-family: var(--ds-font); }

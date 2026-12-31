@@ -60,13 +60,11 @@ def test_live_gemini_browser_tts_contract():
     assert "res.audio" not in mascot        # پاسخ متنی + TTS مرورگر
 
 
-def test_chatbot_no_image_generation_ui():
+def test_chatbot_image_generation_ui_restored():
+    # راند ۵: ساخت تصویر چت برگشت (سقف ۵/روز هر دستگاه)
     src = _read(JS / "chatbot.js")
-    for dead in ("image_usage", "image_model", "generated_image",
-                 "imageGenerationPending", "chat-suggestion--image",
-                 "ساخت تصویر آموزشی", "سقف ساخت تصویر"):
-        assert dead not in src, dead
-    # چت و پیوست تصویر (خواندن) همچنان هست
+    assert "image_usage" in src
+    assert "سقف امروز ساخت تصویر" in src
     assert "sendCurrentMessage" in src
     assert "attachment" in src
 

@@ -1019,6 +1019,14 @@ def teacher_set_user_role():
         conn.commit()
     finally:
         conn.close()
+    try:  # R5: role changes are security events — audit them
+        from backend.admin_security import log_admin_action
+        from backend.rate_limit import client_ip
+
+        log_admin_action(uid, "role_change", target=f"user#{target_id}",
+                         detail=f"role={new_role}", ip=client_ip())
+    except Exception:
+        pass
     return jsonify({"success": True, "user_id": target_id, "role": new_role, "message": "نقش کاربر به‌روزرسانی شد."})
 
 

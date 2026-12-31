@@ -598,10 +598,11 @@ def change_user_password(user_id: int, current: str, new_password: str) -> str |
 
     if not current or not new_password:
         return "رمز فعلی و جدید الزامی است"
-    if len(new_password) < 5:
-        return "رمز جدید باید حداقل ۵ کاراکتر باشد"
-    if len(new_password) > 128:
-        return "رمز جدید نباید بیشتر از ۱۲۸ کاراکتر باشد"
+    from backend.security import validate_password_strength
+
+    pw_err = validate_password_strength(new_password)
+    if pw_err:
+        return pw_err
     if new_password == current:
         return "رمز جدید باید با رمز فعلی متفاوت باشد"
 

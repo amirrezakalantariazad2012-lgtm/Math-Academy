@@ -22,7 +22,10 @@
 پیام فارسی روشن یا فالبک قطعی خودش را نشان می‌دهد؛ بقیهٔ برنامه سالم
 کار می‌کند. اگر سرور به googleapis دسترسی مستقیم ندارد (محدودیت
 منطقه‌ای)، پروکسی استاندارد ``HTTPS_PROXY`` را ست کنید — requests
-خودش آن را می‌خواند؛ هیچ env اختصاصی دیگری برای AI لازم نیست.
+خودش آن را می‌خواند. راه دوم (راند ۵): رلهٔ Cloudflare Worker —
+``GEMINI_API_BASE`` (آدرس رله) + ``GEMINI_RELAY_SECRET`` (رمز مشترک،
+فقط هدر ``X-Relay-Secret``، هرگز لاگ نمی‌شود)؛ راهنما:
+``docs/GEMINI_RELAY_SETUP.md``. بدون این دو، رفتار مستقیم قبلی است.
 
 محافظ هزینه/نرخ (درون‌فرایندی): سقف درخواست در دقیقه و در روز
 (``GEMINI_MAX_RPM`` / ``GEMINI_MAX_RPD``، اختیاری)، سقف توکن خروجی و
@@ -46,6 +49,7 @@ import requests
 logger = logging.getLogger("gemini.api")
 
 MODEL = "gemini-3.5-flash-lite"
+IMAGE_MODEL = "gemini-2.5-flash-image"  # فقط ساخت شکل/تصویر چت (راند ۵)
 PROVIDER_LABEL = "Google Gemini"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -92,6 +96,7 @@ class GeminiResult:
     model: str = MODEL
     usage: dict = field(default_factory=dict)
     cached: bool = False
+    truncated: bool = False  # finishReason=MAX_TOKENS؛ متن ناقص است
 
 
 def api_key() -> str:
@@ -103,6 +108,55 @@ def is_configured() -> bool:
     return bool(api_key())
 
 
+def _relay_base() -> str:
+    """آدرس رله از ``GEMINI_API_BASE`` (ریشهٔ Worker یا .../v1beta).
+
+    خالی/نامعتبر ⇒ "" یعنی اتصال مستقیم قبلی. فقط https قبول است
+    (http فقط برای localhost تست) تا کلید روی مسیر ناامن نرود.
+    """
+    raw = (os.environ.get("GEMINI_API_BASE") or "").strip().rstrip("/")
+    if not raw:
+        return ""
+    from urllib.parse import urlparse
+    parts = urlparse(raw)
+    local = parts.hostname in ("localhost", "127.0.0.1", "::1")
+    if not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
+        logger.warning("GEMINI_API_BASE نامعتبر است؛ اتصال مستقیم استفاده می‌شود")
+        return ""
+    if parts.scheme != "https" and not (local and parts.scheme == "http"):
+        logger.warning("GEMINI_API_BASE باید https باشد؛ اتصال مستقیم استفاده می‌شود")
+        return ""
+    if parts.path in ("", "/"):
+        return raw + "/v1beta"
+    if parts.path.rstrip("/").endswith("/v1beta"):
+        return raw
+    logger.warning("GEMINI_API_BASE مسیر ناشناخته دارد؛ اتصال مستقیم استفاده می‌شود")
+    return ""
+
+
+def api_base() -> str:
+    """پایهٔ مؤثر API: رله اگر ست باشد، وگرنه گوگل مستقیم."""
+    return _relay_base() or API_BASE
+
+
+def _request_headers(key: str) -> dict:
+    headers = {"Content-Type": "application/json", "x-goog-api-key": key}
+    secret = (os.environ.get("GEMINI_RELAY_SECRET") or "").strip()
+    if secret and _relay_base():
+        # رمز رله فقط به خود رله می‌رود، هرگز به گوگل مستقیم و هرگز لاگ نمی‌شود
+        headers["X-Relay-Secret"] = secret
+    return headers
+
+
+def _scrub(text: str) -> str:
+    """کلید/رمز رله اگر در متن خطای بالادست برگشته باشد، پیش از لاگ پاک می‌شود."""
+    out = str(text or "")
+    for value in (api_key(), (os.environ.get("GEMINI_RELAY_SECRET") or "").strip()):
+        if value:
+            out = out.replace(value, "***")
+    return out
+
+
 def status() -> dict:
     """وضعیت عمومی AI — بدون هیچ نشانی از خود کلید."""
     return {
@@ -111,6 +165,8 @@ def status() -> dict:
         "provider": "gemini",
         "provider_label": PROVIDER_LABEL,
         "key_source": "env" if is_configured() else "none",
+        "relay": bool(_relay_base()),
+        "image_model": IMAGE_MODEL,
     }
 
 
@@ -202,32 +258,69 @@ def _part_from_content_item(item) -> dict | None:
 def build_payload(messages: list[dict], *, thinking: str,
                   max_output_tokens: int,
                   json_schema: dict | None = None) -> dict:
-    """پیام‌های سبک chat (system/user/assistant) → بدنهٔ generateContent."""
-    system_texts: list[str] = []
-    contents: list[dict] = []
-    budget = _MAX_INPUT_CHARS
+    """پیام‌های سبک chat (system/user/assistant) → بدنهٔ generateContent.
+
+    بودجهٔ ورودی: system و آخرین پیام کاربر هرگز قربانی تاریخچه نمی‌شوند؛
+    اگر مجموع از سقف گذشت، اول پیام‌های قدیمی‌تر تاریخچه کوتاه/حذف
+    می‌شوند (قبلاً برش ترتیبی، سؤال آخر را بی‌صدا می‌برید).
+    """
+    # مرحلهٔ ۱: نرمال‌سازی بدون برش
+    entries: list[tuple[str, list[dict]]] = []  # (role, parts)
     for msg in messages or []:
         if not isinstance(msg, dict):
             continue
         role = str(msg.get("role") or "user").lower()
         content = msg.get("content")
         items = content if isinstance(content, list) else [content]
-        parts: list[dict] = []
-        for item in items:
-            part = _part_from_content_item(item)
-            if not part:
+        parts = [pt for pt in (_part_from_content_item(i) for i in items) if pt]
+        if parts:
+            entries.append((role, parts))
+
+    def _text_len(parts: list[dict]) -> int:
+        return sum(len(pt.get("text") or "") for pt in parts)
+
+    total = sum(_text_len(parts) for _, parts in entries)
+    if total > _MAX_INPUT_CHARS and len(entries) > 1:
+        # محافظت‌شده: همهٔ systemها + آخرین ورودی غیر-system
+        last_idx = max(i for i, (r, _) in enumerate(entries) if r != "system")
+        protected = {i for i, (r, _) in enumerate(entries) if r == "system"} | {last_idx}
+        overflow = total - _MAX_INPUT_CHARS
+        for i, (role, parts) in enumerate(entries):
+            if overflow <= 0:
+                break
+            if i in protected:
                 continue
-            if "text" in part:
-                if budget <= 0:
+            for part in parts:
+                if overflow <= 0:
+                    break
+                text = part.get("text") or ""
+                if not text:
                     continue
-                part = {"text": part["text"][:budget]}
-                budget -= len(part["text"])
-            parts.append(part)
-        if not parts:
-            continue
+                cut = min(len(text), overflow)
+                # از سرِ پیام قدیمی ببر؛ تهِ آن به گفت‌وگو نزدیک‌تر است
+                part["text"] = text[cut:]
+                overflow -= cut
+            entries[i] = (role, [pt for pt in parts
+                                 if "text" not in pt or pt["text"]])
+        entries = [(r, parts) for r, parts in entries if parts]
+        # اگر باز هم زیاد بود (system/پیام آخر غول‌پیکر)، سقف سخت اعمال می‌شود
+        total = sum(_text_len(parts) for _, parts in entries)
+        if total > _MAX_INPUT_CHARS:
+            budget = _MAX_INPUT_CHARS
+            for role, parts in entries:
+                for part in parts:
+                    if "text" in part:
+                        part["text"] = part["text"][:max(0, budget)]
+                        budget -= len(part["text"])
+            entries = [(r, [pt for pt in parts if "text" not in pt or pt["text"]])
+                       for r, parts in entries]
+            entries = [(r, parts) for r, parts in entries if parts]
+
+    system_texts: list[str] = []
+    contents: list[dict] = []
+    for role, parts in entries:
         if role == "system":
-            system_texts.extend(p["text"] for p in parts if "text" in p)
-            # systemِ تصویری معنا ندارد؛ فقط متن نگه داشته می‌شود
+            system_texts.extend(pt["text"] for pt in parts if "text" in pt)
             continue
         contents.append({
             "role": "model" if role in ("assistant", "model") else "user",
@@ -289,7 +382,9 @@ def _parse_response(body: dict) -> GeminiResult:
     text = re.sub(r"([؀-ۿ])[İıĞğŞşçÇöÖüÜ一-鿿]+(?=[؀-ۿ])", r"\1", text)
     text = re.sub(r"[İıĞğŞş一-鿿]+", "", text)
     usage = body.get("usageMetadata") or {}
-    return GeminiResult(text=text, usage=usage if isinstance(usage, dict) else {})
+    truncated = str(cand.get("finishReason") or "").upper() == "MAX_TOKENS"
+    return GeminiResult(text=text, usage=usage if isinstance(usage, dict) else {},
+                        truncated=truncated)
 
 
 def generate(messages: list[dict], *, feature: str = "chat",
@@ -322,15 +417,25 @@ def generate(messages: list[dict], *, feature: str = "chat",
         if hit:
             return hit
 
-    _check_budget()
-    url = f"{API_BASE}/models/{MODEL}:generateContent"
-    headers = {"Content-Type": "application/json", "x-goog-api-key": key}
+    url = f"{api_base()}/models/{MODEL}:generateContent"
+    headers = _request_headers(key)
     attempts = max(0, int(retries)) + 1
     last_exc: GeminiError | None = None
     for attempt in range(attempts):
+        _check_budget()  # هر تلاش واقعی سهمیه می‌سوزاند، نه فقط اولی
         try:
             resp = requests.post(url, json=payload, headers=headers,
                                  timeout=max(3.0, float(timeout)))
+        except requests.Timeout as exc:
+            last_exc = GeminiError(
+                "timeout",
+                "پاسخ هوش مصنوعی بیش از حد طول کشید؛ دوباره تلاش کن. 🙏")
+            logger.warning("gemini %s timeout attempt %s/%s",
+                           feature, attempt + 1, attempts)
+            if attempt < attempts - 1:
+                time.sleep(min(4.0, 0.8 * (2 ** attempt)))
+                continue
+            raise last_exc from exc
         except requests.RequestException as exc:
             last_exc = GeminiError(
                 "network",
@@ -345,14 +450,20 @@ def generate(messages: list[dict], *, feature: str = "chat",
             detail = ""
             try:
                 err = (resp.json() or {}).get("error") or {}
-                detail = str(err.get("message") or err.get("status") or "")
+                detail = _scrub(str(err.get("message") or err.get("status") or ""))
             except Exception:
-                detail = (resp.text or "")[:200]
+                detail = _scrub((resp.text or "")[:200])
             last_exc = _persian_error(resp.status_code, detail)
             logger.warning("gemini %s HTTP %s attempt %s/%s: %s",
                            feature, resp.status_code, attempt + 1, attempts, detail[:160])
             if resp.status_code in (429, 500, 502, 503, 504) and attempt < attempts - 1:
-                time.sleep(min(4.0, 0.8 * (2 ** attempt)))
+                delay = min(4.0, 0.8 * (2 ** attempt))
+                retry_after = _retry_after_seconds(resp)
+                if retry_after is not None:
+                    if retry_after > 10:
+                        raise last_exc  # صبر طولانی در درخواست کاربر نمی‌گنجد
+                    delay = max(delay, retry_after)
+                time.sleep(delay)
                 continue
             raise last_exc
         try:
@@ -372,8 +483,21 @@ def generate(messages: list[dict], *, feature: str = "chat",
     raise last_exc or GeminiError("server", "خطای سرویس هوش مصنوعی؛ دوباره تلاش کن.")
 
 
+def _retry_after_seconds(resp) -> float | None:
+    """Retry-After سرور (ثانیه) اگر عددی بود؛ وگرنه None."""
+    try:
+        raw = (resp.headers or {}).get("Retry-After")
+        return max(0.0, float(raw)) if raw is not None else None
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
 def parse_json_text(text: str):
-    """JSON مدل را امن بیرون می‌کشد (فنس ``` و متن اضافه تحمل می‌شود)."""
+    """JSON مدل را امن بیرون می‌کشد (فنس ``` و متن اضافه تحمل می‌شود).
+
+    اسکن آکولادِ متوازن با درنظرگرفتن رشته‌ها — متن اضافهٔ بعد از JSON
+    (حتی اگر خودش } داشته باشد) دیگر استخراج را خراب نمی‌کند.
+    """
     raw = (text or "").strip()
     if raw.startswith("```"):
         raw = re.sub(r"^```[a-zA-Z]*\s*", "", raw)
@@ -382,23 +506,154 @@ def parse_json_text(text: str):
         return json.loads(raw)
     except (json.JSONDecodeError, ValueError):
         pass
-    for opener, closer in (("{", "}"), ("[", "]")):
-        start, end = raw.find(opener), raw.rfind(closer)
-        if 0 <= start < end:
-            try:
-                return json.loads(raw[start:end + 1])
-            except (json.JSONDecodeError, ValueError):
+    for start, ch in enumerate(raw):
+        if ch not in "{[":
+            continue
+        closer = "}" if ch == "{" else "]"
+        depth, in_str, esc = 0, False, False
+        for i in range(start, len(raw)):
+            c = raw[i]
+            if in_str:
+                if esc:
+                    esc = False
+                elif c == "\\":
+                    esc = True
+                elif c == '"':
+                    in_str = False
                 continue
+            if c == '"':
+                in_str = True
+            elif c == ch:
+                depth += 1
+            elif c == closer:
+                depth -= 1
+                if depth == 0:
+                    try:
+                        return json.loads(raw[start:i + 1])
+                    except (json.JSONDecodeError, ValueError):
+                        break
     return None
 
 
 def generate_json(messages: list[dict], *, schema: dict, **kwargs):
     """generate با خروجی ساخت‌یافته؛ خروجی parse‌شده یا GeminiError."""
     result = generate(messages, json_schema=schema, **kwargs)
+    if result.truncated:
+        raise GeminiError("bad_response",
+                          "پاسخ هوش مصنوعی ناقص ماند؛ دوباره تلاش کن.")
     data = parse_json_text(result.text)
     if data is None:
         raise GeminiError("bad_response", "پاسخ ساخت‌یافتهٔ هوش مصنوعی خوانا نبود؛ دوباره تلاش کن.")
     return data
+
+
+@dataclass
+class GeminiImageResult:
+    data_url: str            # data:image/...;base64,... آمادهٔ ذخیره/نمایش آفلاین
+    mime_type: str
+    model: str = IMAGE_MODEL
+    text: str = ""           # متن همراه احتمالی مدل
+
+
+_IMAGE_MIMES = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff"}
+_MAX_IMAGE_BYTES = 8 * 1024 * 1024  # سقف ذخیرهٔ base64 در پیام چت
+
+
+def _validate_image_bytes(mime: str, raw: bytes) -> str:
+    """mime نرمال‌شده را برمی‌گرداند یا GeminiError؛ غیرتصویر/بزرگ رد می‌شود."""
+    mime = (mime or "").strip().lower()
+    if mime == "image/jpg":
+        mime = "image/jpeg"
+    if len(raw) > _MAX_IMAGE_BYTES:
+        raise GeminiError("image_too_large",
+                          "تصویر ساخته‌شده بیش از حد بزرگ بود و ذخیره نشد؛ دوباره تلاش کن. 🙏")
+    if mime in _IMAGE_MIMES:
+        if not raw.startswith(_IMAGE_MIMES[mime]):
+            raise GeminiError("bad_response", "پاسخ تصویرساز معتبر نبود؛ دوباره تلاش کن.")
+    elif mime == "image/webp":
+        if not (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"):
+            raise GeminiError("bad_response", "پاسخ تصویرساز معتبر نبود؛ دوباره تلاش کن.")
+    elif mime == "image/gif":
+        if not raw.startswith((b"GIF87a", b"GIF89a")):
+            raise GeminiError("bad_response", "پاسخ تصویرساز معتبر نبود؛ دوباره تلاش کن.")
+    else:
+        raise GeminiError("bad_response", "پاسخ تصویرساز تصویر نبود؛ دوباره تلاش کن.")
+    return mime
+
+
+def generate_image(prompt: str, *, timeout: float = 90.0) -> GeminiImageResult:
+    """ساخت شکل/تصویر آموزشی با ``gemini-2.5-flash-image`` از همان دروازه.
+
+    همان کلید و همان مسیر (مستقیم/رله) مدل متنی؛ retry ندارد تا هزینهٔ
+    تصویر دوبار نسوزد. خروجی فقط data-URL معتبرِ حداکثر ۸ مگابایت است.
+    """
+    key = api_key()
+    if not key:
+        raise GeminiError("not_configured", MSG_NO_KEY)
+    text_prompt = " ".join(str(prompt or "").split())[:2000]
+    if not text_prompt:
+        raise GeminiError("bad_response", "برای ساخت تصویر، موضوع شکل را بنویس. 🦜")
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": text_prompt}]}],
+        "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]},
+    }
+    url = f"{api_base()}/models/{IMAGE_MODEL}:generateContent"
+    _check_budget()
+    try:
+        resp = requests.post(url, json=payload, headers=_request_headers(key),
+                             timeout=max(5.0, float(timeout)))
+    except requests.Timeout as exc:
+        logger.warning("gemini image timeout")
+        raise GeminiError("timeout",
+                          "ساخت تصویر بیش از حد طول کشید؛ دوباره تلاش کن. 🙏") from exc
+    except requests.RequestException as exc:
+        logger.warning("gemini image network error: %s", type(exc).__name__)
+        raise GeminiError("network",
+                          "اتصال سرور به تصویرساز برقرار نشد؛ چند لحظه بعد دوباره تلاش کن.") from exc
+    if resp.status_code >= 400:
+        detail = ""
+        try:
+            err = (resp.json() or {}).get("error") or {}
+            detail = _scrub(str(err.get("message") or err.get("status") or ""))
+        except Exception:
+            detail = _scrub((resp.text or "")[:200])
+        logger.warning("gemini image HTTP %s: %s", resp.status_code, detail[:160])
+        raise _persian_error(resp.status_code, detail)
+    try:
+        body = resp.json()
+    except ValueError as exc:
+        raise GeminiError("bad_response",
+                          "پاسخ نامعتبر از تصویرساز دریافت شد؛ دوباره تلاش کن.") from exc
+    body = body if isinstance(body, dict) else {}
+    if (body.get("promptFeedback") or {}).get("blockReason"):
+        raise GeminiError("blocked", "این تصویر را نمی‌توانم بسازم؛ موضوع دیگری بگو. 🦜")
+    candidates = body.get("candidates") or []
+    cand = candidates[0] if candidates and isinstance(candidates[0], dict) else {}
+    if str(cand.get("finishReason") or "").upper() in ("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST"):
+        raise GeminiError("blocked", "این تصویر را نمی‌توانم بسازم؛ موضوع دیگری بگو. 🦜")
+    parts = ((cand.get("content") or {}).get("parts")) or []
+    caption = "".join(str(p.get("text") or "") for p in parts if isinstance(p, dict)).strip()
+    for part in parts:
+        if not isinstance(part, dict):
+            continue
+        inline = part.get("inlineData") or part.get("inline_data") or {}
+        if not isinstance(inline, dict) or not inline.get("data"):
+            continue
+        data = str(inline["data"]).strip()
+        # سقف پیش از decode: base64 حدود ۴/۳ حجم خام است
+        if len(data) > (_MAX_IMAGE_BYTES * 4 // 3) + 1024:
+            raise GeminiError("image_too_large",
+                              "تصویر ساخته‌شده بیش از حد بزرگ بود و ذخیره نشد؛ دوباره تلاش کن. 🙏")
+        try:
+            raw = base64.b64decode(data, validate=True)
+        except Exception as exc:
+            raise GeminiError("bad_response", "پاسخ تصویرساز معتبر نبود؛ دوباره تلاش کن.") from exc
+        mime = _validate_image_bytes(
+            str(inline.get("mimeType") or inline.get("mime_type") or ""), raw)
+        return GeminiImageResult(
+            data_url=f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}",
+            mime_type=mime, text=caption[:500])
+    raise GeminiError("bad_response", "تصویری از تصویرساز دریافت نشد؛ دوباره تلاش کن. 🦜")
 
 
 def transcribe(blob: bytes, mime_type: str = "audio/webm", *,

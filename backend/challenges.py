@@ -662,14 +662,31 @@ def _parse_ai_questions_json(raw: str, expected: int) -> list[str]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError:
-        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-        if len(lines) >= expected:
+        lines = []
+        for ln in text.splitlines():
+            ln = re.sub(r"^[\s\-•*]*[0-9۰-۹]{1,2}[).\-]\s*", "", ln.strip())
+            ln = ln.strip('",[]{} ')
+            if len(ln) >= 8 and any("\u0600" <= ch <= "\u06ff" for ch in ln) \
+                    and ln not in lines:
+                lines.append(ln)
+        if lines:
             return lines[:expected]
         raise ValueError("فرمت پاسخ AI نامعتبر بود. دوباره تلاش کنید.")
     items = data.get("questions") if isinstance(data, dict) else data
     if not isinstance(items, list):
         raise ValueError("فرمت پاسخ AI نامعتبر بود.")
-    out = [sanitize_plain_text(str(q)) for q in items if sanitize_plain_text(str(q))]
+    out, seen = [], set()
+    for q in items:
+        text_q = sanitize_plain_text(str(q))
+        # سؤال تکراری/انگلیسی/حاوی LaTeX خام به دانش‌آموز نمی‌رسد
+        if not text_q or text_q in seen:
+            continue
+        if not any("\u0600" <= ch <= "\u06ff" for ch in text_q):
+            continue
+        if "$" in text_q or "\\frac" in text_q or "\\left" in text_q:
+            continue
+        seen.add(text_q)
+        out.append(text_q)
     if not out:
         raise ValueError("AI سوالی تولید نکرد.")
     return out[: max(1, min(10, expected))]

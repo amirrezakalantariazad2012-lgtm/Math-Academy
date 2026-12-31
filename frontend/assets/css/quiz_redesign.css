@@ -417,3 +417,39 @@ html[data-theme="dark"] .qrs-card,
 html[data-theme="dark"] .qrr-item { background: rgba(30, 41, 59, 0.55); }
 html[data-theme="dark"] .qrs-option { background: rgba(30, 41, 59, 0.45); }
 html[data-theme="dark"] .qrs-chip { background: rgba(30, 41, 59, 0.5); }
+
+/* ═══════════ راند ۵ (موج ۲): کنتراست برچسب گزینه‌ها ═══════════
+   برچسب‌های «الف/ب/ج/د» زرد روشن (#fde68a) روی سفید خوانا نبودند.
+   روشن: قهوه‌ای تیره روی کهربایی ملایم؛ تیره: کهربایی روشن روی تیره. */
+.quiz-option-letter, .quiz-option-prefix {
+    color: #92400e;
+}
+.quiz-option-letter {
+    background: #fef3c7;
+    border: 1.5px solid #f59e0b;
+}
+.quiz-question-text strong, .quiz-option-body strong, .quiz-explanation strong {
+    color: #b45309;
+}
+.qrs-option-letter, .qrr-opt-letter {
+    color: #92400e;
+    background: #fef3c7;
+    border: 1.5px solid rgba(245, 158, 11, .65);
+}
+.qrs-option--selected .qrs-option-letter {
+    background: var(--primary, #6d9bc9); color: #fff; border-color: transparent;
+}
+html[data-theme="dark"] .quiz-option-letter,
+html[data-theme="dark"] .quiz-option-prefix,
+html[data-theme="dark"] .qrs-option-letter,
+html[data-theme="dark"] .qrr-opt-letter {
+    color: #fde68a;
+    background: rgba(245, 158, 11, .18);
+    border-color: rgba(245, 158, 11, .55);
+}
+html[data-theme="dark"] .quiz-question-text strong,
+html[data-theme="dark"] .quiz-option-body strong,
+html[data-theme="dark"] .quiz-explanation strong { color: #fcd34d; }
+html[data-theme="dark"] .qrs-option--selected .qrs-option-letter {
+    background: var(--primary, #6d9bc9); color: #fff;
+}

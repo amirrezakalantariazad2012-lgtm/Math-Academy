@@ -37,6 +37,7 @@
 .pp-search { position: relative; flex: 1 1 220px; max-width: 420px; min-width: 0; }
 .pp-search input {
     width: 100%; padding: 11px 14px; border-radius: var(--ds-r-md);
+    direction: rtl; text-align: start;
     border: 1px solid var(--ds-line); background: var(--ds-bg);
     color: var(--ds-ink); font-family: var(--ds-font); font-size: 14.5px; font-weight: 500;
 }
@@ -210,6 +211,9 @@
 .pp-svg .pp-point { fill: var(--ds-surface); stroke: var(--ds-ink-2); stroke-width: 2; }
 .pp-svg .pp-point.is-hl { fill: var(--ds-brand); stroke: var(--ds-brand-deep); }
 .pp-svg text {
+    /* QA راند ۵: برچسب‌های فارسی+ریاضی داخل SVG با جهت LTR شکل به‌هم
+       می‌ریختند؛ plaintext جهت هر برچسب را از اولین حرف قوی‌اش می‌گیرد */
+    direction: rtl; unicode-bidi: plaintext;
     font-family: var(--ds-font); font-size: 15px; font-weight: 800;
     fill: var(--ds-ink); paint-order: stroke;
     stroke: var(--ds-surface); stroke-width: 3.5px; stroke-linejoin: round;

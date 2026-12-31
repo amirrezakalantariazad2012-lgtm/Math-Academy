@@ -31,9 +31,9 @@
 
     var BUNDLES = {
         learn: {
-            css: ['/assets/css/learn.css?v=90', '/assets/css/textbook.css?v=90'],
+            css: ['/assets/css/learn.css?v=104', '/assets/css/textbook.css?v=90'],
             js: ['/assets/js/geometry_render.js', '/assets/js/figure_auto.js?v=57',
-                 '/assets/js/learn_figures.js?v=90', '/assets/js/learn.js?v=103'],
+                 '/assets/js/learn_figures.js?v=90', '/assets/js/learn.js?v=104'],
             needs: ['math'],
         },
         review: {
@@ -47,7 +47,7 @@
         },
         quiz: {
             css: ['/assets/css/exam.css', '/assets/css/quiz_history.css?v=46',
-                  '/assets/css/quiz_redesign.css?v=50'],
+                  '/assets/css/quiz_redesign.css?v=104'],
             js: ['/assets/js/quiz_math.js?v=86', '/assets/js/geometry_render.js',
                  '/assets/js/figure_auto.js?v=57', '/assets/js/question_renderers.js?v=57',
                  '/assets/js/quiz.js?v=61', '/assets/js/my_questions.js',
@@ -61,8 +61,8 @@
             needs: ['math'],
         },
         lms: {
-            css: ['/assets/css/lms.css?v=103'],
-            js: ['/assets/js/lms.js?v=103'],
+            css: ['/assets/css/lms.css?v=104'],
+            js: ['/assets/js/lms.js?v=104'],
         },
         solver: {
             css: ['/assets/css/hybrid_solver.css'],
@@ -103,21 +103,21 @@
             js: ['/assets/js/prediction.js'],
         },
         tasks: {
-            css: ['/assets/css/lms.css?v=103'],
-            js: ['/assets/js/teacher_tasks.js?v=90', '/assets/js/lms.js?v=103'],
+            css: ['/assets/css/lms.css?v=104'],
+            js: ['/assets/js/teacher_tasks.js?v=104', '/assets/js/lms.js?v=104'],
         },
         teacherpanel: {
-            css: ['/assets/css/lms.css?v=103'],
-            js: ['/assets/js/teacher_tasks.js?v=90', '/assets/js/lms.js?v=103'],
+            css: ['/assets/css/lms.css?v=104'],
+            js: ['/assets/js/teacher_tasks.js?v=104', '/assets/js/lms.js?v=104'],
         },
         myplanner: {
             css: [],
             js: ['/assets/js/personal_tasks.js?v=90'],
         },
         adminpanel: {
-            css: ['/assets/css/admin.css', '/assets/css/lms.css?v=103'],
-            js: ['/assets/js/admin.js?v=103', '/assets/js/admin_questions.js?v=57',
-                 '/assets/js/admin_olympiad.js?v=47', '/assets/js/lms.js?v=103'],
+            css: ['/assets/css/admin.css?v=104', '/assets/css/lms.css?v=104', '/assets/css/quiz_history.css?v=104'],
+            js: ['/assets/js/admin.js?v=104', '/assets/js/admin_questions.js?v=104',
+                 '/assets/js/admin_olympiad.js?v=47', '/assets/js/lms.js?v=104'],
         },
         olympiad: {
             css: ['/assets/css/olympiad.css?v=46a'],
@@ -126,7 +126,7 @@
         },
         profile: {
             css: ['/assets/css/profile.css?v=53', '/assets/css/history.css'],
-            js: ['/assets/js/history.js?v=54', '/assets/js/profile.js?v=90'],
+            js: ['/assets/js/history.js?v=54', '/assets/js/profile.js?v=104'],
         },
     };
     BUNDLES.math = MATH;

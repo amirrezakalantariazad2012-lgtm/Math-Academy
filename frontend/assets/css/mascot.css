@@ -511,3 +511,39 @@ html[data-theme="dark"] .parrot-chat {
     }
     .parrot-chat { bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* راند ۵: دکمهٔ تلاش مجدد در حباب خطای طوطی */
+.parrot-msg__retry { margin-top: 8px; }
+.parrot-retry-btn {
+    border: 1.5px solid rgba(122, 182, 72, .55);
+    background: rgba(122, 182, 72, .12);
+    color: inherit;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+    min-height: 36px;
+}
+.parrot-retry-btn:hover { background: rgba(122, 182, 72, .3); }
+.parrot-retry-btn:disabled { opacity: .5; cursor: default; }
+
+/* ═══════════ راند ۵ (موج ۲): طوطی روی محتوا نیفتد ═══════════
+   طوطی شناورِ پایین-چپ است؛ انتهای صفحه فضای خالی می‌گیرد تا آخرین
+   کارت/دکمه با اسکرول از زیر طوطی بیرون بیاید (پروفایل، کارت‌ها، فرم‌ها). */
+.page-content { padding-bottom: 132px; }
+@media (max-width: 720px) {
+    .page-content { padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
+}
+/* حین آزمون روی دسکتاپ هم طوطی بالاتر از نوار تحویل/ناوبری می‌نشیند
+   (قانون موبایل در mobile_polish.css بود؛ این‌جا همهٔ اندازه‌ها). */
+body[data-exam-active="1"] .hoosha {
+    bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body[data-exam-active="1"] .parrot-chat {
+    bottom: calc(238px + env(safe-area-inset-bottom, 0px)) !important;
+    max-height: calc(100vh - 270px);
+}
+/* برچسب دعوت هیچ‌وقت از لبهٔ چپ/راست بیرون نزند (گیرهٔ JS + سقف پهنا) */
+.hoosha-hint { max-width: calc(100vw - 20px); }

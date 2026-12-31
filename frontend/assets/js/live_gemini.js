@@ -401,12 +401,27 @@
         info.dom_context = info.dom_context.slice(0, 1500);     // پاسخ سریع‌تر: متن کوتاه‌تر
         const image_base64 = captureFrameBase64();
         const hist = Array.isArray(history) ? history : liveHistory;
-        const res = await fetch('/api/ai/live-assist', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...info, message: q, image_base64, history: hist.slice(-6) }),
-        });
+        let res;
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 35000) : null;
+        try {
+            res = await fetch('/api/ai/live-assist', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...info, message: q, image_base64, history: hist.slice(-6) }),
+                signal: ctrl ? ctrl.signal : undefined,
+            });
+        } catch (err) {
+            return {
+                text: err && err.name === 'AbortError'
+                    ? 'پاسخ طوطی زنده بیش از حد طول کشید؛ دوباره بپرس. 🙏'
+                    : 'اتصال به سرور برقرار نشد؛ چند لحظه بعد دوباره بپرس. 🦜',
+                cards: [], model: '', source: 'context_fallback',
+            };
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
         const data = await res.json().catch(() => ({}));
         if (res.status === 403 && data.exam_locked) {
             const msg = (typeof window.showExamLockNotice === 'function')
@@ -414,9 +429,15 @@
                 : 'آزمون در جریان است؛ اول آزمون را تمام یا خارج شو';
             return { text: msg, cards: [], exam_locked: true, model: '', source: 'exam_locked' };
         }
-        const rawReply = data.reply || data.error || 'پاسخی دریافت نشد.';
+        let rawReply = data.reply || data.error || 'پاسخی دریافت نشد.';
+        if (!/[\u0600-\u06FF]/.test(String(rawReply))) {
+            rawReply = 'پاسخ زنده دریافت نشد؛ چند لحظه بعد دوباره بپرس. 🦜';
+        }
         const parsed = runTagCommands(rawReply);
-        hist.push({ role: 'user', content: q }, { role: 'assistant', content: parsed.text });
+        // پاسخ خطا/فالبک وارد حافظهٔ گفت‌وگو نمی‌شود
+        if (data.source === 'ai') {
+            hist.push({ role: 'user', content: q }, { role: 'assistant', content: parsed.text });
+        }
         if (hist.length > 12) hist.splice(0, hist.length - 12);
         return {
             text: parsed.text,

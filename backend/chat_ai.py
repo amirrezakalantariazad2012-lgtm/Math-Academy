@@ -116,7 +116,11 @@ def _ai_chat(messages: list[dict], *, reasoning_effort: str | None = None,
             json_schema=json_schema,
             cache_ttl=cache_ttl,
         )
-        return result.text, None, result.model
+        text = result.text
+        if result.truncated and json_schema is None:
+            # پاسخ ناقص را صادقانه علامت بزن، نه اینکه وسط جمله قطع شود
+            text = text.rstrip() + "\n\n…(پاسخ اینجا ناقص ماند؛ بگو «ادامه بده» تا کاملش کنم 🦜)"
+        return text, None, result.model
     except gemini_api.GeminiError as exc:
         if exc.kind == "not_configured":
             return "", "not_configured", ""
