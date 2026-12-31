@@ -1,0 +1,18 @@
+[Unit]
+Description=Smart Math Web Application (Kharazmi)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Environment=AI_PROXY_URL=socks5h://127.0.0.1:10808
+Type=simple
+User=mp
+Group=mp
+WorkingDirectory=/home/mp/math-desktop-app
+EnvironmentFile=/home/mp/math-desktop-app/.env
+ExecStart=/home/mp/math-desktop-app/.venv/bin/gunicorn -w 1 --threads 24 --keep-alive 5 -b 127.0.0.1:18050 --timeout 120 --access-logfile - --error-logfile - backend.app:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
