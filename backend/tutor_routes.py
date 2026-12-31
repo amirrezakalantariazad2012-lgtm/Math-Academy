@@ -76,6 +76,29 @@ def tutor_explain_route():
     return jsonify(out), (200 if out.get("success") else 502)
 
 
+@tutor_bp.route("/api/tutor/socratic", methods=["POST"])
+def tutor_socratic_route():
+    """راند ۵۴: نردبان سقراطی — جواب کامل فقط بعد از ۳ تلاش (در کد enforce)."""
+    uid, err = _need_uid()
+    if err:
+        return err
+    data = request.json or {}
+    question = (data.get("question") or "").strip()
+    if not question:
+        return jsonify({"success": False, "error": "سؤال لازم است"}), 400
+    if len(question) > 2000:
+        return jsonify({"success": False, "error": "سؤال بیش از حد طولانی است"}), 400
+    try:
+        attempt_count = max(0, min(10, int(data.get("attempt_count") or 0)))
+    except (TypeError, ValueError):
+        attempt_count = 0
+    lesson_id = (data.get("lesson_id") or "").strip() or None
+    student_attempt = (data.get("student_attempt") or "").strip()[:1000] or None
+    from backend.ai_tutor import tutor_socratic
+    out = tutor_socratic(uid, question, attempt_count, lesson_id, student_attempt)
+    return jsonify(out), (200 if out.get("success") else 502)
+
+
 @tutor_bp.route("/api/tutor/example", methods=["POST"])
 def tutor_example_route():
     uid, err = _need_uid()

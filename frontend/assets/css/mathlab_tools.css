@@ -1,0 +1,305 @@
+/* mathlab_tools.css — آزمایشگاه ریاضی تعاملی (نمودار/هندسه/کسر) — راند ۲
+   همهٔ کلاس‌ها با پیشوند mlt- هستند تا با mathlab.css (اثبات‌ها) تداخل نکنند.
+   رنگ‌ها از متغیرهای خودِ این فایل می‌آیند و با data-theme اپ هماهنگ‌اند. */
+
+.mlt-root {
+    --mlt-ink: #173049;
+    --mlt-sub: rgba(35, 62, 92, 0.78);
+    --mlt-card: rgba(255, 255, 255, 0.72);
+    --mlt-card-strong: rgba(255, 255, 255, 0.92);
+    --mlt-border: rgba(43, 84, 130, 0.22);
+    --mlt-accent: #1f6fb2;
+    --mlt-accent-ink: #fff;
+    --mlt-chip: rgba(31, 111, 178, 0.10);
+    --mlt-good: #128a52;
+    --mlt-bad: #c03434;
+    --mlt-stage-bg: #fdfaf3;
+    --mlt-shadow: 0 6px 22px rgba(23, 48, 73, 0.12);
+    font-family: var(--font-fa, 'Vazirmatn', Tahoma, sans-serif);
+    color: var(--mlt-ink);
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 4px 2px 28px;
+    box-sizing: border-box;
+}
+html[data-theme="dark"] .mlt-root {
+    --mlt-ink: #eef5ff;
+    --mlt-sub: rgba(226, 240, 255, 0.78);
+    --mlt-card: rgba(18, 38, 64, 0.66);
+    --mlt-card-strong: rgba(13, 30, 52, 0.94);
+    --mlt-border: rgba(148, 187, 226, 0.30);
+    --mlt-accent: #2f7fc4;
+    --mlt-chip: rgba(124, 192, 238, 0.16);
+    --mlt-good: #59d98c;
+    --mlt-bad: #ff7b7b;
+    --mlt-stage-bg: #122a44;
+    --mlt-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+}
+.mlt-root *, .mlt-root *::before, .mlt-root *::after { box-sizing: border-box; }
+
+.mlt-head { margin-bottom: 12px; }
+.mlt-title { margin: 0 0 4px; font-size: 22px; font-weight: 900; }
+.mlt-subtitle { margin: 0; font-size: 13.5px; line-height: 1.8; color: var(--mlt-sub); }
+
+/* ── تب‌ها ── */
+.mlt-tabs {
+    display: flex; gap: 8px; margin-bottom: 14px;
+    overflow-x: auto; padding-bottom: 4px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.mlt-tabs::-webkit-scrollbar { display: none; }
+.mlt-tab {
+    flex: 1 1 0; min-width: 0; min-height: 48px; padding: 10px 6px;
+    border: 1.5px solid var(--mlt-border); border-radius: 14px;
+    background: var(--mlt-card); color: var(--mlt-ink);
+    font-family: inherit; font-size: 13.5px; font-weight: 800;
+    cursor: pointer; line-height: 1.5;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+.mlt-tab:hover { transform: translateY(-1px); }
+.mlt-tab.is-active {
+    background: var(--mlt-accent); color: var(--mlt-accent-ink);
+    border-color: transparent; box-shadow: var(--mlt-shadow);
+}
+.mlt-tab:focus-visible, .mlt-root button:focus-visible,
+.mlt-root input:focus-visible, .mlt-canvas:focus-visible {
+    outline: 3px solid var(--mlt-accent); outline-offset: 2px;
+}
+
+.mlt-panel-card {
+    background: var(--mlt-card);
+    border: 1.5px solid var(--mlt-border);
+    border-radius: 20px;
+    padding: 16px 14px 18px;
+    box-shadow: var(--mlt-shadow);
+}
+.mlt-hint { margin: 0 0 12px; font-size: 13.5px; line-height: 1.9; color: var(--mlt-sub); }
+.mlt-note { margin: 8px 0 0; font-size: 13px; line-height: 1.9; color: var(--mlt-sub); }
+
+/* ── چیپ‌ها و دکمه‌ها ── */
+.mlt-chips {
+    display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 12px;
+}
+.mlt-chip {
+    min-height: 40px; padding: 7px 13px; border-radius: 999px;
+    border: 1.5px solid var(--mlt-border); background: var(--mlt-chip);
+    color: var(--mlt-ink); font-family: inherit; font-size: 13px; font-weight: 700;
+    cursor: pointer;
+}
+.mlt-chip:active { transform: scale(0.97); }
+.mlt-btn {
+    min-height: 44px; padding: 9px 18px; border-radius: 13px;
+    border: 1.5px solid var(--mlt-border); background: var(--mlt-card-strong);
+    color: var(--mlt-ink); font-family: inherit; font-size: 14px; font-weight: 800;
+    cursor: pointer;
+}
+.mlt-btn--ghost { background: transparent; border-style: dashed; }
+.mlt-row { display: flex; gap: 8px; margin: 4px 0 10px; }
+
+/* ── ردیف‌های تابع ── */
+.mlt-func-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.mlt-func-row {
+    display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+    background: var(--mlt-card-strong);
+    border: 1.5px solid var(--mlt-border); border-radius: 14px;
+    padding: 8px 11px;
+}
+.mlt-func-row.is-selected { border-color: var(--mlt-accent); }
+.mlt-func-row.is-hidden .mlt-func-input { opacity: 0.45; }
+.mlt-func-dot {
+    flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%;
+    border: 2.5px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.25); cursor: pointer; padding: 0;
+}
+.mlt-func-row.is-hidden .mlt-func-dot { opacity: 0.3; }
+.mlt-func-label { font-weight: 800; font-size: 15px; color: var(--mlt-sub); }
+.mlt-func-input {
+    flex: 1 1 120px; min-width: 0; min-height: 44px;
+    border: none; background: transparent; color: var(--mlt-ink);
+    font-family: 'Vazirmatn', Tahoma, sans-serif;
+    font-size: 17px; font-weight: 700; letter-spacing: 0.4px;
+    text-align: left; padding: 4px 2px;
+}
+.mlt-func-input:focus { outline: none; }
+.mlt-func-input[aria-invalid="true"] { color: var(--mlt-bad); }
+.mlt-func-del {
+    flex: 0 0 auto; width: 40px; height: 40px; border-radius: 11px;
+    border: none; background: transparent; color: var(--mlt-sub);
+    font-size: 16px; cursor: pointer;
+}
+.mlt-func-err {
+    flex: 1 1 100%; font-size: 12.5px; font-weight: 700; color: var(--mlt-bad);
+}
+
+/* ── صفحه‌کلید ریاضی ── */
+.mlt-keypad {
+    display: flex; gap: 6px; flex-wrap: wrap; padding: 2px 1px 8px;
+}
+.mlt-keypad::-webkit-scrollbar { display: none; }
+.mlt-key {
+    flex: 1 1 52px; min-width: 46px; min-height: 44px; padding: 6px 10px;
+    border-radius: 11px; border: 1.5px solid var(--mlt-border);
+    background: var(--mlt-card-strong); color: var(--mlt-ink);
+    font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
+    direction: ltr;
+}
+.mlt-key:active { transform: scale(0.95); background: var(--mlt-chip); }
+
+/* ── صحنهٔ بوم ── */
+.mlt-stage {
+    position: relative; border-radius: 16px; overflow: hidden;
+    background: var(--mlt-stage-bg);
+    border: 1.5px solid var(--mlt-border);
+    box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.08);
+}
+.mlt-canvas { display: block; width: 100%; }
+.mlt-zoom {
+    position: absolute; inset-inline-end: 10px; bottom: 10px;
+    display: flex; flex-direction: column; gap: 6px;
+}
+.mlt-zoom-btn {
+    width: 44px; height: 44px; border-radius: 12px;
+    border: 1.5px solid var(--mlt-border);
+    background: var(--mlt-card-strong); color: var(--mlt-ink);
+    font-size: 19px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+.mlt-zoom-btn:active { transform: scale(0.94); }
+
+/* ── خوانش و تحلیل ── */
+.mlt-readout {
+    display: flex; flex-wrap: wrap; gap: 7px; min-height: 38px;
+    align-items: center; margin-top: 10px;
+}
+.mlt-readout-empty { font-size: 13px; color: var(--mlt-sub); }
+.mlt-trace-val {
+    direction: ltr; unicode-bidi: embed;
+    font-size: 14.5px; font-weight: 800; color: var(--mlt-ink);
+    background: var(--mlt-card-strong);
+    border: 1.5px solid var(--mlt-border);
+    border-inline-start: 5px solid var(--c, var(--mlt-accent));
+    border-radius: 10px; padding: 6px 11px;
+}
+.mlt-analysis { font-size: 13.5px; line-height: 1.95; color: var(--mlt-sub); }
+.mlt-analysis:empty { display: none; }
+.mlt-analysis-title { font-weight: 800; color: var(--mlt-ink); }
+
+/* ── هندسه ── */
+.mlt-toggles { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0; }
+.mlt-toggle {
+    min-height: 42px; padding: 8px 14px; border-radius: 999px;
+    border: 1.5px solid var(--mlt-border); background: var(--mlt-card-strong);
+    color: var(--mlt-sub); font-family: inherit; font-size: 13px; font-weight: 800;
+    cursor: pointer;
+}
+.mlt-toggle.is-on {
+    background: var(--mlt-accent); color: var(--mlt-accent-ink); border-color: transparent;
+}
+.mlt-stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+}
+.mlt-stat {
+    background: var(--mlt-card-strong);
+    border: 1.5px solid var(--mlt-border); border-radius: 13px;
+    padding: 9px 12px; display: flex; flex-direction: column; gap: 2px;
+}
+.mlt-stat-k { font-size: 12px; font-weight: 700; color: var(--mlt-sub); }
+.mlt-stat-v { font-size: 15px; font-weight: 800; line-height: 1.7; }
+
+/* ── کسرها ── */
+.mlt-frac-cards {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;
+}
+@media (max-width: 520px) {
+    .mlt-frac-cards { grid-template-columns: 1fr; }
+    .mlt-panel-card { padding: 14px 10px 16px; }
+    .mlt-title { font-size: 20px; }
+}
+.mlt-frac-card, .mlt-panel {
+    background: var(--mlt-card-strong);
+    border: 1.5px solid var(--mlt-border); border-radius: 16px;
+    padding: 13px 14px;
+}
+.mlt-panel { margin-bottom: 12px; }
+.mlt-frac-title { font-size: 15px; font-weight: 900; margin-bottom: 10px; }
+.mlt-frac-body { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.mlt-panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.mlt-panel-title { margin: 0 0 10px; font-size: 15.5px; font-weight: 900; }
+.mlt-panel-head .mlt-panel-title { margin: 0; }
+
+.mlt-stepper { display: flex; align-items: center; gap: 8px; }
+.mlt-stepper-label { font-size: 13px; font-weight: 700; color: var(--mlt-sub); min-width: 52px; }
+.mlt-step-btn {
+    width: 42px; height: 42px; border-radius: 12px;
+    border: 1.5px solid var(--mlt-border); background: var(--mlt-chip);
+    color: var(--mlt-ink); font-size: 19px; font-weight: 800; cursor: pointer;
+}
+.mlt-step-btn:active { transform: scale(0.93); }
+.mlt-stepper-val {
+    min-width: 34px; text-align: center;
+    font-size: 17px; font-weight: 900;
+}
+.mlt-frac-meta { font-size: 13px; line-height: 1.9; color: var(--mlt-sub); margin-top: 10px; }
+
+/* نوار کسری */
+.mlt-bars { display: flex; flex-direction: column; gap: 5px; }
+.mlt-bar {
+    display: flex; height: 26px; border-radius: 8px; overflow: hidden;
+    border: 1.5px solid var(--mlt-border); background: var(--mlt-chip);
+}
+.mlt-bar-seg { flex: 1 1 0; border-inline-end: 1px solid var(--mlt-border); }
+.mlt-bar-seg:last-child { border-inline-end: none; }
+.mlt-bars--equiv { flex: 1 1 160px; min-width: 130px; }
+.mlt-bars--equiv .mlt-bar { height: 20px; }
+
+/* کسر تایپی (صورت روی مخرج) */
+.mlt-frac {
+    display: inline-flex; flex-direction: column; align-items: center;
+    vertical-align: middle; margin: 0 5px; line-height: 1.25;
+    font-weight: 800; font-size: 16px;
+}
+.mlt-frac-n { padding: 0 7px; border-bottom: 2px solid currentColor; }
+.mlt-frac-d { padding: 0 7px; }
+.mlt-frac--sm { font-size: 13.5px; }
+.mlt-frac--lg { font-size: 21px; }
+
+.mlt-equiv-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 8px 0; border-bottom: 1px dashed var(--mlt-border);
+}
+.mlt-equiv-row:last-child { border-bottom: none; }
+.mlt-eq { font-size: 17px; font-weight: 900; color: var(--mlt-sub); }
+.mlt-equiv-note { font-size: 12px; color: var(--mlt-sub); }
+
+.mlt-compare-line, .mlt-quiz-line {
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    padding: 6px 0 2px;
+}
+.mlt-compare-sign, .mlt-quiz-q { font-size: 22px; font-weight: 900; color: var(--mlt-accent); }
+.mlt-stage--axis { margin-top: 4px; }
+
+.mlt-streak { font-size: 13px; font-weight: 800; color: var(--mlt-accent); }
+.mlt-quiz-btns { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+.mlt-quiz-btns .mlt-btn { min-width: 68px; min-height: 52px; font-size: 21px; direction: ltr; }
+.mlt-quiz-btns .mlt-btn.is-correct {
+    background: var(--mlt-good); color: #fff; border-color: transparent;
+}
+.mlt-quiz-btns .mlt-btn.is-wrong {
+    background: var(--mlt-bad); color: #fff; border-color: transparent;
+}
+.mlt-quiz-btns .mlt-btn:disabled { opacity: 0.85; cursor: default; }
+.mlt-quiz-feedback {
+    margin: 12px 0 0; font-size: 13.5px; line-height: 1.95; text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mlt-root *, .mlt-root *::before, .mlt-root *::after {
+        transition: none !important; animation: none !important;
+    }
+    .mlt-tab:hover, .mlt-chip:active, .mlt-key:active,
+    .mlt-zoom-btn:active, .mlt-step-btn:active { transform: none; }
+}

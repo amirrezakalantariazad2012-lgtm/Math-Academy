@@ -18,9 +18,9 @@
         { page: MORE, label: 'بیشتر', icon: '☰' },
     ];
     const GROUPS = [
-        { title: 'یادگیری', pages: ['learn', 'tasks', 'myplanner'] },
+        { title: 'یادگیری', pages: ['learn', 'review', 'tasks', 'myplanner'] },
         { title: 'تمرین و سنجش', pages: ['quiz', 'proofs', 'prediction', 'challenges', 'olympiad'] },
-        { title: 'ابزار و بازی', pages: ['solver', 'games', 'game'] },
+        { title: 'ابزار و بازی', pages: ['solver', 'mathlab', 'games', 'game'] },
         { title: 'بیشتر', pages: ['others', 'help', 'about'] },
         { title: 'مدیریت', pages: ['teacherpanel', 'adminpanel'], auto: true },
     ];

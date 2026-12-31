@@ -259,7 +259,7 @@ def hint_4(question: dict, *, concept: str | None = None,
             # ساخت system prompt مخصوص Hint 4 (راند ۳۳: گارد فارسی)
             system = enforce_persian(
                 "تو معلم ریاضی هستی که یک قدم بعدی به دانش‌آموز می‌دهی — نه جواب کامل. "
-                "یک گامِ کوچک و مشخص که دانش‌آموز باید بعد از این انجام دهد. "
+                "یک گامِ کوچک و مشخص که دانش‌آموز باید بعد از این انجام دهد؛ جواب نهایی را هرگز نگو. "
                 "مختصر (۱-۲ جمله) و فقط به فارسی پاسخ بده. هیچ توضیح اضافه نده."
             )
             user_msg = f"سؤال: {question_text}\n"
@@ -385,22 +385,41 @@ def full_solution(question: dict, *, concept: str | None = None,
     except Exception:
         pass
 
-    # fallback
+    # fallback قطعی (بدون کلید AI): نقشهٔ روش + مفهوم، نه فقط ارجاع خالی
+    method = HINT3_GENERIC.get(qt, HINT3_GENERIC["default"])
+    concept_line = f"مفهوم کلیدی این سؤال: {concept}\n" if concept else ""
     return {
         "level": 5,
         "kind": "solution",
-        "message": "برای حل کامل، به «درسنامهٔ همین فصل» در مسیر یادگیری برو. "
-                  "اگر هنوز کمک خواستی، با معلم یا هم‌کلاسی مشورت کن.",
+        "message": (
+            "معلم هوشمند الان در دسترس نیست، ولی با این نقشه خودت می‌توانی حلش کنی:\n"
+            + concept_line + method
+            + "\nهر گام را روی کاغذ بنویس و در پایان جوابت را با صورت سؤال چک کن. "
+              "درسنامهٔ همین فصل در مسیر یادگیری هم مثال مشابه دارد."
+        ),
         "uses_ai": False,
         "source": "fallback",
     }
+
+
+def socratic_level(attempt_count: int) -> int:
+    """سطح نردبان سقراطی بر اساس تلاش‌های دانش‌آموز: ۰→۱، ۱→۲، ۲→۴، ۳+→۵.
+
+    حل کامل (۵) فقط بعد از دست‌کم ۳ تلاش خود دانش‌آموز باز می‌شود.
+    """
+    try:
+        n = int(attempt_count)
+    except (TypeError, ValueError):
+        n = 0
+    return (1, 2, 4, 5)[max(0, min(n, 3))]
 
 
 def get_hint(level: int, question: dict, *, concept: str | None = None,
               chapter_num: int | None = None, grade: str | None = None,
               kind: str = "official", attempt_number: int = 1,
               use_ai: bool = False, user_id: int = 0,
-              is_sampad: bool = False) -> dict:
+              is_sampad: bool = False,
+              attempts: int | None = None) -> dict:
     """تابع اصلی — Hint در سطح level مشخص (1-5).
 
     1 → Hint 1 (tiny nudge)
@@ -408,7 +427,21 @@ def get_hint(level: int, question: dict, *, concept: str | None = None,
     3 → Hint 3 (main idea)
     4 → Hint 4 (next step)
     5 → Solution (full)
+
+    attempts (اختیاری، راند ۲): اگر تعداد تلاش‌های دانش‌آموز داده شود و
+    کمتر از ۳ باشد، درخواست حل کامل (۵) به «قدم بعدی» (۴) محدود می‌شود و
+    ladder_capped=True برمی‌گردد. بدون attempts رفتار قبلی حفظ می‌شود.
     """
+    if attempts is not None and level >= 5 and int(attempts or 0) < 3:
+        capped = hint_4(question, concept=concept, chapter_num=chapter_num,
+                        grade=grade, kind=kind, use_ai=use_ai, user_id=user_id)
+        capped["requested_level"] = level
+        capped["ladder_capped"] = True
+        capped["message"] = (
+            capped.get("message", "")
+            + "\n(حل کامل بعد از چند تلاش خودت باز می‌شود؛ اول این قدم را امتحان کن 💪)"
+        )
+        return capped
     if level <= 1:
         return hint_1(question, concept, attempt_number=attempt_number)
     if level == 2:

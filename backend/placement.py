@@ -39,11 +39,17 @@ def _fa_units(grade: str) -> list[dict]:
     return chapter_units(str(grade))
 
 
-def build_placement_test(grade: str, seed: int | None = None) -> dict:
-    """ساخت آزمون تعیین سطح از تمرین‌های خودِ پایه (بدون نشت پایهٔ دیگر)."""
+def build_placement_test(grade: str, seed: int | None = None,
+                         include_answers: bool = False) -> dict:
+    """ساخت آزمون تعیین سطح از تمرین‌های خودِ پایه (بدون نشت پایهٔ دیگر).
+
+    راند ۵۴: پاسخ/توضیح به مرورگر نمی‌رود (تقلب آسان بود)؛ نمره‌دهی سمت
+    سرور با grade_placement_results و همان seed انجام می‌شود.
+    """
     if str(grade) not in ("7", "8", "9"):
         raise ValueError("پایهٔ نامعتبر است.")
-    rng = random.Random(seed if seed is not None else (_dt.date.today().toordinal()))
+    seed = seed if seed is not None else _dt.date.today().toordinal()
+    rng = random.Random(seed)
     questions: list[dict] = []
     units = _fa_units(str(grade))
     for unit in units:
@@ -80,8 +86,14 @@ def build_placement_test(grade: str, seed: int | None = None) -> dict:
     questions = questions[:_MAX_TOTAL]
     if not questions:
         raise ValueError("برای این پایه تمرین قابل‌استفاده‌ای برای تعیین سطح پیدا نشد.")
+    if not include_answers:
+        questions = [
+            {k: v for k, v in q.items() if k not in ("answer", "explain", "mis")}
+            for q in questions
+        ]
     return {
         "grade": str(grade),
+        "seed": seed,
         "count": len(questions),
         "units": [
             {"id": u.get("id"), "title": u.get("title"), "lessonCount": len(u.get("lessons") or [])}
@@ -89,6 +101,108 @@ def build_placement_test(grade: str, seed: int | None = None) -> dict:
         ],
         "questions": questions,
     }
+
+
+
+_FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+_OPTION_LETTERS = ("الف", "ب", "ج", "د")
+
+
+def _norm_text(v) -> str:
+    return str(v if v is not None else "").translate(_FA_DIGITS).strip().lower()
+
+
+def _letter_of_answer(ans: str):
+    a = _norm_text(ans)
+    for letter in _OPTION_LETTERS:
+        if a == letter or a.startswith(letter + ")") or a.startswith(letter + "."):
+            return letter
+    return None
+
+
+def _parse_tf(v):
+    if isinstance(v, bool):
+        return v
+    t = _norm_text(v)
+    if t in ("درست", "صحیح", "true", "1", "بله"):
+        return True
+    if t in ("غلط", "نادرست", "false", "0", "خیر"):
+        return False
+    return None
+
+
+def _numeric_value(t: str):
+    t = _norm_text(t).replace("٫", ".").replace(",", "")
+    try:
+        if "/" in t:
+            num, den = t.split("/", 1)
+            den_v = float(den)
+            return float(num) / den_v if den_v else None
+        return float(t)
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_correct(q: dict, chosen) -> bool:
+    """همان منطق چندلایهٔ کلاینت (حرف/اندیس/متن، درست‌غلط، ورودی عددی)."""
+    qtype = q.get("type")
+    ans = q.get("answer")
+    if qtype == "mcq":
+        if not isinstance(chosen, int) or isinstance(chosen, bool):
+            return False
+        ans_s = str(ans if ans is not None else "").strip()
+        picked_letter = _OPTION_LETTERS[chosen] if 0 <= chosen < 4 else None
+        ans_letter = _letter_of_answer(ans_s)
+        if picked_letter and ans_letter:
+            return ans_letter == picked_letter
+        if ans_s.isdigit():
+            return int(ans_s) == chosen
+        opts = q.get("options") or []
+        if 0 <= chosen < len(opts):
+            return _norm_text(opts[chosen]) == _norm_text(ans_s)
+        return False
+    if qtype == "tf":
+        ans_v, pick_v = _parse_tf(ans), _parse_tf(chosen)
+        if ans_v is not None and pick_v is not None:
+            return ans_v == pick_v
+        return bool(ans) == bool(chosen)
+    if qtype == "input":
+        given = _norm_text(chosen)
+        if given and given == _norm_text(ans):
+            return True
+        gv, av = _numeric_value(given), _numeric_value(str(ans or ""))
+        return gv is not None and av is not None and abs(av - gv) < 1e-9
+    return False
+
+
+def grade_placement_results(grade: str, seed, results: list[dict]) -> list[dict]:
+    """نمره‌دهی سروری تعیین سطح: آزمون با همان seed بازسازی و هر نتیجه
+    با پاسخ واقعی سنجیده می‌شود؛ correct/difficulty/mis از سرور می‌آید."""
+    try:
+        seed_i = int(seed)
+    except (TypeError, ValueError):
+        seed_i = None
+    test = build_placement_test(grade, seed=seed_i, include_answers=True)
+    questions = test["questions"]
+    graded = []
+    for r in results or []:
+        if not isinstance(r, dict):
+            continue
+        idx = r.get("index")
+        if not isinstance(idx, int) or not (0 <= idx < len(questions)):
+            continue
+        q = questions[idx]
+        graded.append({
+            "lessonId": q.get("lessonId"), "unitId": q.get("unitId"),
+            "unitTitle": q.get("unitTitle"),
+            "correct": _is_correct(q, r.get("chosen")),
+            "difficulty": q.get("difficulty") or "متوسط",
+            "ms": r.get("ms") or 0, "hints": r.get("hints") or 0,
+            "mis": q.get("mis") or "", "q": q.get("q") or "",
+        })
+    if not graded:
+        raise ValueError("نتیجه‌ای برای تحلیل ارسال نشد.")
+    return graded
 
 
 def _classify_mistake(item: dict) -> str:

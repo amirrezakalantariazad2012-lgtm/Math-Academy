@@ -371,6 +371,9 @@ def merge_user_state(user_id: int, patch: dict, *, sync_remote: bool = True, pro
                         client_val = pl.get(key)
                         server_val = cur_learning.get(key)
                         pl[key] = _server_authoritative_value(client_val, server_val)
+                # راند ۵۴: دفتر اشتباه‌ها (list) فقط سمت سرور نوشته می‌شود
+                if "mistakeLog" in pl:
+                    pl["mistakeLog"] = cur_learning.get("mistakeLog") or []
                 for key in _SERVER_OWNED_STATE_KEYS:
                     if key in pl and key in cur_learning:
                         pl[key] = _server_owned_state_value(pl.get(key), cur_learning.get(key))
@@ -462,6 +465,8 @@ def _protect_full_state(server_state: dict, client_state: dict) -> dict:
         if isinstance(server_val, dict):
             client_val = learning_out.get(key)
             learning_out[key] = _server_authoritative_value(client_val, server_val)
+    if isinstance(server_learning.get("mistakeLog"), list):
+        learning_out["mistakeLog"] = server_learning["mistakeLog"]
     for key in _SERVER_OWNED_STATE_KEYS:
         if key in server_learning:
             learning_out[key] = _server_owned_state_value(learning_out.get(key), server_learning.get(key))

@@ -79,6 +79,7 @@ TOPIC_SLUGS = {
     16: "parallel_angles", 17: "similarity_scale", 18: "scientific_notation",
     19: "coordinates_line", 20: "problem_solving", 21: "geometry_intro",
     22: "geometry_core", 23: "geometry_advanced",
+    24: "sets", 25: "rational_expressions", 26: "primes",
 }
 
 # مبحث‌های سمپاد (۹۰۱+) — منبع: عنوان‌های بانک data/questionbank/extra_sampad.json

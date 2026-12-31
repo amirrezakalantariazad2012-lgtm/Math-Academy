@@ -580,6 +580,9 @@ def test_katex_rtl_fractions_and_no_mathml_duplication(browser, live_server):
     console_errors, page_errors = _attach_error_collectors(page)
     try:
         _register_and_login_browser(page, live_server, grade="8")
+        # QuizMath + KaTeX در باندل تنبل آزمون‌اند؛ اول وارد آزمون شو
+        page.evaluate("window.navigateToPage && window.navigateToPage('quiz', { force: true })")
+        page.wait_for_function("() => !!(window.QuizMath && window.katex)", timeout=15000)
 
         # Test QuizMath.formatText on Persian fraction ۷/۱۴ and symbolic fraction \frac{7}{14}
         result = page.evaluate(
@@ -653,7 +656,7 @@ def test_proofs_studio_interactive_3_modes_svg_highlight_and_quiz(browser, live_
     try:
         _register_and_login_browser(page, live_server, grade="8")
         page.evaluate("window.navigateToPage && window.navigateToPage('proofs', { force: true })")
-        page.wait_for_timeout(600)
+        page.wait_for_selector("#proofs-studio-root, .proofs-studio, #proofs-dashboard", state="visible", timeout=20000)
 
         # Open a structured Proof Studio theorem (via UI card or ProofsStudio API)
         studio_root = page.locator("#proofs-studio-root, .proofs-studio, #proofs-dashboard")

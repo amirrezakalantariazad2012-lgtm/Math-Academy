@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>آموزشگاه ریاضی هوشمند</title>
 <meta name="description" content="آموزشگاه ریاضی — یادگیری تعاملی ریاضی پایه‌های هفتم، هشتم و نهم با مسیر یادگیری گیمیفای‌شده، ۳۰ اثبات تعاملی، آزمون هوشمند، بازی‌های آموزشی و معلم هوش مصنوعی.">
 <meta property="og:type" content="website">
@@ -40,9 +40,10 @@
 <link rel="stylesheet" href="/assets/css/readability.css?v=61">
 <link rel="preload" href="/assets/fonts/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/Vazirmatn-Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/perf.css?v=86">
+<link rel="stylesheet" href="/assets/css/perf.css?v=91">
 <link rel="stylesheet" href="/assets/css/fonts.css?v=87">
 <link rel="stylesheet" href="/assets/css/notifications.css?v=87">
+<link rel="stylesheet" href="/assets/css/worksheet.css?v=91">
 </head>
 
 <body data-active-page="home">
@@ -60,6 +61,7 @@
             <div class="menu-group" data-menu-group="learn">
                 <div class="menu-group-title">یادگیری</div>
                 <button class="menu-btn" data-page="learn">🚀 مسیر یادگیری</button>
+                <button class="menu-btn" data-page="review">🔁 مرور و دفتر اشتباه‌ها</button>
                 <button class="menu-btn" data-page="tasks">📋 تکالیف معلم</button>
                 <button class="menu-btn" data-page="myplanner">📅 برنامه و تسک‌های من</button>
             </div>
@@ -75,6 +77,7 @@
             <div class="menu-group" data-menu-group="tools">
                 <div class="menu-group-title">ابزار و بازی</div>
                 <button class="menu-btn" data-page="solver">🧮 ماشین حساب هوشمند مطالب</button>
+                <button class="menu-btn" data-page="mathlab">🧪 آزمایشگاه ریاضی</button>
                 <button class="menu-btn" data-page="games">🎮 بازی‌ها</button>
                 <button class="menu-btn" data-page="game">💬 گفت‌وگو با معلم</button>
             </div>
@@ -195,8 +198,8 @@
 <script defer src="/assets/js/activity.js"></script>
 <script defer src="/assets/js/clock.js?v=90"></script>
 <!-- لود تنبل باندل هر بخش؛ قبل از app.js تا navigateToPage بتواند منتظرش بماند -->
-<script defer src="/assets/js/lazy_sections.js?v=90"></script>
-<script defer src="/assets/js/app.js?v=90"></script>
+<script defer src="/assets/js/lazy_sections.js?v=91"></script>
+<script defer src="/assets/js/app.js?v=91"></script>
 <script defer src="/assets/js/device_info.js?v=90"></script>
 <script defer src="/assets/js/global_search.js?v=90"></script>
 <script defer src="/assets/js/leaderboard.js?v=88"></script>
@@ -212,7 +215,7 @@
   <!-- لنگر درج استایل‌های تنبل بخش‌ها (lazy_sections.js) — قبل از صیقل‌های نهایی -->
   <link id="lazy-css-anchor" rel="stylesheet" href="/assets/css/menu_groups.css?v=47">
 <!-- راند ۵۴: صیقل موبایل (لمس ریز، قلم ریز، اسلایدر) — باید آخرین استایل باشد -->
-  <link rel="stylesheet" href="/assets/css/mobile_polish.css?v=54">
+  <link rel="stylesheet" href="/assets/css/mobile_polish.css?v=91">
 <!-- راند ۵۵: نشان رسمی لوگو در سایدبار/اسپلش/لاگین/ثبت‌نام/درباره -->
   <link rel="stylesheet" href="/assets/css/logo.css?v=85">
 <!-- راند ۵۷: پنل گفت‌وگوی سفارشی (اعلان/تأیید/ورودی) به‌جای alert، prompt و confirm بومی -->
@@ -221,8 +224,9 @@
 <!-- راند ۵۸: رفع باگ‌های ظاهری — باید آخرین استایل باشد -->
 <link rel="stylesheet" href="/assets/css/ui_fix.css?v=90">
 <script defer src="/assets/js/ui_fix.js?v=58"></script>
-  <script defer src="/assets/js/menu_groups.js?v=89"></script>
+  <script defer src="/assets/js/worksheet.js?v=91"></script>
+  <script defer src="/assets/js/menu_groups.js?v=91"></script>
 <!-- راند ۴۵: ناوبری موبایل — نوار پایین + کشوی سایدبار؛ المپیاد در گروه «سنجش» (sweep دیرتزریق) -->
-  <script defer src="/assets/js/mobile_nav.js?v=51"></script>
+  <script defer src="/assets/js/mobile_nav.js?v=91"></script>
   </body>
 </html>

@@ -13,6 +13,8 @@
     const CAPTIONS = {
         home: 'بریفینگ امروز و فصل‌های کتاب',
         learn: 'درس‌به‌درس، مطابق کتاب پایهٔ خودت',
+        review: 'مرور فاصله‌دار اشتباه‌ها و تسلط',
+        mathlab: 'نمودار، مثلث و کسر تعاملی',
         tasks: 'تکلیف‌هایی که معلم برایت گذاشته',
         myplanner: 'برنامهٔ درس و یادآوری‌ها',
         quiz: 'آزمون هوشمند و تمرین جبرانی',
@@ -32,9 +34,9 @@
 
     /* گروه هر صفحه؛ هر چه اینجا نباشد و دکمهٔ ناوبری باشد به «بیشتر» می‌رود */
     const PAGE_GROUP = {
-        learn: 'learn', tasks: 'learn', myplanner: 'learn',
+        learn: 'learn', review: 'learn', tasks: 'learn', myplanner: 'learn',
         quiz: 'assess', proofs: 'assess', prediction: 'assess', challenges: 'assess', olympiad: 'assess',
-        solver: 'tools', games: 'tools', game: 'tools',
+        solver: 'tools', mathlab: 'tools', games: 'tools', game: 'tools',
         others: 'more', help: 'more', about: 'more',
         teacherpanel: 'manage', adminpanel: 'manage',
     };

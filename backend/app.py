@@ -170,6 +170,12 @@ from backend.tutor_routes import tutor_bp, review_bp
 app.register_blueprint(tutor_bp)
 app.register_blueprint(review_bp)
 
+# راند ۵۴: دفتر اشتباه‌ها + صف مرور SM-2 + تسلط + کاربرگ چاپی
+from backend.review_engine import srs_bp
+app.register_blueprint(srs_bp)
+from backend.worksheet import worksheet_bp
+app.register_blueprint(worksheet_bp)
+
 # ═══ راند ۳۸: حل‌گر هوشمند ترکیبی (Hybrid Smart Solver) + اثبات تعاملی ═══
 from backend.solver_routes import solver_bp
 app.register_blueprint(solver_bp)
@@ -199,6 +205,9 @@ register_exam_routes(app)
 
 @app.errorhandler(404)
 def handle_not_found(exc):
+    # راند ۵۴: فایل استاتیک گمشده ۴۰۴ واقعی می‌گیرد، نه بدنهٔ login.html
+    if request.path.startswith("/assets/"):
+        return "Not Found", 404
     if request.path.startswith("/api/"):
         return jsonify({"success": False, "error": "مسیر یافت نشد"}), 404
     try:
@@ -739,7 +748,7 @@ def dashboard():
     return send_from_directory(FRONTEND_DIR, "index.html")
 
 
-@app.route("/<any(learn,quiz,proofs,solver,history,prediction,chatbot,game,games,challenges,others,help,about,myplanner,olympiad,admin,adminpanel,teacher,teacherpanel,tasks,profile,settings):section>")
+@app.route("/<any(learn,review,mathlab,quiz,proofs,solver,history,prediction,chatbot,game,games,challenges,others,help,about,myplanner,olympiad,admin,adminpanel,teacher,teacherpanel,tasks,profile,settings):section>")
 def spa_section_route(section):
     if section in ("admin", "adminpanel", "teacher", "teacherpanel"):
         try:
@@ -2288,6 +2297,13 @@ def quiz_submit_results():
             r["correct"] = bool(is_ok)
             r["correct_letter"] = srv_corr
             r["explanation"] = sq.get("explanation") or ""
+            # راند ۵۴: غنی‌سازی دفتر اشتباه‌ها با متن کامل و گزینه‌ها از سرور
+            r["question"] = sq.get("text") or r.get("text") or ""
+            r["question_text"] = r["question"]
+            r["options"] = sq.get("options") or r.get("options") or []
+            r["chosen"] = sel
+            r["topic_id"] = r.get("topic_id") or sq.get("topic_id")
+            r["topic_title"] = r.get("topic_title") or sq.get("topic_title")
             graded_out.append({
                 "index": idx,
                 "correct": srv_corr,
@@ -2564,7 +2580,11 @@ def learn_lesson(lesson_id):
             if not user_is_sampad(int(user_id)):
                 return jsonify({"success": False, "error": "این درس ویژهٔ دانش‌آموزان سمپاد است 🏅"}), 403
     resp = jsonify({"success": True, **info, "unit": _slim_unit(info.get("unit"))})
-    resp.headers["Cache-Control"] = "private, max-age=600"
+    # راند ۵۴: درس عادی عمومی است تا SW برای آفلاین کش کند؛ سمپاد خصوصی می‌ماند
+    resp.headers["Cache-Control"] = (
+        "private, max-age=600" if (info.get("unit") or {}).get("sampad")
+        else "public, max-age=600"
+    )
     resp.add_etag()
     return resp.make_conditional(request)
 
@@ -2660,7 +2680,8 @@ def learn_complete():
                 "question_text": ex_obj.get("q", "") if isinstance(ex_obj, dict) else "",
                 "selected_letter": None,
                 "correct_letter": None,
-                "explanation": "",
+                "explanation": (ex_obj.get("explain") or "") if isinstance(ex_obj, dict) else "",
+                "options": ex_obj.get("options") if isinstance(ex_obj, dict) else None,
                 "mis": r.get("mis"),
                 # راند ۳۲: داده‌های اضافه برای mistakeLog
                 "question": ex_obj.get("q", "") if isinstance(ex_obj, dict) else "",
@@ -2780,7 +2801,7 @@ def learn_placement_start():
 @app.route("/api/learn/placement/submit", methods=["POST"])
 def learn_placement_submit():
     from backend.gamification import _load_state, _save_state
-    from backend.placement import analyze_placement
+    from backend.placement import analyze_placement, grade_placement_results
 
     data = request.json or {}
     user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
@@ -2791,6 +2812,9 @@ def learn_placement_submit():
     grade = _resolve_textbook_grade(int(user_id), None)
     learning = state.setdefault("learning", {})
     try:
+        # راند ۵۴: نمره‌دهی سروری — correct کلاینت نادیده گرفته می‌شود
+        if any(isinstance(r, dict) and "index" in r and "chosen" in r for r in results):
+            results = grade_placement_results(grade, data.get("seed"), results)
         report = analyze_placement(learning, grade, results)
     except ValueError as exc:
         return jsonify({"success": False, "error": str(exc)}), 400
@@ -3077,6 +3101,8 @@ def textbook_complete():
                     "topic_id": topic_ids[0] if topic_ids else None,
                     "topic_title": lesson.get("title"),
                     "difficulty": r.get("difficulty") or "متوسط",
+                    "options": ex_obj.get("options"),
+                    "explanation": ex_obj.get("explain") or "",
                     "lesson_id": lesson_id,
                     "ex_index": ex_idx if isinstance(ex_idx, int) else idx,
                 })

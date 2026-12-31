@@ -2450,3 +2450,10 @@ html[data-theme="dark"] .zone-label--demo {
 .zone-label::after {
     opacity: .35 !important;
 }
+
+/* ── راند ۲ (stream E): color-scheme بومی ───────────────────────────────
+   اسکرول‌بار، ورودی‌ها و کنترل‌های بومی با تم اپ هماهنگ می‌شوند.
+   تم تاریک از قبل با data-theme + حالت auto (prefers-color-scheme در
+   اسکریپت head) کار می‌کند؛ این‌جا فقط به مرورگر اعلامش می‌کنیم. */
+:root { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }

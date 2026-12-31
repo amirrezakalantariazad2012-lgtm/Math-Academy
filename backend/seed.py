@@ -31,6 +31,8 @@ HANDWRITTEN_BANK_FILES = [
     os.path.join(DATA_DIR, "questionbank", "extra_r52_p3.json"),
     # راند ۶۱: بانک تخصصی هندسه و سمپاد (پایه‌های ۷، ۸ و ۹ — ۲۳۲ سؤال راستی‌آزمایی‌شده)
     os.path.join(DATA_DIR, "questionbank", "extra_r61_geometry_sampad.json"),
+    # راند ۵۴: مباحث گمشدهٔ عادی — مجموعه‌ها/عبارت‌های گویا (نهم) و عددهای اول (۷/۸)
+    os.path.join(DATA_DIR, "questionbank", "extra_r5_gaps.json"),
 ]
 # همهٔ فایل‌های فعلی دست‌نویس‌اند؛ سؤال‌های قالبی فقط از question_gen.py می‌آیند (quality=1).
 QUESTION_JSON_FILES = HANDWRITTEN_BANK_FILES
@@ -99,7 +101,7 @@ def _question_bank_version_digest() -> str:
     """Include the deterministic generator version in the bank digest."""
     try:
         from backend.question_gen import GEN_VERSION
-        return GEN_VERSION
+        return GEN_VERSION + ":dedupe54"
     except Exception:
         return "none"
 
@@ -131,6 +133,23 @@ def _load_question_data() -> dict:
                 merged["mabahith"].append({"id": tid, "onvan": g.get("onvan") or f"مبحث {tid}", "soalat": extra})
     except Exception as exc:  # generator failure must never break seeding of base files
         logger.warning("question generator skipped: %s", exc)
+    # راند ۵۴: حذف تکراری‌ها — یک سؤال تا ۴۲ بار در بانک بود. کلید یکتا روی
+    # متن نرمال‌شدهٔ هر مبحث؛ نسخهٔ باکیفیت‌تر (دست‌نویس) می‌ماند.
+    _digits = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    for topic in merged["mabahith"]:
+        seen: dict[str, dict] = {}
+        order: list[str] = []
+        for q in topic.get("soalat", []):
+            key = re.sub(r"\s+", " ", str(q.get("matn") or "").translate(_digits)).strip().lower()
+            if not key:
+                continue
+            prev = seen.get(key)
+            if prev is None:
+                seen[key] = q
+                order.append(key)
+            elif int(q.get("quality") or 2) > int(prev.get("quality") or 2):
+                seen[key] = q
+        topic["soalat"] = [seen[k] for k in order]
     merged["mabahith"] = [t for t in merged["mabahith"] if t.get("soalat")]
     return merged
 

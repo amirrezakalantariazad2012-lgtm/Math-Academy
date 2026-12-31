@@ -304,7 +304,7 @@ def _run_role(role: str, context: str, task: str, *, max_len: int = 6000,
         looks_english,
         looks_foreign_start,
     )
-    prompt = enforce_persian(prompt)
+    prompt = enforce_persian(prompt) + TUTOR_GUARDRAILS
 
     def _clean(raw: str) -> str | None:
         """راند ۳۳: پاسخ تمیز فارسی یا None (متن قابل نجات نیست)."""
@@ -383,14 +383,24 @@ def tutor_teach(user_id: int, lesson_id: str, focus: str | None = None) -> dict:
     task = "این درس را از صفر برایم درس بده."
     if focus:
         task = f"این درس را درس بده؛ تمرکز ویژه روی: {_norm_ws(focus)[:200]}"
-    return _run_role("teach", ctx, task)
+    out = _run_role("teach", ctx, task)
+    if not out.get("success"):
+        fb = _deterministic_fallback(lesson_id)
+        if fb:
+            return {"success": True, "text": fb, "fallback": True}
+    return out
 
 
 def tutor_explain(user_id: int, lesson_id: str | None, question: str) -> dict:
     """توضیح چرایی یک نکته/قانون/گام."""
     ctx = build_tutor_context(user_id, lesson_id)
     task = f"این را برایم توضیح بده (مخصوصاً «چرا»): {_norm_ws(question)[:400]}"
-    return _run_role("explain", ctx, task)
+    out = _run_role("explain", ctx, task)
+    if not out.get("success") and lesson_id:
+        fb = _deterministic_fallback(lesson_id)
+        if fb:
+            return {"success": True, "text": fb, "fallback": True}
+    return out
 
 
 def tutor_example(user_id: int, lesson_id: str, difficulty: str = "متوسط") -> dict:
@@ -408,7 +418,7 @@ def tutor_example(user_id: int, lesson_id: str, difficulty: str = "متوسط") 
             steps = [s for s in (obj.get("steps") or []) if isinstance(s, dict) and _norm_ws(s.get("text"))]
             answer = _norm_ws(obj.get("answer"))
             # ولیدیشن فاز ۸: سؤال هست، ≥۲ گام، جواب هست
-            if q and len(steps) >= 2 and answer:
+            if q and len(steps) >= 2 and answer and not _steps_have_false_equality(steps):
                 return {
                     "success": True,
                     "example": {"q": q, "steps": [{"text": _norm_ws(s.get('text'))} for s in steps], "answer": answer},
@@ -422,7 +432,7 @@ def tutor_example(user_id: int, lesson_id: str, difficulty: str = "متوسط") 
                 q = _norm_ws(obj.get("q"))
                 steps = [s for s in (obj.get("steps") or []) if isinstance(s, dict) and _norm_ws(s.get("text"))]
                 answer = _norm_ws(obj.get("answer"))
-                if q and len(steps) >= 2 and answer:
+                if q and len(steps) >= 2 and answer and not _steps_have_false_equality(steps):
                     return {
                         "success": True,
                         "example": {"q": q, "steps": [{"text": _norm_ws(s.get('text'))} for s in steps], "answer": answer},
@@ -557,7 +567,7 @@ def tutor_solver_module(user_id: int, topic_title: str, action: str,
         q = _norm_ws(obj.get("q"))
         steps = [s for s in (obj.get("steps") or []) if isinstance(s, dict) and _norm_ws(s.get("text"))]
         answer = _norm_ws(obj.get("answer"))
-        if not (q and len(steps) >= 2 and answer):
+        if not (q and len(steps) >= 2 and answer) or _steps_have_false_equality(steps):
             return None
         return {
             "success": True,
@@ -687,3 +697,191 @@ def tutor_exam(user_id: int, topic_title: str, question_text: str,
         except Exception:
             pass
     return out
+
+
+# ───────────────── راند ۲ (stream E): گاردریل، نردبان سقراطی، راستی‌آزمایی ─────────────────
+
+# به همهٔ نقش‌ها الصاق می‌شود (در _run_role). کوتاه و رفتاری، نه شعار.
+TUTOR_GUARDRAILS = (
+    "\n\nقواعد همیشگی معلم:\n"
+    "• فقط ریاضی پایه‌های ۷ تا ۹ و در چارچوب کتاب درسی؛ قضیه یا فرمولی را از خودت نساز — "
+    "اگر از درستی چیزی مطمئن نیستی، صریح بگو مطمئن نیستی و راه بررسی‌اش را نشان بده.\n"
+    "• اگر سؤال ربطی به ریاضی/درس ندارد یا نامناسب است، مؤدبانه و کوتاه رد کن و "
+    "دانش‌آموز را به موضوع درس برگردان؛ وارد بحث حاشیه‌ای نشو.\n"
+    "• تکلیف را در اولین درخواست عیناً و آماده تحویل نده: اول راهنمایی و یک گام کوچک بده "
+    "تا خودش تلاش کند (مگر وقتی نقش تو صریحاً «حل کامل» است).\n"
+    "• اطلاعات شخصی از دانش‌آموز نخواه؛ لحن گرم، ساده و متناسب سن او باشد."
+)
+
+# نردبان سقراطی: تلاش دانش‌آموز → مرحله. حل کامل فقط بعد از ۳ تلاش.
+SOCRATIC_STAGES = ("nudge", "strategy", "partial_step", "full_solution")
+_SOCRATIC_STAGE_FA = {
+    "nudge": "فقط یک اشارهٔ خیلی کوچک بده (کدام داده/کلمهٔ کلیدی مهم است)؛ هیچ گام حلی نگو و جواب را لو نده. حداکثر ۲ جمله و با یک سؤال تمام کن.",
+    "strategy": "راهبرد کلی حل را بگو (چه روشی و چرا) ولی محاسبه را انجام نده و جواب نهایی را نگو. حداکثر ۳ جمله.",
+    "partial_step": "فقط گام اول حل را با دلیل انجام بده و ادامه را به خود دانش‌آموز بسپار؛ جواب نهایی را نگو.",
+    "full_solution": "حالا حل کامل و مرحله‌به‌مرحله را با دلیل هر گام بنویس و جواب نهایی را مشخص کن.",
+}
+# نگاشت مرحلهٔ سقراطی به سطح hint_engine برای فالبک قطعی (بدون کلید AI)
+_SOCRATIC_HINT_LEVEL = {"nudge": 1, "strategy": 2, "partial_step": 4, "full_solution": 5}
+
+
+def socratic_stage(attempt_count: int) -> str:
+    """مرحلهٔ نردبان بر اساس تعداد تلاش‌های خود دانش‌آموز (۰ تا ۳+)."""
+    try:
+        n = int(attempt_count)
+    except (TypeError, ValueError):
+        n = 0
+    return SOCRATIC_STAGES[max(0, min(n, len(SOCRATIC_STAGES) - 1))]
+
+
+def tutor_socratic(user_id: int, question: str, attempt_count: int = 0,
+                   lesson_id: str | None = None,
+                   student_attempt: str | None = None) -> dict:
+    """کمک سقراطی پلکانی: اشاره → راهبرد → گام جزئی → (بعد از ۳ تلاش) حل کامل.
+
+    سقف مرحله در کد اعمال می‌شود، نه فقط در پرامپت: با attempt_count<3
+    حل کامل هرگز درخواست نمی‌شود. بدون کلید AI، فالبک قطعی hint_engine
+    (الگوهای فارسی + ایدهٔ کتاب) برمی‌گردد تا UI هرگز خالی نماند.
+    """
+    question = _norm_ws(question)[:600]
+    if not question:
+        return {"success": False, "error": "متن سؤال لازم است"}
+    stage = socratic_stage(attempt_count)
+    ctx = build_tutor_context(user_id, lesson_id)
+    if not ctx:
+        ctx = "─── دانش‌آموز ───\n(اطلاعات در دسترس نیست)"
+    lines = [f"سؤال: {question}", f"تعداد تلاش‌های دانش‌آموز تا حالا: {attempt_count}"]
+    if student_attempt:
+        lines.append(f"آخرین تلاش/پاسخ دانش‌آموز: {_norm_ws(student_attempt)[:300]}")
+    task = "\n".join(lines) + "\n\nدستور این مرحله: " + _SOCRATIC_STAGE_FA[stage]
+    # نقش hint برای مراحل راهنما؛ solve فقط وقتی نردبان اجازهٔ حل کامل داده
+    role = "solve" if stage == "full_solution" else "hint"
+    out = _run_role(role, ctx, task)
+    if out.get("success"):
+        return {"success": True, "stage": stage, "text": out["text"],
+                "uses_ai": True, "model": out.get("model")}
+    # فالبک قطعی بدون AI
+    try:
+        from backend.hint_engine import get_hint
+        li = _lesson_info(lesson_id) if lesson_id else {}
+        hint = get_hint(
+            _SOCRATIC_HINT_LEVEL[stage],
+            {"q": question},
+            concept=(li or {}).get("title"),
+            grade=str((li or {}).get("grade") or "") or None,
+            attempt_number=max(1, int(attempt_count or 0)),
+            use_ai=False, user_id=user_id,
+        )
+        return {"success": True, "stage": stage, "text": hint.get("message") or "",
+                "uses_ai": False, "fallback": True}
+    except Exception:
+        logger.debug("socratic fallback failed", exc_info=True)
+    return {"success": False, "stage": stage,
+            "error": "معلم هوشمند الان در دسترس نیست؛ کمی بعد دوباره امتحان کن 🌿"}
+
+
+def _deterministic_fallback(lesson_id: str | None) -> str | None:
+    """درسنامهٔ خودِ درس به‌عنوان جایگزین وقتی AI در دسترس نیست (بدون کلید/خطا)."""
+    li = _lesson_info(lesson_id) if lesson_id else {}
+    if not li:
+        return None
+    parts = []
+    title = li.get("title")
+    if title:
+        parts.append(f"**{title}**")
+    for t in (li.get("theory") or [])[:4]:
+        if isinstance(t, dict) and (t.get("body") or t.get("title")):
+            head = f"**{t['title']}**\n" if t.get("title") else ""
+            parts.append(head + _norm_ws(t.get("body") or "")[:600])
+    formulas = [str(f) for f in (li.get("formulas") or [])[:5] if f]
+    if formulas:
+        parts.append("فرمول‌های کلیدی:\n" + "\n".join(f"• {f}" for f in formulas))
+    if not parts:
+        return None
+    parts.append("_(معلم هوشمند الان در دسترس نیست؛ این خلاصه از درسنامهٔ همین درس است.)_")
+    return "\n\n".join(parts)
+
+
+# ── راستی‌آزمایی برابری ریاضی با sympy (ورودی محدود و امن) ──────────────────
+
+_FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+_ALLOWED_NAMES = {"sqrt", "abs", "pi", "sin", "cos", "tan"}
+_EXPR_OK_RE = re.compile(r"^[0-9a-zA-Z_+\-*/().^\s]+$")
+
+
+def _normalize_expr(expr: str) -> str | None:
+    """نرمال‌سازی و اعتبارسنجی سخت‌گیرانهٔ عبارت؛ None یعنی قابل بررسی نیست."""
+    s = str(expr or "").translate(_FA_DIGITS)
+    s = (s.replace("$", "").replace("×", "*").replace("÷", "/")
+           .replace("−", "-").replace("٫", ".").replace(",", "")
+           .replace("^", "**").strip())
+    if not s or len(s) > 200 or not _EXPR_OK_RE.match(s.replace("**", "^")):
+        return None
+    # توانِ تو‌در‌تو (9**9**9) ممنوع — sympy را قفل می‌کند؛ توان‌های جدا مجازند
+    if "__" in s or re.search(r"\*\*\s*\(?[^()+\-*/]*\*\*", s):
+        return None
+    # نام‌های چندحرفی فقط توابع مجاز؛ متغیرها تک‌حرفی‌اند (x, y, a…)
+    for name in re.findall(r"[a-zA-Z_][a-zA-Z0-9_]*", s):
+        if len(name) > 1 and name not in _ALLOWED_NAMES:
+            return None
+    # جلوی توان‌های انفجاری (9**9**9 و مانندش)
+    for exp in re.findall(r"\*\*\s*\(?\s*(\d+)", s):
+        if int(exp) > 12:
+            return None
+    return s
+
+
+def verify_equality(lhs: str, rhs: str) -> dict:
+    """بررسی ادعای «lhs = rhs» با sympy.
+
+    خروجی: {"verified": True|False|None, "reason": ...}
+    None یعنی قابل تصمیم‌گیری قطعی نیست (عبارت نامعتبر/پیچیده) — هرگز
+    به‌عنوان «غلط» تفسیرش نکنید.
+    """
+    left, right = _normalize_expr(lhs), _normalize_expr(rhs)
+    if left is None or right is None:
+        return {"verified": None, "reason": "unparseable"}
+    try:
+        import sympy
+        from sympy.parsing.sympy_parser import (
+            parse_expr, standard_transformations, implicit_multiplication_application,
+        )
+        local = {"sqrt": sympy.sqrt, "abs": sympy.Abs, "pi": sympy.pi,
+                 "sin": sympy.sin, "cos": sympy.cos, "tan": sympy.tan}
+        transforms = standard_transformations + (implicit_multiplication_application,)
+        a = parse_expr(left, local_dict=local, transformations=transforms, evaluate=True)
+        b = parse_expr(right, local_dict=local, transformations=transforms, evaluate=True)
+        # «x = 3» انتساب است نه ادعای برابری — نامشخص، نه غلط
+        if (isinstance(a, sympy.Symbol) and a not in b.free_symbols) or \
+           (isinstance(b, sympy.Symbol) and b not in a.free_symbols):
+            return {"verified": None, "reason": "assignment_like"}
+        diff = sympy.simplify(a - b)
+        if diff == 0:
+            return {"verified": True, "reason": "simplifies_to_zero"}
+        eq = a.equals(b)
+        if eq is True:
+            return {"verified": True, "reason": "equals"}
+        if eq is False or (diff.is_number and diff != 0):
+            return {"verified": False, "reason": "not_equal"}
+        return {"verified": None, "reason": "undecided"}
+    except Exception:
+        return {"verified": None, "reason": "parse_error"}
+
+
+def _steps_have_false_equality(steps: list) -> bool:
+    """آیا در گام‌های مثال تولیدی AI برابریِ قطعاً غلطی هست؟ (مثل 2+2=5)
+
+    برابری‌های «عبارت = عبارت» از دل متن فارسی بیرون کشیده می‌شوند و فقط
+    حکم قطعی False مثال را رد می‌کند؛ انتساب‌هایی مثل x=3 «نامشخص»‌اند
+    و رد نمی‌شوند.
+    """
+    math = r"[0-9\u06f0-\u06f9a-zA-Z_+\-*/().^\u00d7\u00f7\u2212 ]"
+    pattern = re.compile(rf"({math}{{1,60}}?)=({math}{{1,60}})")
+    for step in steps or []:
+        text = _norm_ws(step.get("text") if isinstance(step, dict) else step)
+        for lhs, rhs in pattern.findall(text):
+            if not re.search(r"\d|[\u06f0-\u06f9]", lhs):
+                continue
+            if verify_equality(lhs.strip(" ."), rhs.strip(" ."))["verified"] is False:
+                return True
+    return False

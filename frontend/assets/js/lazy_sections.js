@@ -36,6 +36,15 @@
                  '/assets/js/learn_figures.js?v=90', '/assets/js/learn.js?v=90'],
             needs: ['math'],
         },
+        review: {
+            css: ['/assets/css/review.css?v=91'],
+            js: ['/assets/js/review.js?v=91'],
+            needs: ['math'],
+        },
+        mathlab: {
+            css: ['/assets/css/mathlab_tools.css?v=91'],
+            js: ['/assets/js/mathlab_tools.js?v=91'],
+        },
         quiz: {
             css: ['/assets/css/exam.css', '/assets/css/quiz_history.css?v=46',
                   '/assets/css/quiz_redesign.css?v=50'],

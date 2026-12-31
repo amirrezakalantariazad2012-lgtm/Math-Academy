@@ -433,6 +433,33 @@ window.GRADE_NAV = GRADE_NAV;
 window.CHAPTER_NAV = CHAPTER_NAV;
 window.getCurrentPage = () => currentPage;
 
+/* راند ۵۴: کارت «مرور امروز» در خانه — صف SM-2 واقعی از /api/review/due */
+async function mountHomeReviewCard() {
+    const card = document.getElementById('home-review-card');
+    if (!card) return;
+    if (typeof isGuestUser === 'function' && isGuestUser()) { card.hidden = true; return; }
+    try {
+        const r = await fetch('/api/review/due?limit=1', { credentials: 'same-origin' });
+        if (!r.ok) { card.hidden = true; return; }
+        const d = await r.json();
+        const fa = (n) => (typeof faNum === 'function' ? faNum(n) : n);
+        const text = document.getElementById('home-review-text');
+        if (d.dueCount > 0) {
+            text.textContent = fa(d.dueCount) + ' کارت از اشتباه‌هایت سررسید شده — چند دقیقه مرور، ماندگاری بیشتر';
+        } else if (d.totalCards > 0) {
+            text.textContent = 'صف امروز خالی است؛ اشتباه‌هایت برنامه‌ریزی شده‌اند و سر وقت برمی‌گردند';
+        } else {
+            text.textContent = 'هنوز اشتباهی ثبت نشده؛ بعد از اولین آزمون، مرور هوشمند از اینجا شروع می‌شود';
+        }
+        card.hidden = false;
+        const btn = card.querySelector('[data-goto-review]');
+        if (btn && !btn.dataset.bound) {
+            btn.dataset.bound = '1';
+            btn.addEventListener('click', () => navigateToPage('review'));
+        }
+    } catch (_) { card.hidden = true; }
+}
+
 function renderHomePageContentHtml() {
     const gradeKey = getHomeGrade();
     const gradeInfo = HOME_GRADES[gradeKey];
@@ -460,6 +487,16 @@ function renderHomePageContentHtml() {
                     <span>درس‌به‌درس یاد بگیر، تمرین کن، XP و زنجیره جمع کن — سبک دوئولینگو برای پایه هفتم تا نهم</span>
                 </span>
                 <span class="home-learn-cta__go">شروع یادگیری ←</span>
+            </button>
+        </section>
+        <section class="home-learn-cta" id="home-review-card" hidden>
+            <button type="button" class="home-learn-cta__btn" data-goto-review>
+                <span class="home-learn-cta__icon">🔁</span>
+                <span class="home-learn-cta__text">
+                    <b>مرور امروز</b>
+                    <span id="home-review-text">در حال بررسی صف مرور…</span>
+                </span>
+                <span class="home-learn-cta__go">شروع مرور ←</span>
             </button>
         </section>
         <section class="home-curriculum">
@@ -654,6 +691,36 @@ function getPageTemplate(page) {
                         <p>برای ثبت پیشرفت، XP و زنجیره‌ی روزانه با حساب کاربری وارد شو.</p>
                     </div>
                     <div id="learn-root"></div>
+                </section>
+            `
+        },
+        review: {
+            headerHtml: `
+                <div class="page-header-copy">
+                    <span class="page-badge">مرور هوشمند</span>
+                    <h1>مرور و دفتر اشتباه‌ها</h1>
+                    <p>اشتباه‌هایت با تکرار فاصله‌دار برمی‌گردند تا ماندگار شوند</p>
+                    <div class="page-breadcrumbs">خانه / مرور</div>
+                </div>
+            `,
+            contentHtml: `
+                <section class="page-section review-module" id="review-section">
+                    <div id="review-root"></div>
+                </section>
+            `
+        },
+        mathlab: {
+            headerHtml: `
+                <div class="page-header-copy">
+                    <span class="page-badge">آزمایشگاه ریاضی</span>
+                    <h1>آزمایشگاه ریاضی</h1>
+                    <p>نمودار تابع، هندسهٔ مثلث و کسرها — با دست خودت کشف کن</p>
+                    <div class="page-breadcrumbs">خانه / آزمایشگاه ریاضی</div>
+                </div>
+            `,
+            contentHtml: `
+                <section class="page-section mathlab-module">
+                    <div id="mathlab-tools-root"></div>
                 </section>
             `
         },
@@ -1450,6 +1517,9 @@ function animatePageSwap(page, pageData) {
             if (guestBlock) guestBlock.hidden = true;
             initLearnPanel();
         }
+        if (page === 'review' && typeof window.initReviewPanel === 'function') {
+            window.initReviewPanel();
+        }
         if (page === 'proofs') {
             initProofsInteractions();
             if (typeof window.mountProofsDiscovery === 'function') {
@@ -1482,6 +1552,7 @@ function animatePageSwap(page, pageData) {
             if (typeof window.mountAnnouncementsBanner === 'function') {
                 window.mountAnnouncementsBanner();
             }
+            mountHomeReviewCard();
         }
         /* راند ۲۸: «سوابق» حالا تب داخل پروفایل است (انتقال داده شد) */
         if (page === 'prediction' && typeof initPredictionPanel === 'function') {
@@ -1607,7 +1678,7 @@ function navigateToPage(page, options = {}) {
     }
     _pendingNavTarget = null;
 
-    const guestOnlyLocked = ['history', 'prediction', 'game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel'];
+    const guestOnlyLocked = ['history', 'prediction', 'game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'review'];
     if (
         guestOnlyLocked.includes(page)
         && typeof isGuestUser === 'function'
@@ -1676,7 +1747,7 @@ const SPA_PATH_ALIASES = {
 const SPA_PAGE_HASH = { game: 'chatbot' };
 function pageHash(page) { return '#/' + (SPA_PAGE_HASH[page] || page); }
 const SPA_KNOWN_PAGES = new Set([
-    'home', 'learn', 'quiz', 'proofs', 'solver', 'prediction',
+    'home', 'learn', 'review', 'mathlab', 'quiz', 'proofs', 'solver', 'prediction',
     'others', 'challenges', 'games', 'game', 'about', 'help',
     'adminpanel', 'tasks', 'myplanner', 'teacherpanel', 'olympiad', 'profile',
 ]);
@@ -1742,7 +1813,7 @@ function initHistoryNavigation(initialRoute) {
         return;
     }
     if (initial && initial !== currentPage) {
-        const guestOnlyLocked = ['game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'prediction', 'history'];
+        const guestOnlyLocked = ['game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'prediction', 'history', 'review'];
         if (!guestOnlyLocked.includes(initial) || (typeof isGuestUser === 'function' && !isGuestUser())) {
             try { navigateToPage(initial, { force: true }); } catch (e) {}
         } else {
@@ -1821,11 +1892,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         openProfileRoute(null);
     }
     const savedPage = (typeof getUserAppState === 'function' && getUserAppState().currentPage) || 'home';
-    const targetPage = (initialRoute && initialRoute !== 'profile')
-        ? initialRoute
-        : (!initialRoute && savedPage && savedPage !== 'home' && savedPage !== 'profile' ? savedPage : null);
+    /* راند ۵۴: مسیر اولیه را initHistoryNavigation باز می‌کند؛ ناوبری دوم
+       اینجا با باندل تنبل race می‌ساخت و صفحهٔ مستقیم خالی می‌ماند. */
+    const targetPage = (!initialRoute && savedPage && savedPage !== 'home' && savedPage !== 'profile')
+        ? savedPage : null;
     if (targetPage && targetPage !== currentPage) {
-        const guestOnlyLocked = ['game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'prediction', 'history'];
+        const guestOnlyLocked = ['game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'prediction', 'history', 'review'];
         if (!guestOnlyLocked.includes(targetPage) || (typeof isGuestUser === 'function' && !isGuestUser())) {
             currentPage = '';
             navigateToPage(targetPage, { force: true });

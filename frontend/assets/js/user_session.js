@@ -474,6 +474,11 @@ function logoutUser() {
     // 1.3: the server session must be destroyed along with the local one
     try {
         fetch('/api/auth/logout', { method: 'POST', keepalive: true }).catch(() => {});
+        try {
+            if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_PRIVATE' });
+            }
+        } catch (_) {}
     } catch (_) {}
     sessionStorage.removeItem('user');
     sessionStorage.removeItem('guest_app_state');

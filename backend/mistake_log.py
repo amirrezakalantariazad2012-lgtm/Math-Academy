@@ -26,6 +26,9 @@
         "question": "...",          # حداکثر ۳۰۰ کاراکتر
         "chosen": "...",            # پاسخ دانش‌آموز (اختیاری)
         "correct": "...",           # پاسخ درست (اختیاری)
+        "explanation": "...",       # توضیح پاسخ درست (راند ۵۴ — دفتر اشتباه‌ها)
+        "options": ["الف) ..."],    # گزینه‌ها اگر سؤال چندگزینه‌ای بود (راند ۵۴)
+        "difficulty": "متوسط",
         "mis": "...",               # برچسب خطای مفهومی (اختیاری)
         "wrongCount": 2,            # دفعات اشتباه
         "reviewCount": 0,           # مرورهای موفق
@@ -86,6 +89,41 @@ def mistake_id(question: str) -> str:
     return f"m-{h}"
 
 
+EXPLANATION_MAX_CHARS = 800
+OPTION_MAX_CHARS = 300
+MAX_OPTIONS = 6
+
+
+def _clean_options(raw) -> list | None:
+    """گزینه‌های سؤال چندگزینه‌ای — فقط لیست رشته‌های کوتاه و معتبر."""
+    if not isinstance(raw, list):
+        return None
+    out = [str(o).strip()[:OPTION_MAX_CHARS] for o in raw[:MAX_OPTIONS]
+           if isinstance(o, (str, int, float)) and str(o).strip()]
+    return out if len(out) >= 2 else None
+
+
+def _clean_answer_text(raw) -> str | None:
+    """پاسخ درست/انتخابی به متن خوانا — True/False تمرین درست‌غلط فارسی می‌شود."""
+    if raw is None:
+        return None
+    if isinstance(raw, bool):
+        return "درست" if raw else "غلط"
+    text = str(raw).strip()[:300]
+    # هوک درس در app.py پاسخ بولی را str() می‌کند ("True"/"False")
+    if text.lower() == "true":
+        return "درست"
+    if text.lower() == "false":
+        return "غلط"
+    return text or None
+
+
+def _clean_explanation(item: dict) -> str | None:
+    raw = item.get("explanation") or item.get("explain") or ""
+    text = str(raw).strip()[:EXPLANATION_MAX_CHARS]
+    return text or None
+
+
 def _get_log(learning: dict) -> list:
     log = learning.setdefault("mistakeLog", [])
     if not isinstance(log, list):
@@ -134,8 +172,13 @@ def record_mistakes(
                     "topicId": item.get("topic_id"),
                     "topicTitle": str(item.get("topic_title") or "")[:80] or None,
                     "question": question[:QUESTION_MAX_CHARS],
-                    "chosen": (str(item.get("chosen") or item.get("selected_letter") or "")[:120] or None),
-                    "correct": (str(item.get("correct") or item.get("correct_letter") or "")[:120] or None),
+                    "chosen": _clean_answer_text(item["chosen"] if item.get("chosen") is not None else item.get("selected_letter")),
+                    "correct": _clean_answer_text(item["correct"] if item.get("correct") is not None else item.get("correct_letter")),
+                    # راند ۵۴: توضیح + گزینه‌ها برای دفتر اشتباه‌ها و کارت مرور
+                    # (قبلاً دور ریخته می‌شدند و مرور بدون «چرا» بود)
+                    "explanation": _clean_explanation(item),
+                    "options": _clean_options(item.get("options")),
+                    "difficulty": (str(item.get("difficulty") or "")[:20] or None),
                     "mis": (str(item.get("mis") or "")[:40] or None),
                     "wrongCount": 1,
                     "reviewCount": 0,
@@ -156,9 +199,22 @@ def record_mistakes(
                 if item.get("ex_index") is not None and entry.get("exIndex") is None:
                     entry["exIndex"] = item.get("ex_index")
                 if item.get("chosen") or item.get("selected_letter"):
-                    entry["chosen"] = str(item.get("chosen") or item.get("selected_letter"))[:120]
+                    entry["chosen"] = _clean_answer_text(item["chosen"] if item.get("chosen") is not None else item.get("selected_letter"))
                 if item.get("correct") or item.get("correct_letter"):
-                    entry["correct"] = str(item.get("correct") or item.get("correct_letter"))[:120]
+                    entry["correct"] = _clean_answer_text(item["correct"] if item.get("correct") is not None else item.get("correct_letter"))
+                # راند ۵۴: توضیح/گزینه اگر این بار رسید، ورودی قدیمی را کامل کن
+                expl = _clean_explanation(item)
+                if expl and not entry.get("explanation"):
+                    entry["explanation"] = expl
+                opts = _clean_options(item.get("options"))
+                if opts and not entry.get("options"):
+                    entry["options"] = opts
+                if item.get("difficulty") and not entry.get("difficulty"):
+                    entry["difficulty"] = str(item.get("difficulty"))[:20]
+                if item.get("topic_title") and not entry.get("topicTitle"):
+                    entry["topicTitle"] = str(item.get("topic_title"))[:80]
+                if item.get("topic_id") and not entry.get("topicId"):
+                    entry["topicId"] = item.get("topic_id")
             touched += 1
         except Exception:
             continue

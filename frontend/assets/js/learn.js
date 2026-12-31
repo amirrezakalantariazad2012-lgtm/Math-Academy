@@ -373,6 +373,7 @@
     }
 
     let placementInfo = null;
+    let placementSeed = null;
     async function loadPlacementInfo() {
         const uid = getUserId();
         if (!uid) { placementInfo = null; return; }
@@ -705,14 +706,15 @@
                 body: JSON.stringify({ user_id: uid, grade: currentGrade }),
             });
             if (!test.success || !test.questions) { toast(test.error || 'ساخت آزمون ممکن نشد'); return; }
+            placementSeed = test.seed;
             startPlayer({
                 kind: 'placement',
                 title: '🎯 آزمون تعیین سطح',
                 theory: [],
                 examples: [],
+                /* راند ۵۴: پاسخ در payload نیست؛ نمره‌دهی سمت سرور است */
                 exercises: test.questions.map(q => ({
                     type: q.type, q: q.q, options: q.options || [],
-                    answer: q.answer, explain: q.explain || '', mis: q.mis || '',
                     difficulty: q.difficulty || 'متوسط',
                     _unitId: q.unitId, _unitTitle: q.unitTitle, _lessonId: q.lessonId,
                 })),
@@ -728,14 +730,12 @@
                 method: 'POST',
                 body: JSON.stringify({
                     user_id: uid,
-                    results: results.map(res => {
-                        const ex = (player.cfg.exercises || [])[res.index] || {};
-                        return {
-                            lessonId: ex._lessonId, unitId: ex._unitId, unitTitle: ex._unitTitle,
-                            correct: res.correct, difficulty: res.difficulty || 'متوسط',
-                            ms: res.ms || 0, hints: res.hints || 0, mis: ex.mis || '',
-                        };
-                    }),
+                    seed: placementSeed,
+                    results: results.map(res => ({
+                        index: res.index,
+                        chosen: (res.chosen !== undefined ? res.chosen : null),
+                        ms: res.ms || 0, hints: res.hints || 0,
+                    })),
                 }),
             });
             return r.success ? (r.report || null) : null;
@@ -1881,6 +1881,31 @@
         if (!player || player.answered) return;
         const ex = player.cfg.exercises[player.idx];
         if (ex.type === 'steps') return; // steps self-advance
+
+        /* راند ۵۴: تعیین سطح بدون بازخورد درست/غلط — نمره‌دهی سمت سرور */
+        if (player.cfg.kind === 'placement') {
+            player.answered = true;
+            let chosen = (typeof player._picked !== 'undefined' ? player._picked : null);
+            if (ex.type === 'input') {
+                const inp = document.getElementById('duo-input');
+                chosen = inp ? inp.value : '';
+                if (inp) inp.disabled = true;
+            }
+            document.querySelectorAll('#duo-answer-zone .duo-option').forEach(b => { b.disabled = true; });
+            setFeedback('ok', 'ثبت شد ✓');
+            setExplain('');
+            player.results.push({
+                index: player.idx, correct: false, chosen,
+                difficulty: ex.difficulty || 'متوسط',
+                ms: Math.max(0, Date.now() - (player.qStartAt || Date.now())),
+                q: ex.q || '',
+            });
+            const pbtn = document.getElementById('duo-check');
+            if (pbtn) { pbtn.textContent = 'ادامه ➜'; pbtn.disabled = false; }
+            pbtn && pbtn.removeEventListener('click', onCheck);
+            pbtn && pbtn.addEventListener('click', onNextClick, { once: true });
+            return;
+        }
 
         const correct = currentAnswerCorrect();
         player.answered = true;

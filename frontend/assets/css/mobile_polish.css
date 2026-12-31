@@ -118,3 +118,88 @@
         max-height: calc(100vh - 290px);
     }
 }
+
+/* ── راند ۲ (stream E): دسترس‌پذیری و صیقل موبایل ───────────────────────
+   این بلوک عمداً بیرون از media موبایل است: فوکوس و حرکتِ کم در همهٔ
+   اندازه‌ها لازم‌اند؛ قواعد لمسی داخل media می‌مانند. */
+
+/* ۶) فوکوس قابل‌دید با کیبورد — چند شیت outline:none دارند و جایگزین
+   نمی‌گذارند؛ :focus-visible فقط برای ناوبری کیبوردی فعال می‌شود و
+   ظاهر لمسی/ماوسی را دست نمی‌زند. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible {
+    outline: 3px solid var(--primary-dark, #3f6b99);
+    outline-offset: 2px;
+}
+html[data-theme="dark"] a:focus-visible,
+html[data-theme="dark"] button:focus-visible,
+html[data-theme="dark"] input:focus-visible,
+html[data-theme="dark"] select:focus-visible,
+html[data-theme="dark"] textarea:focus-visible,
+html[data-theme="dark"] [tabindex]:focus-visible,
+html[data-theme="dark"] [role="button"]:focus-visible,
+html[data-theme="dark"] [role="tab"]:focus-visible {
+    outline-color: #93c5fd;
+}
+
+/* ۷) حرکتِ کم: انیمیشن/گذارهای تزئینی در سراسر اپ خاموش می‌شوند
+   (قواعد پراکندهٔ هر شیت همهٔ مؤلفه‌ها را پوشش نمی‌دادند). */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+@media (max-width: 720px) {
+    /* ۸) جلوگیری از زوم خودکار iOS هنگام فوکوس روی ورودی‌ها:
+       سافاری فقط وقتی font-size کمتر از 16px باشد زوم می‌کند. */
+    input, select, textarea {
+        font-size: 16px;
+    }
+
+    /* ۹) هدف لمس: دکمه‌های عمومی حداقل ۴۴px (WCAG 2.5.8)؛ دکمه‌های
+       آیکونیِ داخل نوارها قبلاً در همین فایل اندازه گرفته‌اند. */
+    .btn, .button, button[type="submit"] {
+        min-height: 44px;
+    }
+    /* حذف تأخیر/زوم دوبارلمس روی عناصر تعاملی */
+    a, button, [role="button"], [role="tab"], input, select, label {
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ۱۰) نگهبان سرریز افقی: رسانه و جدول و کد هرگز از قاب بیرون نمی‌زنند */
+    img, video, canvas, svg {
+        max-width: 100%;
+    }
+    table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+    pre, code {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+    /* فرمول/عدد خیلی بلند در متن فارسی قاب را نمی‌شکند */
+    p, li, .card, .page-content {
+        overflow-wrap: break-word;
+    }
+
+    /* ۱۱) ناحیهٔ امن در حالت افقی (ناچ): محتوا زیر بریدگی نمی‌رود */
+    #page-content {
+        margin-inline-start: env(safe-area-inset-left, 0px);
+        margin-inline-end: env(safe-area-inset-right, 0px);
+    }
+    /* نوار پایین: برچسب تب‌ها خواناتر (۱۱px فعلی در مرز کنتراست/اندازه است) */
+    .mnav-tab { font-size: 12px; }
+}
