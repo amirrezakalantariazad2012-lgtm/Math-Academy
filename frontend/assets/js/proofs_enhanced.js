@@ -149,6 +149,16 @@ function initProofsInteractions() {
         `;
         dashboard.appendChild(infoBar);
 
+        /* ═══ استودیوی اثبات‌ها (Milestone M3): جست‌وجو، فیلتر، نمودار SVG و ۳ حالت یادگیری ═══ */
+        const studioRoot = document.createElement('div');
+        studioRoot.id = 'proofs-studio-root';
+        studioRoot.className = 'proofs-studio';
+        studioRoot.style.margin = '0 0 16px';
+        dashboard.appendChild(studioRoot);
+        if (window.ProofsStudio && typeof window.ProofsStudio.mount === 'function') {
+            window.ProofsStudio.mount(studioRoot);
+        }
+
         /* ═══ راند ۳۸: چالش اثبات تعاملی — گام‌به‌گام انتخاب مرحله + hint + دلیل ═══
            داده از /api/solver/proofs/<grade> با گیت پایهٔ سمت سرور؛ آفلاین هم با
            دادهٔ تعبیه‌شده کار می‌کند. فقط محتوای پایهٔ خود کاربر. */
@@ -315,13 +325,16 @@ function initProofsInteractions() {
 
     async function openTopic(moduleId) {
         proofEpoch++; /* راند ۱۳: قطع انیمیشن‌های در حال اجرا */
+        const pendingCrossGrade = window.__pendingProofGrade;
+        window.__pendingProofGrade = null;
         /* راند ۱۵ (ایراد داور ۳): قفل پایه در نقطهٔ ورود — لینک‌های قدیمی/جست‌وجو/چت
-           نمی‌توانند ماژولی از پایهٔ دیگر را باز کنند */
+           نمی‌توانند ماژولی از پایهٔ دیگر را باز کنند، مگر در پیش‌نمایش مستقیم از جست‌وجوی سراسری */
         const gateTopic = allTopics().find(t => t.id === moduleId);
         if (gateTopic && Array.isArray(gateTopic.grades)) {
             const learningState0 = (typeof getUserAppState === 'function') ? (getUserAppState().learning || {}) : {};
             const g0 = String(learningState0.grade || (typeof getUserAppState === 'function' ? (getUserAppState().profile || {}).grade : '') || '8');
-            if (!gateTopic.grades.includes(['7', '8', '9'].includes(g0) ? g0 : '8')) {
+            const allowCrossGrade = !!(pendingCrossGrade && gateTopic.grades.includes(String(pendingCrossGrade)));
+            if (!allowCrossGrade && !gateTopic.grades.includes(['7', '8', '9'].includes(g0) ? g0 : '8')) {
                 if (typeof showAppAlert === 'function') {
                     showAppAlert('این اثبات سرفصل کتاب پایهٔ شما نیست — محتوای هر پایه دقیقاً مطابق کتاب همان پایه است.', 'قفل پایه', 'warning');
                 }
@@ -516,7 +529,24 @@ function initProofsInteractions() {
 
     showDashboard();
 
-    if (window.__pendingProofModule) {
+    let pendingStudio = null;
+    try {
+        const rawStudio = sessionStorage.getItem('pending_proof_studio');
+        if (rawStudio) {
+            pendingStudio = JSON.parse(rawStudio);
+            sessionStorage.removeItem('pending_proof_studio');
+        }
+    } catch (_) { /* ignore */ }
+
+    if (pendingStudio && pendingStudio.id && window.ProofsStudio && typeof window.ProofsStudio.openProof === 'function') {
+        requestAnimationFrame(() => window.ProofsStudio.openProof(pendingStudio.id, pendingStudio.grade));
+    } else if (window.__pendingExploreId) {
+        const exploreId = window.__pendingExploreId;
+        window.__pendingExploreId = null;
+        window.__pendingProofModule = null;
+        window.__pendingProofGrade = null;
+        requestAnimationFrame(() => openExplorer(exploreId));
+    } else if (window.__pendingProofModule) {
         const moduleId = window.__pendingProofModule;
         window.__pendingProofModule = null;
         requestAnimationFrame(() => openTopic(moduleId));

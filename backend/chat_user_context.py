@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -11,6 +12,7 @@ from backend.database import get_db
 from backend.score_predictor import extract_app_features
 from backend.user_questions import count_user_questions
 from backend.user_state import get_user_profile, get_user_state
+from backend.username_rules import safe_prompt_name
 
 logger = logging.getLogger("chat.user_context")
 
@@ -47,8 +49,10 @@ def _topic_title_map() -> dict[str, str]:
     out: dict[str, str] = {}
     try:
         conn = get_db()
-        rows = conn.execute("SELECT id, title FROM topics").fetchall()
-        conn.close()
+        try:
+            rows = conn.execute("SELECT id, title FROM topics").fetchall()
+        finally:
+            conn.close()
         for r in rows:
             out[str(r["id"])] = str(r["title"])
     except Exception:
@@ -247,9 +251,8 @@ def build_user_context(
 
     # ── Profile ──
     lines.append("═══ پروفایل ═══")
-    import re as _re
-    _clean_name = _re.sub(r"<[^>]*>?|[$\\{}<>`]", "", str(profile.get("fullname") or "")).strip()[:40]
-    lines.append(f"نام: {_clean_name or 'دانش‌آموز'}")
+    _clean_name = safe_prompt_name(profile.get("fullname"), default="دانش‌آموز")
+    lines.append(f"نام: {_clean_name}")
     lines.append(f"نام کاربری: @{profile.get('username') or '—'}")
     lines.append(f"پایه: {profile.get('grade') or '—'}")
     lines.append(f"XP: {profile.get('xp') or 0}")
@@ -377,11 +380,13 @@ def build_user_context(
                 break
         cpoints = 0
         conn = get_db()
-        row = conn.execute(
-            "SELECT COALESCE(challenge_points, 0) AS cp FROM users WHERE id = %s",
-            (user_id,),
-        ).fetchone()
-        conn.close()
+        try:
+            row = conn.execute(
+                "SELECT COALESCE(challenge_points, 0) AS cp FROM users WHERE id = %s",
+                (user_id,),
+            ).fetchone()
+        finally:
+            conn.close()
         if row:
             cpoints = int(row["cp"] or 0)
         lines.append("")

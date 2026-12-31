@@ -225,6 +225,7 @@
                     displayMode: display,
                     strict: false,
                     trust: true,
+                    output: 'html',
                 });
                 span.dataset.mathRendered = '1';
             } catch {

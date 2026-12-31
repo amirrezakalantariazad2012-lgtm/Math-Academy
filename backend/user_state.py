@@ -1,6 +1,8 @@
 import json
+import re
 import threading
 from backend.database import get_db, get_upsert_query
+from backend.username_rules import validate_fullname
 
 
 # ─── راند ۴۳: قفل در سطح کاربر — ضد race در خواندن-اصلاح-نوشتن blob ───
@@ -508,20 +510,20 @@ def update_user_profile(user_id: int, data: dict) -> tuple[dict | None, str | No
         if not row:
             return None, "کاربر یافت نشد"
 
-        fullname = (data.get("fullname") or "").strip()
+        fullname, fn_err = validate_fullname(data.get("fullname"))
+        if fn_err:
+            return None, fn_err
         grade = (data.get("grade") or "").strip()
 
-        if not fullname:
-            return None, "نام و نام خانوادگی الزامی است"
         # «مهمان» نام واقعی نیست؛ حساب مهمان با ورود باید نام خودش را انتخاب کند.
         # فاصله، نیم‌فاصله، تب و نویسه‌های نامرئی نادیده گرفته می‌شوند («مه مان» هم رد می‌شود).
-        import re as _re_guest
-
-        _guest_probe = _re_guest.sub(r"[\s\u200c\u200f\u200e\u00a0\u0640]+", "", str(fullname)).lower()
+        _guest_probe = re.sub(
+            r"[\s\u200b\u200c\u200d\u200e\u200f\ufeff\u00a0\u0640\u202a-\u202e\u2066-\u2069]+",
+            "",
+            str(fullname),
+        ).lower()
         if _guest_probe in ("مهمان", "کاربرمهمان", "guest"):
             return None, "نام «مهمان» قابل ذخیره نیست؛ لطفاً نام و نام خانوادگی واقعی خود را وارد کنید"
-        if "<" in fullname or ">" in fullname:
-            return None, "نام و نام خانوادگی نمی‌تواند شامل کاراکترهای < یا > باشد"
         if not grade:
             return None, "پایه تحصیلی الزامی است"
 
@@ -539,9 +541,7 @@ def update_user_profile(user_id: int, data: dict) -> tuple[dict | None, str | No
         # 5.3: avatar must be a safe data-URI or a local /assets path —
         # never an arbitrary URL/HTML/JS payload.
         if avatar_val:
-            import re as _re
-
-            if not _re.match(r"^(data:image/(png|jpeg|jpg|webp);base64,|/assets/|assets/)", str(avatar_val)):
+            if not re.match(r"^(data:image/(png|jpeg|jpg|webp);base64,|/assets/|assets/)", str(avatar_val)):
                 return None, "قالب عکس پروفایل معتبر نیست"
 
         # راند ۲۴: وضعیت سمپاد (اختیاری در درخواست؛ مقدار قبلی حفظ می‌شود)

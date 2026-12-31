@@ -203,17 +203,18 @@ function initQuizInteractions() {
         } catch (_) { return '8'; }
     }
 
-    function topicsForGrade() {
-        const g = quizGrade();
-        const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
-        const isAdmin = !!(user && user.username === 'admin');
-        return topics.filter(t => isAdmin || !TOPIC_GRADES[t.id] || TOPIC_GRADES[t.id].includes(g));
-    }
-
     let topics = [];
     let examQuestions = [];
     let currentIndex = 0;
     let answers = [];
+
+    function topicsForGrade() {
+        const g = quizGrade();
+        const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+        const isAdmin = !!(user && user.username === 'admin');
+        const list = Array.isArray(topics) ? topics : [];
+        return list.filter(t => isAdmin || !TOPIC_GRADES[t.id] || TOPIC_GRADES[t.id].includes(g));
+    }
 
 /* ═════════ راند ۳۶: پنل آزمون بازطراحی‌شده — HUD زنده + پالت سؤال + نشان‌گذاری ═════════ */
 function faExamNum(n) {
@@ -994,13 +995,16 @@ function wireExamFlagButton() {
                 ? `/api/quiz/topics?user_id=${userId}&grade=${encodeURIComponent(quizGrade())}`
                 : `/api/quiz/topics?grade=${encodeURIComponent(quizGrade())}`;
             const res = await fetch(url);
-            const topicsData = await res.json();
-            if (!res.ok || !Array.isArray(topicsData)) {
+            const topicsData = await res.json().catch(() => null);
+            const list = Array.isArray(topicsData)
+                ? topicsData
+                : (topicsData && Array.isArray(topicsData.topics) ? topicsData.topics : null);
+            if (!res.ok || !list) {
                 topics = [];
                 const errMsg = (topicsData && topicsData.error) ? topicsData.error : "خطا در بارگذاری مباحث";
                 throw new Error(errMsg);
             }
-            topics = topicsData;
+            topics = list;
             const saved = typeof getUserAppState === 'function' ? getUserAppState().quiz : null;
             if (saved?.source) {
                 const radio = document.querySelector(`input[name="quiz-source"][value="${saved.source}"]`);

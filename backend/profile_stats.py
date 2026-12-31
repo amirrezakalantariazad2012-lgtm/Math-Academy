@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -80,8 +81,6 @@ def _lesson_title(lesson_id: str) -> str:
 
 def humanize_activity_title(title: str) -> str:
     """عنوان‌های قدیمیِ «تکمیل درس g8-u4-l2» را به عنوان واقعی درس تبدیل می‌کند."""
-    import re
-
     t = str(title or "")
     m = re.match(r"^تکمیل درس\s+([A-Za-z0-9\-]+)$", t.strip())
     if not m:

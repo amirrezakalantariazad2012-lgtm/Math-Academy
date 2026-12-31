@@ -657,10 +657,9 @@ html[data-theme="dark"] .app .menu-btn.active {
 }
 
 /* راند ۴۱ — رتبهٔ ۱: متن تیره روی طلایی روشن (سفید روی #ffb300 فقط ۱.۷ بود) */
-.podium__slot--1 .podium__block { height: 92px; color: #4a3200; text-shadow: 0 1px 0 rgba(255,255,255,.35); background: linear-gradient(180deg, rgba(var(--w),0.3), rgba(var(--w),0.06)), linear-gradient(180deg, #ffb300, #ff8f00); }
-.podium__slot--2 .podium__block { height: 64px; }
-/* راند ۴۱ — رتبهٔ ۳: متن تیره روی نارنجی روشن */
-.podium__slot--3 .podium__block { height: 44px; color: #47200a; text-shadow: 0 1px 0 rgba(255,255,255,.3); background: linear-gradient(180deg, rgba(var(--w),0.25), rgba(var(--w),0.06)), linear-gradient(180deg, #ff9e80, #e64a19); }
+.podium__slot--1 .podium__block { height: 92px; color: #2e1c00; text-shadow: 0 1px 0 rgba(255,255,255,.35); background: linear-gradient(180deg, #fcd34d, #f59e0b); }
+.podium__slot--2 .podium__block { height: 64px; color: #ffffff; background: linear-gradient(180deg, #475569, #334155); }
+.podium__slot--3 .podium__block { height: 44px; color: #ffffff; text-shadow: 0 1px 2px rgba(0,0,0,.25); background: linear-gradient(180deg, #c2410c, #9a3412); }
 
 /* جدول لیگ — منطقه‌ی صعود/سقوط */
 .ch-lb-league-row { transition: background 0.25s ease, transform 0.25s ease; }
@@ -687,8 +686,10 @@ html[data-theme="dark"] .app .menu-btn.active {
 
 html[data-theme="dark"] .league-rank-chip { background: rgba(var(--w), 0.08); }
 
-.league-rank-chip--promo { background: rgba(122, 182, 72, 0.18); color: var(--ultra-primary-deep); }
-.league-rank-chip--demo  { background: rgba(255, 75, 75, 0.15); color: var(--ultra-red); }
+.league-rank-chip--promo { background: rgba(22, 163, 74, 0.16); color: #14532d; }
+.league-rank-chip--demo  { background: rgba(220, 38, 38, 0.14); color: #991b1b; }
+html[data-theme="dark"] .league-rank-chip--promo { background: rgba(34, 197, 94, 0.22); color: #86efac; }
+html[data-theme="dark"] .league-rank-chip--demo  { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
 
 .league-weekly-bar {
     display: inline-flex;
@@ -721,11 +722,13 @@ html[data-theme="dark"] .league-weekly-bar__track { background: rgba(var(--w), 0
     font-size: 0.78rem;
     font-weight: 900;
     margin: 10px 4px 4px;
-    opacity: 0.85;
+    opacity: 1;
 }
 
-.zone-label--promo { color: var(--ultra-primary-deep); }
-.zone-label--demo  { color: var(--ultra-red); }
+.zone-label--promo { color: #14532d; }
+.zone-label--demo  { color: #991b1b; }
+html[data-theme="dark"] .zone-label--promo { color: #86efac; }
+html[data-theme="dark"] .zone-label--demo  { color: #fca5a5; }
 
 .zone-label::after {
     content: "";

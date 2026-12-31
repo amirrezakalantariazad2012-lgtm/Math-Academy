@@ -1,5 +1,25 @@
 /* بهینه‌سازی سبک‌سازی رندر و رفع ایرادهای کنتراست، چیدمان و دسترس‌پذیری */
 
+/* ۰) توکن‌های پایهٔ یکپارچه برای ۱۲ پالت در حالت روشن و تاریک */
+:root {
+    --sm-surface: color-mix(in srgb, var(--palette-15, #7ab648) 7%, #ffffff);
+    --sm-surface-2: #ffffff;
+    --sm-border: color-mix(in srgb, var(--palette-15, #7ab648) 34%, #cbd5e1);
+    --sm-ink: #0f172a;
+    --sm-muted: #475569;
+    --sm-accent-ink: color-mix(in srgb, var(--palette-navy, #3f6b25) 82%, #0f172a);
+    --sm-soft-bg: color-mix(in srgb, var(--palette-15, #7ab648) 14%, #ffffff);
+}
+html[data-theme="dark"] {
+    --sm-surface: color-mix(in srgb, var(--palette-15, #7ab648) 10%, #111827);
+    --sm-surface-2: color-mix(in srgb, var(--palette-15, #7ab648) 6%, #1e293b);
+    --sm-border: color-mix(in srgb, var(--palette-15, #7ab648) 32%, rgba(148, 163, 184, .32));
+    --sm-ink: #f8fafc;
+    --sm-muted: #cbd5e1;
+    --sm-accent-ink: color-mix(in srgb, var(--palette-lighter, #aed98a) 85%, #ffffff);
+    --sm-soft-bg: color-mix(in srgb, var(--palette-15, #7ab648) 18%, #1e293b);
+}
+
 /* ۱) حذف backdrop-filter سنگین GPU که باعث افت فریم هنگام اسکرول در WebView2 و مرورگر می‌شود */
 *, *::before, *::after {
     backdrop-filter: none !important;
@@ -179,13 +199,13 @@ html[data-theme="dark"] .smart-ask__input::placeholder {
 }
 .smart-ask__btn,
 .proof-action-btn {
-    background: linear-gradient(135deg, #15803d, #166534) !important;
+    background: var(--gradient-btn, linear-gradient(135deg, #15803d, #166534)) !important;
     color: #ffffff !important;
     font-weight: 800;
 }
 .smart-ask__btn:hover:not(:disabled),
 .proof-action-btn:hover:not(:disabled) {
-    background: linear-gradient(135deg, #166534, #14532d) !important;
+    filter: brightness(1.06);
 }
 
 /* ۹) کنتراست دکمه‌های استپر (− / +) و گزینه‌های غیرفعال منبع سوالات در آزمون */
@@ -704,6 +724,7 @@ html[data-theme="dark"] .pt-manual-form select {
 }
 .pt-ai-suggestions { margin-top: 14px; display: grid; gap: 10px; }
 .pt-ai-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pt-ai-head__actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .pt-ai-list { display: grid; gap: 8px; }
 .pt-ai-item {
     display: flex;
@@ -712,14 +733,42 @@ html[data-theme="dark"] .pt-manual-form select {
     gap: 12px;
     padding: 10px 12px;
     border-radius: 12px;
-    background: var(--duo-surface, #fff);
-    border: 1px solid rgba(15, 23, 42, .10);
+    background: var(--sm-surface-2);
+    border: 1.5px solid var(--sm-border);
+    color: var(--sm-ink);
 }
-html[data-theme="dark"] .pt-ai-item { background: #0f172a; border-color: rgba(255, 255, 255, .12); }
+.pt-ai-item__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
+.pt-ai-item__edit {
+    width: 100%;
+    padding: 6px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--sm-border);
+    background: var(--sm-surface);
+    color: var(--sm-ink);
+    font: inherit;
+    font-weight: 800;
+    font-size: 13.5px;
+}
+.pt-ai-item__actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
 .pt-ai-item__title { font-weight: 800; font-size: 14px; }
-.pt-ai-item__desc { font-size: 12.5px; opacity: .82; margin-top: 2px; }
-.pt-ai-item__meta { font-size: 12px; font-weight: 700; color: #15803d; margin-top: 4px; }
-html[data-theme="dark"] .pt-ai-item__meta { color: #86efac; }
+.pt-ai-item__desc { font-size: 12.5px; color: var(--sm-muted); margin-top: 2px; }
+.pt-ai-item__meta { font-size: 12px; font-weight: 700; color: var(--sm-accent-ink); margin-top: 4px; }
+.pt-ai-loading,
+.pt-ai-feedback {
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    background: var(--sm-soft-bg);
+    border: 1.5px solid var(--sm-border);
+    color: var(--sm-ink);
+}
+.pt-ai-feedback--err {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #991b1b;
+}
+html[data-theme="dark"] .pt-ai-feedback--err { color: #fecaca; }
 .pt-list-head {
     display: flex;
     align-items: center;
@@ -815,78 +864,100 @@ html[data-theme="dark"] .pt-progress { background: rgba(255, 255, 255, .12); }
     opacity: 1 !important;
 }
 
-/* ب) بریفینگ هوشمند و بنر اطلاع‌رسانی ادمین (جداسازی واضح از پس‌زمینه سبز) */
-html:not([data-theme="dark"]) .aie-frame,
-html:not([data-theme="dark"]) .sc-announce-banner {
-    background: #f3f6ea !important;
-    color: #0f172a !important;
-    border: 1.5px solid #b9cb9a !important;
+/* ب) بریفینگ هوشمند و بنر اطلاع‌رسانی ادمین (هماهنگ با ۱۲ پالت تم) */
+.aie-frame,
+.sc-announce-banner {
+    background: var(--sm-surface) !important;
+    color: var(--sm-ink) !important;
+    border: 1.5px solid var(--sm-border) !important;
     box-shadow: 0 8px 22px rgba(15, 23, 42, .08) !important;
 }
-html:not([data-theme="dark"]) .aie-brief-item {
-    background: #e9efe0 !important;
-    color: #0f172a !important;
-    border: 1px solid #c7d6b0 !important;
+.aie-brief-item {
+    background: var(--sm-surface-2) !important;
+    color: var(--sm-ink) !important;
+    border: 1px solid var(--sm-border) !important;
     border-radius: 12px !important;
     padding: 10px 12px !important;
 }
-html:not([data-theme="dark"]) .aie-brief-k,
-html:not([data-theme="dark"]) .aie-greet,
-html:not([data-theme="dark"]) .aie-frame__sub {
-    color: #1e293b !important;
-}
-html[data-theme="dark"] .aie-frame,
-html[data-theme="dark"] .sc-announce-banner {
-    background: #1e293b !important;
-    color: #f8fafc !important;
-    border: 1.5px solid rgba(148, 163, 184, .28) !important;
-}
-html[data-theme="dark"] .aie-brief-item {
-    background: #0f172a !important;
-    color: #f8fafc !important;
-    border: 1px solid rgba(148, 163, 184, .22) !important;
-    border-radius: 12px !important;
-    padding: 10px 12px !important;
+.aie-brief-k,
+.aie-greet,
+.aie-frame__sub {
+    color: var(--sm-ink) !important;
 }
 
-/* ج) پومودورو و دستیار زندهٔ جمنای — رنگ کرمی هماهنگ با تم */
-html:not([data-theme="dark"]) .pomo-card,
-html:not([data-theme="dark"]) .live-ai-panel,
-html:not([data-theme="dark"]) .pomo-mini-pill {
-    background: #f3f6ea !important;
-    color: #0f172a !important;
-    border-color: #7ab648 !important;
+/* ج) پومودورو و دستیار زندهٔ جمنای — رنگ هماهنگ با پالت فعال */
+.pomo-card,
+.live-ai-panel,
+.pomo-mini-pill {
+    background: var(--sm-surface) !important;
+    color: var(--sm-ink) !important;
+    border-color: var(--palette-15, var(--sm-border)) !important;
     box-shadow: 0 12px 28px rgba(15, 23, 42, .16) !important;
 }
-html:not([data-theme="dark"]) .pomo-card__modes button,
-html:not([data-theme="dark"]) .pomo-custom-row input,
-html:not([data-theme="dark"]) .pomo-btn:not(.pomo-btn--primary),
-html:not([data-theme="dark"]) .pomo-task-row select {
-    background: #fafcf5 !important;
-    color: #0f172a !important;
-    border-color: #c2d1aa !important;
+.pomo-card__modes button,
+.pomo-custom-row input,
+.pomo-btn:not(.pomo-btn--primary),
+.pomo-task-row select {
+    background: var(--sm-surface-2) !important;
+    color: var(--sm-ink) !important;
+    border-color: var(--sm-border) !important;
 }
 
-/* د) لیدربورد و چالش‌ها — کارت کرمی جمع‌وجور و خوانا */
-html:not([data-theme="dark"]) .challenge-lb-wrap,
-html:not([data-theme="dark"]) .challenge-card,
-html:not([data-theme="dark"]) .challenges-module .stat-card {
-    background: #f3f6ea !important;
-    color: #0f172a !important;
-    border: 1.5px solid #bdce9f !important;
+/* د) لیدربورد و چالش‌ها — کارت خوانا و هماهنگ با پالت فعال */
+.challenge-lb-wrap,
+.challenge-card,
+.challenges-module .stat-card {
+    background: var(--sm-surface) !important;
+    color: var(--sm-ink) !important;
+    border: 1.5px solid var(--sm-border) !important;
     box-shadow: 0 8px 20px rgba(15, 23, 42, .07) !important;
 }
-html:not([data-theme="dark"]) .challenge-lb-table thead th {
-    background: #dfe8ce !important;
-    color: #14532d !important;
-    border-bottom-color: #bdce9f !important;
+.challenge-lb-table thead th {
+    background: var(--sm-soft-bg) !important;
+    color: var(--sm-accent-ink) !important;
+    border-bottom-color: var(--sm-border) !important;
 }
-html:not([data-theme="dark"]) .challenge-lb-table tbody td {
+.challenge-lb-table tbody td {
+    color: var(--sm-ink) !important;
+    border-bottom-color: var(--sm-border) !important;
+}
+.challenge-lb-table tbody tr:hover {
+    background: var(--sm-soft-bg) !important;
+}
+
+/* ── زیباسازی پس‌زمینهٔ تم روشن: بوم سفید/نقره‌ای تمیز به‌جای سبز سنگین ── */
+html[data-theme="light"] body,
+html[data-theme="light"] .app,
+html[data-theme="light"] .main-content,
+html[data-theme="light"] #learn-section,
+html[data-theme="light"] .duo-learn,
+html[data-theme="light"] #proofs-section {
+    background-color: #f8fafc !important;
+}
+html[data-theme="light"] .duo-goal,
+html[data-theme="light"] .learn-panel,
+html[data-theme="light"] .ps-theorem-card,
+html[data-theme="light"] .ps-workspace,
+html[data-theme="light"] .ps-studio {
+    background: #ffffff !important;
+    border: 1.5px solid #e2e8f0 !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .05) !important;
     color: #0f172a !important;
-    border-bottom-color: #dde5cd !important;
 }
-html:not([data-theme="dark"]) .challenge-lb-table tbody tr:hover {
-    background: #e9f0dc !important;
+html[data-theme="light"] .duo-goal:hover,
+html[data-theme="light"] .ps-theorem-card:hover {
+    border-color: var(--sm-accent, #16a34a) !important;
+    transform: translateY(-1px);
+}
+html[data-theme="light"] .app .sidebar {
+    background: #ffffff !important;
+    border-inline-end: 1.5px solid #e2e8f0 !important;
+    box-shadow: -4px 0 20px rgba(15, 23, 42, .04) !important;
+}
+html[data-theme="light"] .top-bar {
+    background: rgba(255, 255, 255, .94) !important;
+    backdrop-filter: blur(12px);
+    border-bottom: 1.5px solid #e2e8f0 !important;
 }
 .challenge-lb-wrap { max-width: 1080px; margin-inline: auto; }
 
@@ -910,31 +981,27 @@ html:not([data-theme="dark"]) .pred-accuracy-note__stats span {
     color: #0f172a !important;
     border-color: #e2c77d !important;
 }
-html:not([data-theme="dark"]) .prediction-module .card,
-html:not([data-theme="dark"]) .prediction-module .evidence-item,
-html:not([data-theme="dark"]) .prediction-module .pred-card {
-    background: #f3f6ea !important;
-    color: #0f172a !important;
-    border: 1.5px solid #c2d1aa !important;
+.prediction-module .card,
+.prediction-module .evidence-item,
+.prediction-module .pred-card {
+    background: var(--sm-surface) !important;
+    color: var(--sm-ink) !important;
+    border: 1.5px solid var(--sm-border) !important;
 }
 
-/* و) حالت معلم در ماشین حساب هوشمند — کرمی-زیتونی متمایز (نه سفید زننده) */
-html:not([data-theme="dark"]) .tt-panel {
-    background: linear-gradient(180deg, #edf2e0 0%, #e4ecd3 100%) !important;
-    color: #0f172a !important;
-    border: 2px solid #65a30d !important;
-    box-shadow: 0 10px 24px rgba(21, 128, 61, .10) !important;
+/* و) حالت معلم در ماشین حساب هوشمند — هماهنگ با پالت فعال */
+.tt-panel {
+    background: var(--sm-surface) !important;
+    color: var(--sm-ink) !important;
+    border: 2px solid var(--palette-15, var(--sm-border)) !important;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, .08) !important;
 }
-html:not([data-theme="dark"]) .tt-panel .sv-tutor,
-html:not([data-theme="dark"]) .tt-panel .tt-lesson,
-html:not([data-theme="dark"]) .tt-panel .tt-unit {
-    background: #f6f9ee !important;
-    color: #0f172a !important;
-    border-color: #c5d4aa !important;
-}
-html[data-theme="dark"] .tt-panel {
-    background: linear-gradient(180deg, #1b2838 0%, #16202e 100%) !important;
-    border: 2px solid #4ade80 !important;
+.tt-panel .sv-tutor,
+.tt-panel .tt-lesson,
+.tt-panel .tt-unit {
+    background: var(--sm-surface-2) !important;
+    color: var(--sm-ink) !important;
+    border-color: var(--sm-border) !important;
 }
 
 /* ز) مسیر یادگیری (Duolingo) — پس‌زمینه کاملاً مات در مودال + حذف پرش لود + ترتیب لایهٔ درست */
@@ -943,6 +1010,8 @@ html[data-theme="dark"] .tt-panel {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     animation: none !important;
+    background: var(--sm-surface) !important;
+    color: var(--sm-ink) !important;
 }
 .duo-checkbar {
     z-index: 9520 !important;
@@ -964,14 +1033,6 @@ html[data-theme="dark"] .tt-panel {
 }
 .fx-xp-popup {
     z-index: 9700 !important;
-}
-html:not([data-theme="dark"]) .duo-player {
-    background: #f3f6ea !important;
-    color: #0f172a !important;
-}
-html[data-theme="dark"] .duo-player {
-    background: #0f172a !important;
-    color: #f8fafc !important;
 }
 .duo-path, .duo-unit, .duo-node, .duo-node__orb {
     animation: none !important;
@@ -1019,6 +1080,9 @@ body[data-active-page="game"] .chat-layout {
     width: calc(100% - 32px) !important;
     border-radius: 20px !important;
     overflow: hidden !important;
+    background: var(--sm-surface) !important;
+    color: var(--sm-ink) !important;
+    border: 1.5px solid var(--sm-border) !important;
 }
 body[data-active-page="game"] .chat-sidebar,
 body[data-active-page="game"] .chat-main {
@@ -1038,46 +1102,41 @@ body[data-active-page="game"] .chat-empty-state {
     min-height: 0 !important;
     overflow-y: auto !important;
 }
-html:not([data-theme="dark"]) body[data-active-page="game"] .chat-layout {
-    background: #f3f6ea !important;
-    color: #0f172a !important;
-    border: 1.5px solid #bdce9f !important;
+body[data-active-page="game"] .chat-sidebar {
+    background: var(--sm-soft-bg) !important;
+    border-inline-end: 1.5px solid var(--sm-border) !important;
 }
-html:not([data-theme="dark"]) body[data-active-page="game"] .chat-sidebar {
-    background: #e8efda !important;
-    border-inline-end: 1.5px solid #c5d4aa !important;
+body[data-active-page="game"] .chat-main {
+    background: var(--sm-surface) !important;
 }
-html:not([data-theme="dark"]) body[data-active-page="game"] .chat-main {
-    background: #f7f9f1 !important;
+body[data-active-page="game"] .chat-main__toolbar {
+    background: var(--sm-surface-2) !important;
+    border-bottom: 1.5px solid var(--sm-border) !important;
 }
-html:not([data-theme="dark"]) body[data-active-page="game"] .chat-main__toolbar {
-    background: #eef3e3 !important;
-    border-bottom: 1.5px solid #c5d4aa !important;
-}
-html:not([data-theme="dark"]) body[data-active-page="game"] .chat-composer {
-    background: #eef3e3 !important;
-    border-top: 1.5px solid #c5d4aa !important;
+body[data-active-page="game"] .chat-composer {
+    background: var(--sm-surface-2) !important;
+    border-top: 1.5px solid var(--sm-border) !important;
 }
 
 /* ط) بازی کن و سریع شو — کارت‌های منظم و خوانا */
-html:not([data-theme="dark"]) .gg-card,
-html:not([data-theme="dark"]) .gg-stage,
-html:not([data-theme="dark"]) .gg-hud {
-    background: #f3f6ea !important;
-    color: #0f172a !important;
-    border: 1.5px solid #bdce9f !important;
+.gg-card,
+.gg-stage,
+.gg-hud {
+    background: var(--sm-surface) !important;
+    color: var(--sm-ink) !important;
+    border: 1.5px solid var(--sm-border) !important;
     box-shadow: 0 8px 20px rgba(15, 23, 42, .08) !important;
 }
-html:not([data-theme="dark"]) .gg-card:hover {
-    border-color: #65a30d !important;
+.gg-card:hover {
+    border-color: var(--palette-15, var(--sm-accent)) !important;
     transform: translateY(-2px);
 }
 
 /* ک) آزمایشگاه کشف شهودی و دست‌ورزی اثبات‌ها (.pd-lab) + بازی معادلات (.sp-row) */
 .pd-lab {
-    background: var(--duo-surface, #f3f6ea);
-    color: var(--duo-text, #0f172a);
-    border: 2px solid #7ab648;
+    background: var(--sm-surface);
+    color: var(--sm-ink);
+    border: 2px solid var(--palette-15, var(--sm-border));
     border-radius: 20px;
     padding: 16px;
     margin-bottom: 18px;
@@ -1085,29 +1144,23 @@ html:not([data-theme="dark"]) .gg-card:hover {
     gap: 12px;
     box-shadow: 0 10px 24px rgba(15, 23, 42, .08);
 }
-html[data-theme="dark"] .pd-lab {
-    background: #1e293b;
-    color: #f8fafc;
-    border-color: #4ade80;
-}
 .pd-badge {
     display: inline-block;
     font-size: 11.5px;
     font-weight: 800;
     padding: 3px 10px;
     border-radius: 999px;
-    background: rgba(22, 163, 74, .16);
-    color: #15803d;
+    background: var(--sm-soft-bg);
+    color: var(--sm-accent-ink);
     margin-bottom: 4px;
 }
-html[data-theme="dark"] .pd-badge { color: #86efac; }
 .pd-lab h3 { margin: 2px 0 4px; font-size: 17px; font-weight: 900; }
 .pd-lab p, .pd-desc { margin: 0; font-size: 13px; line-height: 1.65; opacity: .9; }
 .pd-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
 .pd-tab {
-    border: 1.5px solid rgba(15, 23, 42, .16);
-    background: rgba(255, 255, 255, .7);
-    color: inherit;
+    border: 1.5px solid var(--sm-border);
+    background: var(--sm-surface-2);
+    color: var(--sm-ink);
     border-radius: 12px;
     padding: 7px 12px;
     font: inherit;
@@ -1115,8 +1168,11 @@ html[data-theme="dark"] .pd-badge { color: #86efac; }
     font-weight: 800;
     cursor: pointer;
 }
-html[data-theme="dark"] .pd-tab { background: #0f172a; border-color: rgba(255, 255, 255, .18); }
-.pd-tab.is-active { background: #16a34a; border-color: #16a34a; color: #fff; }
+.pd-tab.is-active {
+    background: var(--sm-accent, var(--palette-deep, #16a34a));
+    border-color: var(--palette-navy, var(--sm-accent, #16a34a));
+    color: #fff;
+}
 .pd-controls {
     display: flex;
     gap: 14px;
@@ -1133,7 +1189,8 @@ html[data-theme="dark"] .pd-tab { background: #0f172a; border-color: rgba(255, 2
 .pd-readout {
     padding: 8px 12px;
     border-radius: 10px;
-    background: rgba(22, 163, 74, .10);
+    background: var(--sm-soft-bg);
+    color: var(--sm-ink);
     font-size: 13px;
     font-weight: 700;
 }
@@ -1191,88 +1248,70 @@ html[data-theme="dark"] .pd-tab { background: #0f172a; border-color: rgba(255, 2
     overflow-y: hidden;
 }
 
-/* م) یکدست‌سازی رنگ‌بندی کرمی و کنتراست بالا برای کل ماژول‌های اثبات، کاوشگر و کنترل‌ها */
-html:not([data-theme="dark"]) .ml-box,
-html:not([data-theme="dark"]) .ml-head,
-html:not([data-theme="dark"]) .ml-narr,
-html:not([data-theme="dark"]) .ml-lessonbox,
-html:not([data-theme="dark"]) .ml-explore,
-html:not([data-theme="dark"]) .ml-check,
-html:not([data-theme="dark"]) .ml-modal__card,
-html:not([data-theme="dark"]) .px-order,
-html:not([data-theme="dark"]) .px-why,
-html:not([data-theme="dark"]) .proof-panel,
-html:not([data-theme="dark"]) .proof-step,
-html:not([data-theme="dark"]) .proof-sliders,
-html:not([data-theme="dark"]) .step-description {
-    background: #f3f6ea !important;
-    color: #0f172a !important;
-    border: 1.5px solid #bdce9f !important;
+/* م) یکدست‌سازی رنگ‌بندی و کنتراست بالا برای کل ماژول‌های اثبات، کاوشگر و کنترل‌ها با ۱۲ پالت */
+.ml-box,
+.ml-head,
+.ml-narr,
+.ml-lessonbox,
+.ml-explore,
+.ml-check,
+.ml-modal__card,
+.px-order,
+.px-why,
+.proof-panel,
+.proof-step,
+.proof-sliders,
+.step-description {
+    background: var(--sm-surface) !important;
+    color: var(--sm-ink) !important;
+    border: 1.5px solid var(--sm-border) !important;
     border-radius: 16px !important;
     box-shadow: 0 6px 18px rgba(15, 23, 42, .06) !important;
 }
-html:not([data-theme="dark"]) .ml-strategy,
-html:not([data-theme="dark"]) .ml-strategy--proof,
-html:not([data-theme="dark"]) .ml-explore__row,
-html:not([data-theme="dark"]) .px-order__slot,
-html:not([data-theme="dark"]) .px-order__item,
-html:not([data-theme="dark"]) .px-why__item,
-html:not([data-theme="dark"]) .px-why__opt {
-    background: #fafcf5 !important;
-    color: #0f172a !important;
-    border: 1.5px solid #c5d4aa !important;
+.ml-strategy,
+.ml-strategy--proof,
+.ml-explore__row,
+.px-order__slot,
+.px-order__item,
+.px-why__item,
+.px-why__opt {
+    background: var(--sm-surface-2) !important;
+    color: var(--sm-ink) !important;
+    border: 1.5px solid var(--sm-border) !important;
 }
-html:not([data-theme="dark"]) .ml-btn:not(.ml-btn--primary),
-html:not([data-theme="dark"]) .ml-btn--ghost,
-html:not([data-theme="dark"]) .ml-lessonbox__more {
-    background: #e7eed8 !important;
-    color: #14532d !important;
-    border: 1.5px solid #a7be83 !important;
+.ml-btn:not(.ml-btn--primary),
+.ml-btn--ghost,
+.ml-lessonbox__more {
+    background: var(--sm-soft-bg) !important;
+    color: var(--sm-accent-ink) !important;
+    border: 1.5px solid var(--sm-border) !important;
     font-weight: 800 !important;
 }
-html:not([data-theme="dark"]) .ml-btn:not(.ml-btn--primary):hover,
-html:not([data-theme="dark"]) .px-why__opt:hover {
-    background: #dce8c6 !important;
-    border-color: #65a30d !important;
+.ml-btn:not(.ml-btn--primary):hover,
+.px-why__opt:hover {
+    background: color-mix(in srgb, var(--palette-15, #7ab648) 20%, var(--sm-surface-2)) !important;
+    border-color: var(--palette-15, var(--sm-border)) !important;
 }
-html:not([data-theme="dark"]) .ml-btn--primary {
-    background: linear-gradient(135deg, #16a34a, #15803d) !important;
+.ml-btn--primary {
+    background: var(--gradient-btn, linear-gradient(135deg, #16a34a, #15803d)) !important;
     color: #ffffff !important;
     border: none !important;
     font-weight: 800 !important;
 }
-html:not([data-theme="dark"]) .ml-chip,
-html:not([data-theme="dark"]) .px-order__num {
-    background: #dfe8ce !important;
-    color: #14532d !important;
-    border: 1px solid #b5c994 !important;
+.ml-chip,
+.px-order__num {
+    background: var(--sm-soft-bg) !important;
+    color: var(--sm-accent-ink) !important;
+    border: 1px solid var(--sm-border) !important;
 }
-html:not([data-theme="dark"]) .ml-narr__h,
-html:not([data-theme="dark"]) .ml-narr__t,
-html:not([data-theme="dark"]) .ml-head__title,
-html:not([data-theme="dark"]) .ml-head__desc,
-html:not([data-theme="dark"]) .px-order__head,
-html:not([data-theme="dark"]) .px-why__head,
-html:not([data-theme="dark"]) .px-why__q {
-    color: #0f172a !important;
-}
-
-html[data-theme="dark"] .ml-box,
-html[data-theme="dark"] .ml-narr,
-html[data-theme="dark"] .ml-explore,
-html[data-theme="dark"] .ml-check,
-html[data-theme="dark"] .px-order,
-html[data-theme="dark"] .px-why {
-    background: #1e293b !important;
-    color: #f8fafc !important;
-    border-color: rgba(148, 163, 184, .28) !important;
-}
-html[data-theme="dark"] .px-order__slot,
-html[data-theme="dark"] .px-order__item,
-html[data-theme="dark"] .px-why__opt {
-    background: #0f172a !important;
-    color: #f8fafc !important;
-    border-color: rgba(148, 163, 184, .25) !important;
+.ml-narr__h,
+.ml-narr__t,
+.ml-head__title,
+.ml-head__desc,
+.px-order__head,
+.px-why__head,
+.px-why__q {
+    color: var(--sm-ink) !important;
 }
 
 /* ن) ظاهر و تحلیل دقیق نتایج آزمون + نشانگر درگ دستیار زندهٔ جمنای */
@@ -1439,34 +1478,35 @@ html[data-theme="dark"] .quiz-tb-box { background: rgba(255, 255, 255, .06); }
     }
 }
 
-/* ع) یکدست‌سازی ظاهر ماشین حساب هوشمند مطالب (.smart-ask و .solver-chapter) */
-html:not([data-theme="dark"]) .smart-ask,
-html:not([data-theme="dark"]) .solver-chapter {
-    background: #f3f6ea !important;
-    color: #0f172a !important;
-    border: 1.5px solid #bdce9f !important;
+/* ع) یکدست‌سازی ظاهر ماشین حساب هوشمند مطالب (.smart-ask و .solver-chapter) با ۱۲ پالت */
+.smart-ask,
+.solver-chapter {
+    background: var(--sm-surface) !important;
+    color: var(--sm-ink) !important;
+    border: 1.5px solid var(--sm-border) !important;
     border-radius: 20px !important;
     padding: 16px 18px !important;
     box-shadow: 0 8px 22px rgba(15, 23, 42, .07) !important;
 }
-html:not([data-theme="dark"]) .solver-chapter__title,
-html:not([data-theme="dark"]) .smart-ask__title {
-    color: #14532d !important;
+.solver-chapter__title,
+.smart-ask__title {
+    color: var(--sm-accent-ink) !important;
     font-weight: 900 !important;
 }
-html:not([data-theme="dark"]) .solver-chapter__meta,
-html:not([data-theme="dark"]) .smart-ask__sub {
-    color: #334155 !important;
+.solver-chapter__meta,
+.smart-ask__sub {
+    color: var(--sm-muted) !important;
     opacity: 1 !important;
 }
-html:not([data-theme="dark"]) .solver-chapter .solver-card {
-    background: #fafcf5 !important;
-    border: 1.5px solid #c5d4aa !important;
+.solver-chapter .solver-card {
+    background: var(--sm-surface-2) !important;
+    color: var(--sm-ink) !important;
+    border: 1.5px solid var(--sm-border) !important;
     height: 100% !important;
     box-shadow: 0 4px 12px rgba(15, 23, 42, .04) !important;
 }
-html:not([data-theme="dark"]) .solver-chapter .solver-card:hover {
-    border-color: #65a30d !important;
+.solver-chapter .solver-card:hover {
+    border-color: var(--palette-15, var(--sm-border)) !important;
     transform: translateY(-2px);
 }
 .solver-chapter__grid {
@@ -1475,68 +1515,42 @@ html:not([data-theme="dark"]) .solver-chapter .solver-card:hover {
     gap: 12px !important;
     align-items: stretch !important;
 }
-html[data-theme="dark"] .smart-ask,
-html[data-theme="dark"] .solver-chapter {
-    background: #1e293b !important;
-    color: #f8fafc !important;
-    border-color: rgba(148, 163, 184, .28) !important;
-    border-radius: 20px !important;
-    padding: 16px 18px !important;
-}
-html[data-theme="dark"] .solver-chapter .solver-card {
-    background: #0f172a !important;
-    border-color: rgba(148, 163, 184, .25) !important;
-    height: 100% !important;
-}
 
 /* ف) محافظت سراسری کنتراست متن در کل برنامه (جلوگیری از متن هم‌رنگ پس‌زمینه) */
-html:not([data-theme="dark"]) :is(
+:is(
     .sv-tutor__out, .sv-tutor__card, .sv-tutor__body, .aie-body, .aie-frame,
     .tt-panel, .tt-panel-box, .ml-box, .ml-narr, .ml-lessonbox, .ml-modal__card,
     .quiz-question-card, .quiz-result-item, .quiz-summary, .exam-teacher__card,
     .prediction-module .card, .duo-complete__card, .pd-lab, .pt-panel, .adm-card
 ) {
-    color: #0f172a !important;
+    color: var(--sm-ink) !important;
 }
-html:not([data-theme="dark"]) :is(
+:is(
     .sv-tutor__out, .sv-tutor__card, .sv-tutor__body, .aie-body,
     .exam-teacher__card, .ml-lessonbox__body, .quiz-result-item, .pt-panel
-) :where(p, div, span, li, strong, b, em, small, td, th, label, h1, h2, h3, h4, h5, h6):not(.katex *):not([class*="btn"]):not(.tt-btn):not(.ml-btn--primary) {
-    color: #0f172a !important;
+) :where(p, div, span, li, strong, b, em, small, td, th, label, h1, h2, h3, h4, h5, h6):not(.katex *):not([class*="btn"]):not(.tt-btn):not(.ml-btn--primary):not(.pt-prio):not(.pt-ai-badge):not(.pt-dur-badge):not(.pt-sep-note) {
+    color: var(--sm-ink) !important;
 }
-html:not([data-theme="dark"]) .sv-tutor__out,
-html:not([data-theme="dark"]) .sv-tutor__card,
-html:not([data-theme="dark"]) .exam-teacher__card {
-    background: #f6f9ee !important;
-    border: 1.5px solid #c5d4aa !important;
-}
-html[data-theme="dark"] :is(
-    .sv-tutor__out, .sv-tutor__card, .sv-tutor__body, .aie-body,
-    .exam-teacher__card, .ml-lessonbox__body
-) {
-    background: #0f172a !important;
-    color: #f8fafc !important;
-    border-color: rgba(148, 163, 184, .28) !important;
-}
-html[data-theme="dark"] :is(
-    .sv-tutor__out, .sv-tutor__card, .sv-tutor__body, .aie-body, .exam-teacher__card
-) :where(p, div, span, li, strong, b, em, small):not(.katex *):not([class*="btn"]) {
-    color: #f8fafc !important;
+.sv-tutor__out,
+.sv-tutor__card,
+.exam-teacher__card {
+    background: var(--sm-surface-2) !important;
+    border: 1.5px solid var(--sm-border) !important;
 }
 
 /* ═══ بریفینگ زنده و عملیاتی مربی هوشمند + کارت‌های پیشنهاد AI ═══ */
-html:not([data-theme="dark"]) .aie-card,
-html:not([data-theme="dark"]) .ai-suggest {
-    background: #f5f7ec !important;
-    border: 2px solid #c3d4a7 !important;
+.aie-card,
+.ai-suggest {
+    background: var(--sm-surface) !important;
+    border: 2px solid var(--sm-border) !important;
     border-radius: 22px !important;
     padding: 18px 20px !important;
-    color: #0f172a !important;
+    color: var(--sm-ink) !important;
     box-shadow: 0 10px 28px rgba(15, 23, 42, .08) !important;
 }
-html:not([data-theme="dark"]) .ai-suggest__hint,
-html:not([data-theme="dark"]) .aie-card .aie-sub {
-    color: #475569 !important;
+.ai-suggest__hint,
+.aie-card .aie-sub {
+    color: var(--sm-muted) !important;
     font-weight: 700 !important;
 }
 .ai-suggest__grid {
@@ -1544,20 +1558,20 @@ html:not([data-theme="dark"]) .aie-card .aie-sub {
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important;
     gap: 10px !important;
 }
-html:not([data-theme="dark"]) .aie-card .aie-brief-item,
-html:not([data-theme="dark"]) .ai-suggest__card {
-    background: #ffffff !important;
-    border: 1.5px solid #d5e2bd !important;
+.aie-card .aie-brief-item,
+.ai-suggest__card {
+    background: var(--sm-surface-2) !important;
+    border: 1.5px solid var(--sm-border) !important;
     border-radius: 14px !important;
     box-shadow: 0 2px 8px rgba(15, 23, 42, .04) !important;
-    color: #0f172a !important;
+    color: var(--sm-ink) !important;
 }
-html:not([data-theme="dark"]) .ai-suggest__copy b,
-html:not([data-theme="dark"]) .ai-suggest__copy small {
-    color: #0f172a !important;
+.ai-suggest__copy b,
+.ai-suggest__copy small {
+    color: var(--sm-ink) !important;
 }
-html:not([data-theme="dark"]) .aie-card .aie-greet {
-    color: #14532d !important;
+.aie-card .aie-greet {
+    color: var(--sm-accent-ink) !important;
     font-weight: 800 !important;
     font-size: 15px !important;
 }
@@ -1567,7 +1581,7 @@ html:not([data-theme="dark"]) .aie-card .aie-greet {
     gap: 8px;
     margin-top: 14px;
     padding-top: 12px;
-    border-top: 1px solid rgba(148, 163, 184, .22);
+    border-top: 1px solid var(--sm-border);
     align-items: center;
 }
 .aie-stat-pill {
@@ -1578,9 +1592,9 @@ html:not([data-theme="dark"]) .aie-card .aie-greet {
     border-radius: 999px;
     font-size: 12.5px;
     font-weight: 700;
-    background: #e9f1da;
-    border: 1px solid #bfd1a0;
-    color: #14532d;
+    background: var(--sm-soft-bg);
+    border: 1px solid var(--sm-border);
+    color: var(--sm-accent-ink);
 }
 .aie-stat-pill--warn {
     background: #fef3c7;
@@ -1618,9 +1632,9 @@ html[data-theme="dark"] .aie-stat-pill {
 }
 .aie-act-btn--primary:hover { filter: brightness(1.05); background: linear-gradient(135deg, #22c55e, #16a34a); }
 .aie-act-btn--ghost {
-    background: #e7eed8 !important;
-    border: 1.5px solid #b8cb99 !important;
-    color: #14532d !important;
+    background: var(--sm-soft-bg) !important;
+    border: 1.5px solid var(--sm-border) !important;
+    color: var(--sm-accent-ink) !important;
 }
 html[data-theme="dark"] .aie-act-btn:not(.aie-act-btn--primary) {
     background: #1e293b !important;
@@ -1743,25 +1757,18 @@ html[data-theme="dark"] #chat-input::placeholder {
 }
 
 /* ═══ زیباسازی کارت واحدهای مسیر یادگیری دوئولینگو ═══ */
-html:not([data-theme="dark"]) .duo-unit {
-    background: #f5f7ec !important;
-    border: 2px solid #c3d4a7 !important;
+.duo-unit {
+    background: var(--sm-surface) !important;
+    border: 2px solid var(--sm-border) !important;
     border-radius: 24px !important;
     padding: 0 0 22px !important;
     overflow: hidden !important;
     box-shadow: 0 10px 26px rgba(15, 23, 42, .08) !important;
 }
-html[data-theme="dark"] .duo-unit {
-    background: #1e293b !important;
-    border: 2px solid rgba(148, 163, 184, .28) !important;
-    border-radius: 24px !important;
-    padding: 0 0 22px !important;
-    overflow: hidden !important;
-}
 .duo-unit--start {
     animation: none !important;
-    border-color: #22c55e !important;
-    box-shadow: 0 12px 30px rgba(22, 163, 74, .16) !important;
+    border-color: var(--palette-15, #22c55e) !important;
+    box-shadow: 0 12px 30px color-mix(in srgb, var(--palette-15, #22c55e) 22%, transparent) !important;
 }
 .duo-unit-banner {
     border-radius: 0 !important;
@@ -1769,8 +1776,8 @@ html[data-theme="dark"] .duo-unit {
     padding: 16px 20px !important;
 }
 .duo-unit--start .duo-unit-banner {
-    background: linear-gradient(135deg, #2f855a, #15803d) !important;
-    border-bottom: 4px solid #14532d !important;
+    background: var(--gradient-btn, linear-gradient(135deg, #2f855a, #15803d)) !important;
+    border-bottom: 4px solid var(--palette-navy, #14532d) !important;
 }
 .duo-path {
     padding: 36px 16px 8px !important;
@@ -1901,10 +1908,10 @@ html:not([data-theme="dark"]) .ch-level__q-row input {
     font-weight: 900 !important;
     opacity: 1 !important;
 }
-html:not([data-theme="dark"]) .ch-level__add {
-    background: #eef6df !important;
-    border: 1.5px dashed #7ab648 !important;
-    color: #14532d !important;
+.ch-level__add {
+    background: var(--sm-soft-bg) !important;
+    border: 1.5px dashed var(--palette-15, var(--sm-border)) !important;
+    color: var(--sm-accent-ink) !important;
     border-radius: 12px !important;
     padding: 9px 14px !important;
     font-weight: 800 !important;
@@ -1987,6 +1994,41 @@ html[data-theme="dark"] {
     background: var(--sm-soft-bg) !important;
 }
 
+/* ── زیباسازی پس‌زمینهٔ تم روشن: بوم سفید/نقره‌ای تمیز به‌جای سبز سنگین ── */
+html[data-theme="light"] body,
+html[data-theme="light"] .app,
+html[data-theme="light"] .main-content,
+html[data-theme="light"] #learn-section,
+html[data-theme="light"] .duo-learn,
+html[data-theme="light"] #proofs-section {
+    background-color: #f8fafc !important;
+}
+html[data-theme="light"] .duo-goal,
+html[data-theme="light"] .learn-panel,
+html[data-theme="light"] .ps-theorem-card,
+html[data-theme="light"] .ps-workspace,
+html[data-theme="light"] .ps-studio {
+    background: #ffffff !important;
+    border: 1.5px solid #e2e8f0 !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .05) !important;
+    color: #0f172a !important;
+}
+html[data-theme="light"] .duo-goal:hover,
+html[data-theme="light"] .ps-theorem-card:hover {
+    border-color: var(--sm-accent, #16a34a) !important;
+    transform: translateY(-1px);
+}
+html[data-theme="light"] .app .sidebar {
+    background: #ffffff !important;
+    border-inline-end: 1.5px solid #e2e8f0 !important;
+    box-shadow: -4px 0 20px rgba(15, 23, 42, .04) !important;
+}
+html[data-theme="light"] .top-bar {
+    background: rgba(255, 255, 255, .94) !important;
+    backdrop-filter: blur(12px);
+    border-bottom: 1.5px solid #e2e8f0 !important;
+}
+
 /* صفحهٔ آزمون: کارت سؤال، راهنما، دکمه‌ها و گزینه‌ها هماهنگ با همهٔ تم‌ها */
 #quiz-question-box,
 .quiz-question-box {
@@ -2033,6 +2075,41 @@ html[data-theme="dark"] {
 .exam-teacher__btn:hover {
     background: var(--sm-soft-bg) !important;
 }
+
+/* ── زیباسازی پس‌زمینهٔ تم روشن: بوم سفید/نقره‌ای تمیز به‌جای سبز سنگین ── */
+html[data-theme="light"] body,
+html[data-theme="light"] .app,
+html[data-theme="light"] .main-content,
+html[data-theme="light"] #learn-section,
+html[data-theme="light"] .duo-learn,
+html[data-theme="light"] #proofs-section {
+    background-color: #f8fafc !important;
+}
+html[data-theme="light"] .duo-goal,
+html[data-theme="light"] .learn-panel,
+html[data-theme="light"] .ps-theorem-card,
+html[data-theme="light"] .ps-workspace,
+html[data-theme="light"] .ps-studio {
+    background: #ffffff !important;
+    border: 1.5px solid #e2e8f0 !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .05) !important;
+    color: #0f172a !important;
+}
+html[data-theme="light"] .duo-goal:hover,
+html[data-theme="light"] .ps-theorem-card:hover {
+    border-color: var(--sm-accent, #16a34a) !important;
+    transform: translateY(-1px);
+}
+html[data-theme="light"] .app .sidebar {
+    background: #ffffff !important;
+    border-inline-end: 1.5px solid #e2e8f0 !important;
+    box-shadow: -4px 0 20px rgba(15, 23, 42, .04) !important;
+}
+html[data-theme="light"] .top-bar {
+    background: rgba(255, 255, 255, .94) !important;
+    backdrop-filter: blur(12px);
+    border-bottom: 1.5px solid #e2e8f0 !important;
+}
 .quiz-option-btn {
     background: var(--sm-surface-2) !important;
     border: 1.5px solid var(--sm-border) !important;
@@ -2045,6 +2122,41 @@ html[data-theme="dark"] {
 .quiz-option-btn:hover:not(:disabled) {
     border-color: var(--palette-15, #7ab648) !important;
     background: var(--sm-soft-bg) !important;
+}
+
+/* ── زیباسازی پس‌زمینهٔ تم روشن: بوم سفید/نقره‌ای تمیز به‌جای سبز سنگین ── */
+html[data-theme="light"] body,
+html[data-theme="light"] .app,
+html[data-theme="light"] .main-content,
+html[data-theme="light"] #learn-section,
+html[data-theme="light"] .duo-learn,
+html[data-theme="light"] #proofs-section {
+    background-color: #f8fafc !important;
+}
+html[data-theme="light"] .duo-goal,
+html[data-theme="light"] .learn-panel,
+html[data-theme="light"] .ps-theorem-card,
+html[data-theme="light"] .ps-workspace,
+html[data-theme="light"] .ps-studio {
+    background: #ffffff !important;
+    border: 1.5px solid #e2e8f0 !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .05) !important;
+    color: #0f172a !important;
+}
+html[data-theme="light"] .duo-goal:hover,
+html[data-theme="light"] .ps-theorem-card:hover {
+    border-color: var(--sm-accent, #16a34a) !important;
+    transform: translateY(-1px);
+}
+html[data-theme="light"] .app .sidebar {
+    background: #ffffff !important;
+    border-inline-end: 1.5px solid #e2e8f0 !important;
+    box-shadow: -4px 0 20px rgba(15, 23, 42, .04) !important;
+}
+html[data-theme="light"] .top-bar {
+    background: rgba(255, 255, 255, .94) !important;
+    backdrop-filter: blur(12px);
+    border-bottom: 1.5px solid #e2e8f0 !important;
 }
 .quiz-option-btn.quiz-option-selected {
     background: color-mix(in srgb, var(--palette-15, #7ab648) 22%, var(--sm-surface-2)) !important;
@@ -2141,6 +2253,41 @@ html[data-theme="dark"] .quiz-sb--err { color: #fca5a5 !important; }
     background: var(--sm-soft-bg) !important;
 }
 
+/* ── زیباسازی پس‌زمینهٔ تم روشن: بوم سفید/نقره‌ای تمیز به‌جای سبز سنگین ── */
+html[data-theme="light"] body,
+html[data-theme="light"] .app,
+html[data-theme="light"] .main-content,
+html[data-theme="light"] #learn-section,
+html[data-theme="light"] .duo-learn,
+html[data-theme="light"] #proofs-section {
+    background-color: #f8fafc !important;
+}
+html[data-theme="light"] .duo-goal,
+html[data-theme="light"] .learn-panel,
+html[data-theme="light"] .ps-theorem-card,
+html[data-theme="light"] .ps-workspace,
+html[data-theme="light"] .ps-studio {
+    background: #ffffff !important;
+    border: 1.5px solid #e2e8f0 !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .05) !important;
+    color: #0f172a !important;
+}
+html[data-theme="light"] .duo-goal:hover,
+html[data-theme="light"] .ps-theorem-card:hover {
+    border-color: var(--sm-accent, #16a34a) !important;
+    transform: translateY(-1px);
+}
+html[data-theme="light"] .app .sidebar {
+    background: #ffffff !important;
+    border-inline-end: 1.5px solid #e2e8f0 !important;
+    box-shadow: -4px 0 20px rgba(15, 23, 42, .04) !important;
+}
+html[data-theme="light"] .top-bar {
+    background: rgba(255, 255, 255, .94) !important;
+    backdrop-filter: blur(12px);
+    border-bottom: 1.5px solid #e2e8f0 !important;
+}
+
 /* ── پنل سلامت اتصالات و ترمیم سریع ادمین (Multi-theme) ── */
 .adm-health-card {
     border: 1.5px solid var(--sm-border) !important;
@@ -2162,6 +2309,30 @@ html[data-theme="dark"] .quiz-sb--err { color: #fca5a5 !important; }
     flex-wrap: wrap;
     margin-bottom: 12px;
 }
+.adm-health-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.adm-health-banner {
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: .86rem;
+    font-weight: 800;
+    margin-bottom: 12px;
+}
+.adm-health-banner.is-alert {
+    background: rgba(239, 68, 68, .14);
+    border: 1.5px solid rgba(239, 68, 68, .55);
+    color: #991b1b;
+}
+.adm-health-banner.is-warn {
+    background: rgba(245, 158, 11, .14);
+    border: 1.5px solid rgba(245, 158, 11, .55);
+    color: #92400e;
+}
+html[data-theme="dark"] .adm-health-banner.is-alert { color: #fecaca; }
+html[data-theme="dark"] .adm-health-banner.is-warn { color: #fde68a; }
 .adm-health-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -2258,16 +2429,23 @@ html[data-theme="dark"] .quiz-sb--err { color: #fca5a5 !important; }
     border-radius: 10px !important;
     margin: 8px 0 10px !important;
     font-weight: 800 !important;
+    opacity: 1 !important;
 }
 .zone-label--promo {
-    color: var(--sm-accent-ink) !important;
+    color: #14532d !important;
     background: var(--sm-soft-bg) !important;
     border: 1px solid var(--sm-border) !important;
 }
 .zone-label--demo {
-    color: #dc2626 !important;
+    color: #991b1b !important;
     background: rgba(239, 68, 68, .12) !important;
     border: 1px solid rgba(239, 68, 68, .35) !important;
+}
+html[data-theme="dark"] .zone-label--promo {
+    color: #86efac !important;
+}
+html[data-theme="dark"] .zone-label--demo {
+    color: #fca5a5 !important;
 }
 .zone-label::after {
     opacity: .35 !important;

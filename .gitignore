@@ -4,12 +4,11 @@ __pycache__/
 *.py[cod]
 
 # Databases
-data/*.db
-data/*.db-shm
-data/*.db-wal
-desktop/*.db
-desktop/*.db-shm
-desktop/*.db-wal
+*.db
+*.db-shm
+*.db-wal
+data/*.db*
+desktop/*.db*
 
 # Runtime
 data/*.lock
@@ -34,6 +33,7 @@ Thumbs.db
 math-app.env
 *.env
 *.bak.*
+*.bak[0-9]*
 .venv/
 .codex-backup-*/
 
@@ -42,6 +42,12 @@ desktop/.sync_secret.key
 
 # راند ۲۱: کلید گاوصندوق رمزهای پنل ادمین (هرگز commit نشود)
 data/secret.key
+data/ai_keys.key
+
+# User uploads and task attachments/submissions
+uploads/
+data/task_attachments/
+data/task_submissions/
 
 # AI provider credentials (راند ۱۱ — OpenRouter)
 data/chat_config.json

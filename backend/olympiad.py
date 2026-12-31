@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import secrets
 from datetime import datetime
 
@@ -287,7 +288,6 @@ def _user_progress(user_id: int) -> list[dict]:
 # ═══ انتخاب و جابجایی سؤال — همان رویهٔ exam_service ═══
 
 def _clean_option_text(opt: str) -> str:
-    import re
     s = str(opt or "")
     return re.sub(
         r"^\s*(?:الف|[بجد])\s*\)\s*[\u200e\u200f\u202a-\u202e\u2066-\u2069\u00a0]?\s*", "", s).strip()

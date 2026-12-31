@@ -42,6 +42,7 @@
                     { left: '$', right: '$', display: false },
                 ],
                 throwOnError: false,
+                output: 'html',
             });
         } catch (e) { /* بی‌خیال — فرمول خام می‌ماند */ }
     }

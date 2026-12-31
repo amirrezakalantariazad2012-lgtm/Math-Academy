@@ -212,10 +212,12 @@ def build_tutor_context(user_id: int, lesson_id: str | None = None,
         grade, name, is_sampad = "", "", False
         try:
             from backend.user_state import get_user_profile
+            from backend.username_rules import safe_prompt_name
             prof = get_user_profile(user_id) or {}
             grade = str(prof.get("grade") or "")
             is_sampad = bool(prof.get("is_sampad"))
-            name = _norm_ws(re.sub(r"<[^>]*>?|[$\\{}<>`]", "", str(prof.get("fullname") or "")))[:40] or None
+            _sname = safe_prompt_name(prof.get("fullname"), default="")
+            name = _sname or None
         except Exception:
             pass
 

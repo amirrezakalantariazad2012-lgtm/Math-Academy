@@ -64,6 +64,15 @@
             .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    function fmtMath(s) {
+        const raw = String(s == null ? '' : s);
+        if (!raw) return '';
+        if (window.QuizMath && typeof window.QuizMath.formatText === 'function') {
+            try { return window.QuizMath.formatText(raw); } catch (_) { /* fallback */ }
+        }
+        return esc(raw);
+    }
+
     async function fetchProofs(grade) {
         if (_cache[grade]) return _cache[grade];
         try {
@@ -113,7 +122,7 @@
             const diffLabel = { hard: 'سخت', medium: 'متوسط', easy: 'ساده' };
             list.innerHTML = proofs.map(p => `
                 <button type="button" class="pf-challenge__card" data-id="${esc(p.id)}">
-                    <span class="pf-challenge__title">${esc(p.title)}</span>
+                    <span class="pf-challenge__title">${fmtMath(p.title)}</span>
                     <span class="pf-challenge__meta">${esc(typeof faNum === 'function' ? faNum(p.stepsCount || '?') : String(p.stepsCount || '?'))} گام · ${esc(diffLabel[p.difficulty] || p.difficulty || '')}${p._offline ? ' · آفلاین' : ''}</span>
                 </button>`).join('');
             list.querySelectorAll('.pf-challenge__card').forEach(card => {
@@ -179,14 +188,14 @@
         const pct = state.progress || 0;
         play.innerHTML = `
             <div class="pf-challenge__board">
-                <h4>${esc(state.title || proofMeta.title)}</h4>
-                <p class="pf-challenge__given"><b>داده:</b> ${esc(state.given || '')}</p>
-                <p class="pf-challenge__goal"><b>خواسته:</b> ${esc(state.goal || '')}</p>
+                <h4>${fmtMath(state.title || proofMeta.title)}</h4>
+                <p class="pf-challenge__given"><b>داده:</b> ${fmtMath(state.given || '')}</p>
+                <p class="pf-challenge__goal"><b>خواسته:</b> ${fmtMath(state.goal || '')}</p>
                 <div class="pf-challenge__bar"><span style="width:${pct}%"></span></div>
                 <p class="pf-challenge__progress">گام ${typeof faNum === 'function' ? faNum(state.currentStep + 1) : (state.currentStep + 1)} از ${typeof faNum === 'function' ? faNum(state.totalSteps) : state.totalSteps}</p>
                 <ol class="pf-challenge__done">
-                    ${state.currentStep > 0 ? `<li>${esc(state.currentStatement || '')}
-                        ${state.currentReason ? `<span class="pf-challenge__why">— ${esc(state.currentReason)}</span>` : ''}</li>` : ''}
+                    ${state.currentStep > 0 ? `<li>${fmtMath(state.currentStatement || '')}
+                        ${state.currentReason ? `<span class="pf-challenge__why">— ${fmtMath(state.currentReason)}</span>` : ''}</li>` : ''}
                 </ol>
                 <div class="pf-challenge__choices">
                     <p class="pf-challenge__ask">حالا مرحلهٔ بعدی کدام است؟ انتخاب کن:</p>
@@ -224,7 +233,7 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'pf-challenge__opt';
-            btn.textContent = choice.text;
+            btn.innerHTML = fmtMath(choice.text);
             btn.addEventListener('click', () => pick(btn, choice, state));
             optsBox.appendChild(btn);
         });
@@ -275,7 +284,7 @@
                 btn.classList.add('pf-challenge__opt--wrong');
                 fb.hidden = false;
                 fb.className = 'pf-challenge__feedback pf-challenge__feedback--err';
-                fb.textContent = `💡 ${out.hint || 'این گام درست نیست.'}`;
+                fb.innerHTML = `💡 ${fmtMath(out.hint || 'این گام درست نیست.')}`;
                 /* راند ۴۰: راهنمای مرحله‌ای — moreHints از سرور (تا حالا دور ریخته می‌شد) */
                 const more = Array.isArray(out.moreHints) ? out.moreHints : [];
                 if (more.length) {
@@ -288,7 +297,7 @@
                         if (st._hintCursor >= more.length) return;
                         const h = document.createElement('div');
                         h.className = 'pf-challenge__feedback';
-                        h.textContent = `💡 ${more[st._hintCursor]}`;
+                        h.innerHTML = `💡 ${fmtMath(more[st._hintCursor])}`;
                         fb.parentNode.insertBefore(h, fb.nextSibling);
                         st._hintCursor++;
                         if (st._hintCursor >= more.length) moreBtn.remove();
@@ -327,12 +336,12 @@
         play.innerHTML = `
             <div class="pf-challenge__board pf-challenge__board--done">
                 <h4>🎉 اثبات کامل شد!</h4>
-                <p><b>${esc(st.title || '')}</b></p>
+                <p><b>${fmtMath(st.title || '')}</b></p>
                 <ol class="pf-challenge__full">
                     ${steps.map(s => `
                         <li>
-                            <div class="pf-challenge__full-step">${esc(s.statement)}</div>
-                            ${s.reason ? `<div class="pf-challenge__full-why">دلیل: ${esc(s.reason)}</div>` : ''}
+                            <div class="pf-challenge__full-step">${fmtMath(s.statement)}</div>
+                            ${s.reason ? `<div class="pf-challenge__full-why">دلیل: ${fmtMath(s.reason)}</div>` : ''}
                         </li>`).join('')}
                 </ol>
                 <button type="button" class="pf-challenge__close proof-action-btn">بستن</button>

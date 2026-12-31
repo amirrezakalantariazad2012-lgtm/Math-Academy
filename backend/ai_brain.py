@@ -7,7 +7,9 @@ backend/ai_brain.py — حافظه و مغز واحد هوش مصنوعی برا
 from __future__ import annotations
 
 import logging
+import re
 from backend.database import get_db
+from backend.username_rules import safe_prompt_name
 
 logger = logging.getLogger("app.ai_brain")
 
@@ -29,9 +31,8 @@ def build_unified_ai_context(user_id: int | None, page_hint: str = "") -> str:
             ).fetchone()
             if u:
                 ud = dict(u) if not isinstance(u, dict) else u
-                import re as _re
-                _raw_name = str(ud.get('fullname') or ud.get('username') or '')
-                _clean_name = _re.sub(r'<[^>]*>?|[$\\{}<>`]', '', _raw_name).strip()[:40] or 'دانش‌آموز'
+                _raw_name = ud.get('fullname') or ud.get('username') or ''
+                _clean_name = safe_prompt_name(_raw_name, default='دانش‌آموز')
                 parts.append(
                     f"دانش‌آموز: {_clean_name} | "
                     f"پایه: {ud.get('grade') or '8'} | "

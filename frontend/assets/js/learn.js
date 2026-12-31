@@ -217,9 +217,9 @@
                         <span class="duo-goal__icon">🎯</span>
                         <span class="duo-goal__meta"><span>هدف روزانه</span><span class="duo-goal__val" id="ls-goalval">—</span></span>
                     </button>
-                    <button type="button" class="duo-goal" id="learn-freeze-btn" title="با جواهر، استریک را فریز کن">
+                    <button type="button" class="duo-goal" id="learn-freeze-btn" title="فریز استریک چیست؟ اگر یک روز تمرین نکنید، به‌صورت خودکار یک فریز مصرف می‌شود تا زنجیرهٔ روزانهٔ شما صفر نشود. با جواهر می‌توانید فریز استریک بخرید و ذخیره کنید.">
                         <span class="duo-goal__icon">❄️</span>
-                        <span class="duo-goal__meta"><span>فریز استریک</span><span class="duo-goal__val" id="ls-freezes">—</span></span>
+                        <span class="duo-goal__meta"><span>فریز استریک <small style="opacity:.7;font-weight:600">(محافظ ۱ روزه)</small></span><span class="duo-goal__val" id="ls-freezes">—</span></span>
                     </button>
                     <button type="button" class="duo-goal" id="learn-review-btn" title="جلسهٔ مرور شخصی‌سازی‌شده: اشتباه‌های قدیمی + مهارت‌های ضعیف + مباحث کهنه">
                         <span class="duo-goal__icon">🔁</span>
@@ -2287,40 +2287,48 @@
     function celebrate(r) {
         /* راند ۴۳: snapshot پلیر — اگر کاربر وسط درخواست پلیر را بسته باشد
            (player=null)، دیگر TypeError نمی‌گیرد و mirror progressEntry هم اجرا می‌شود */
+        const data = r || {};
         const cfgKind = (player && player.cfg) ? player.cfg.kind : 'lesson';
+        const streakVal = (data.streak && typeof data.streak === 'object') ? data.streak.count : (typeof data.streak === 'number' ? data.streak : null);
         showComplete({
             success: true,
-            xpAward: r.xpAward || 0,
-            accuracy: r.accuracy || 0,
-            stars: r.stars || (r.passed ? 3 : 2),
-            passed: r.passed,
-            gems: r.gemsAward || 0,
-            streak: r.streak ? r.streak.count : null,
+            xpAward: data.xpAward ?? data.xp_award ?? 0,
+            accuracy: data.accuracy || 0,
+            stars: data.stars || (data.passed ? 3 : 2),
+            passed: data.passed,
+            gems: data.gemsAward || 0,
+            streak: streakVal,
             kind: cfgKind,
-            nextLessonId: r.nextLessonId,
-            message: r.message || '',
+            nextLessonId: data.nextLessonId,
+            message: data.message || '',
         });
         if (window.fx) fx.confetti(1800);
         // راند ۴۰: آینه‌کردن دلتای پیشرفت سرور در blob کلاینت —
         // با PUT بعدیِ کلاینت، تکمیلِ همین‌جا نوشته‌شده پاک نمی‌شود (رفع race)
         try {
-            if (r.progressEntry && typeof patchUserState === 'function') patchUserState(r.progressEntry);
+            if (data.progressEntry && typeof patchUserState === 'function') patchUserState(data.progressEntry);
+        } catch (e) { /* best-effort */ }
+        try {
+            if (typeof data.xp === 'number' && typeof getCurrentUser === 'function' && typeof setCurrentUser === 'function') {
+                const u = getCurrentUser();
+                if (u) setCurrentUser({ ...u, xp: data.xp });
+            }
         } catch (e) { /* best-effort */ }
         try { loadQuests(); loadSummary(); } catch (e) { /* best-effort */ }
         // راند ۴۰: صداهای رویدادهای مهم (سیستم صوتی یکپارچه)
         try {
             if (window.SoundFX) {
-                if (r.passed === true) SoundFX.unlock();          // آزمون فصل قبول → واحد بعدی باز شد
-                else if (r.passed === false) SoundFX.reveal();    // نزدیک بودی
-                if (r.levelUp) SoundFX.levelup();
-                if (r.streakIncreased) SoundFX.streak();
-                if (r.gemsAward) SoundFX.coin();
+                if (data.passed === true) SoundFX.unlock();          // آزمون فصل قبول → واحد بعدی باز شد
+                else if (data.passed === false) SoundFX.reveal();    // نزدیک بودی
+                if (data.levelUp) SoundFX.levelup();
+                if (data.streakIncreased) SoundFX.streak();
+                if (data.gemsAward) SoundFX.coin();
             }
         } catch (e) { /* best-effort */ }
         // سری ۲: جشن سطح‌بالا رفتن و استریک
         try {
-            if (window.fx && r.levelUp) fx.levelUpBurst(r.levelInfo && r.levelInfo.title ? ('ارتقا به «' + r.levelInfo.title + '»') : null);
-            if (window.fx && r.streak && r.streak.count && r.streakIncreased) fx.streakFire(r.streak.count);
+            if (window.fx && data.levelUp) fx.levelUpBurst(data.levelInfo && data.levelInfo.title ? ('ارتقا به «' + data.levelInfo.title + '»') : null);
+            if (window.fx && streakVal && data.streakIncreased) fx.streakFire(streakVal);
         } catch (e) { /* best-effort */ }
         try { window.dispatchEvent(new CustomEvent('hud:refresh')); } catch (e) {}
         // تازه‌سازی مسیر فعال (کتاب درسی یا مطالب اضافی)

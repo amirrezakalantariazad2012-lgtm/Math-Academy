@@ -341,15 +341,20 @@
         const headTitle = outages
             ? `🚨 ${faNum(outages)} قطعی فعال شناسایی شد`
             : (degraded ? `⚠️ ${faNum(degraded)} سرویس ناپایدار است` : '🩺 وضعیت اتصالات و سلامت سرویس‌ها');
+        const bannerHtml = outages
+            ? `<div class="adm-health-banner is-alert">🚨 هشدار قطعی: ${faNum(outages)} سرویس در حال حاضر پاسخگو نیست. برای بازیابی سریع دکمهٔ «تست و ترمیم سریع» را بزنید.</div>`
+            : (degraded ? `<div class="adm-health-banner is-warn">⚠️ ${faNum(degraded)} سرویس وضعیت ناپایدار دارد.</div>` : '');
         const incidents = Array.isArray(health.incidents) ? health.incidents.slice(0, 6) : [];
         return `
             <div class="adm-section adm-health-card${headCls}" id="adm-health-card">
                 <div class="adm-health-head">
                     <div class="adm-section-title" style="margin:0">${headTitle}</div>
                     <div class="adm-health-actions">
+                        <button type="button" class="adm-btn" id="adm-health-refresh">🔄 بررسی مجدد</button>
                         <button type="button" class="adm-btn adm-btn--primary" id="adm-health-repair">🛠️ تست و ترمیم سریع</button>
                     </div>
                 </div>
+                ${bannerHtml}
                 <div class="adm-health-grid">
                     ${health.services.map(s => `
                         <div class="adm-health-item is-${esc(s.status || 'unknown')}">
@@ -378,6 +383,60 @@
                     </div>
                 ` : ''}
             </div>`;
+    }
+
+    function bindHealthActions(content, onlineNow) {
+        const slot = $('#adm-health-slot', content);
+        if (!slot) return;
+        const updateSlot = (snap) => {
+            if (!snap) return;
+            slot.innerHTML = renderHealthPanel(snap);
+            const liveEl = $('#adm-live-txt');
+            if (liveEl) {
+                const out = snap.active_outages ? ` · 🔴 ${faNum(snap.active_outages)} قطعی` : '';
+                liveEl.textContent = `${faNum(onlineNow)} کاربر آنلاین${out}`;
+            }
+            bindHealthActions(content, onlineNow);
+        };
+        const repBtn = $('#adm-health-repair', slot);
+        if (repBtn && !repBtn.dataset.bound) {
+            repBtn.dataset.bound = '1';
+            repBtn.addEventListener('click', async () => {
+                repBtn.disabled = true;
+                repBtn.textContent = '⏳ در حال تست و ترمیم…';
+                try {
+                    const res = await api('/api/admin/panel/health/repair', { method: 'POST', body: '{}' });
+                    if (res && res.snapshot) updateSlot(res.snapshot);
+                    if (res && res.all_ok) {
+                        toast(res.repaired ? 'قطعی شناسایی و ترمیم شد ✅' : 'همه سرویس‌ها سالم و متصل‌اند ✅');
+                    } else {
+                        const bad = (res && res.results || []).find(r => !r.ok);
+                        toast((bad && bad.message) || 'برخی سرویس‌ها هنوز قطع هستند', true);
+                    }
+                } catch (err) {
+                    toast(err.message || 'خطا در اجرای ترمیم', true);
+                    repBtn.disabled = false;
+                    repBtn.textContent = '🛠️ تست و ترمیم سریع';
+                }
+            });
+        }
+        const refBtn = $('#adm-health-refresh', slot);
+        if (refBtn && !refBtn.dataset.bound) {
+            refBtn.dataset.bound = '1';
+            refBtn.addEventListener('click', async () => {
+                refBtn.disabled = true;
+                refBtn.textContent = '⏳ در حال بررسی…';
+                try {
+                    const snap = await api('/api/admin/panel/health?live=1');
+                    updateSlot(snap);
+                    toast('وضعیت سرویس‌ها بروزرسانی شد ✅');
+                } catch (err) {
+                    toast(err.message || 'خطا در دریافت وضعیت سلامت', true);
+                    refBtn.disabled = false;
+                    refBtn.textContent = '🔄 بررسی مجدد';
+                }
+            });
+        }
     }
 
     /* ─── داشبورد ──────────────────────────────────────────── */
@@ -450,34 +509,7 @@
                     <div class="adm-tl-list">${feedBlock(feed.items || [])}</div>
                 </div>`;
             $$('[data-quick-tab]', content).forEach(b => b.addEventListener('click', () => setTab(b.dataset.quickTab)));
-            content.addEventListener('click', async (ev) => {
-                const repBtn = ev.target && ev.target.closest('#adm-health-repair');
-                if (!repBtn) return;
-                repBtn.disabled = true;
-                repBtn.textContent = '⏳ در حال تست و ترمیم…';
-                try {
-                    const res = await api('/api/admin/panel/health/repair', { method: 'POST', body: '{}' });
-                    const slot = $('#adm-health-slot', content);
-                    if (slot && res && res.snapshot) {
-                        slot.innerHTML = renderHealthPanel(res.snapshot);
-                    }
-                    const liveEl = $('#adm-live-txt');
-                    if (liveEl && res && res.snapshot) {
-                        const out = res.snapshot.active_outages ? ` · 🔴 ${faNum(res.snapshot.active_outages)} قطعی` : '';
-                        liveEl.textContent = `${faNum(ov.online_now)} کاربر آنلاین${out}`;
-                    }
-                    if (res && res.all_ok) {
-                        toast(res.repaired ? 'قطعی شناسایی و ترمیم شد ✅' : 'همه سرویس‌ها سالم و متصل‌اند ✅');
-                    } else {
-                        const bad = (res && res.results || []).find(r => !r.ok);
-                        toast((bad && bad.message) || 'برخی سرویس‌ها هنوز قطع هستند', true);
-                    }
-                } catch (err) {
-                    toast(err.message || 'خطا در اجرای ترمیم', true);
-                    const b2 = $('#adm-health-repair', content);
-                    if (b2) { b2.disabled = false; b2.textContent = '🛠️ تست و ترمیم سریع'; }
-                }
-            });
+            bindHealthActions(content, ov.online_now);
         } catch (e) {
             if (!tabIsCurrent(seq)) return;
             content.innerHTML = errBlock(e);

@@ -345,7 +345,8 @@ function initSmartSolverInteractions() {
         const isAdmin = !!(user && user.username === 'admin');
         /* راند ۲۴: مبحث‌های سمپاد فقط برای دانش‌آموز سمپاد (ادمین همه را می‌بیند) */
         const isSampad = !!(user && (user.is_sampad === true || user.is_sampad === 1 || String(user.is_sampad) === 'true'));
-        return topics.filter(t => isAdmin
+        const list = Array.isArray(topics) ? topics : [];
+        return list.filter(t => isAdmin
             || (!t.grades || t.grades.includes(g)) && (!t.sampad || isSampad || isAdmin));
     }
 
@@ -1152,6 +1153,7 @@ function initSmartSolverInteractions() {
                         { left: '$$', right: '$$', display: true },
                         { left: '$', right: '$', display: false },
                     ],
+                    output: 'html',
                     throwOnError: false,
                 });
             } catch (_) { }

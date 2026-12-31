@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify, request
@@ -339,15 +340,44 @@ def _fallback_personal_plan(goal: str, grade: str, total_minutes: int) -> list[d
     ]
 
 
+def _extract_json_array(raw_text: str) -> list | None:
+    """استخراج تمیز آرایه JSON حتی اگر دور آن markdown یا متن اضافه باشد."""
+    if not raw_text:
+        return None
+    txt = str(raw_text).strip()
+    m = re.search(r"```(?:json)?\s*(\[[\s\S]*?\])\s*```", txt, re.IGNORECASE)
+    if m:
+        try:
+            obj = json.loads(m.group(1))
+            if isinstance(obj, list):
+                return obj
+        except json.JSONDecodeError:
+            pass
+    # تلاش برای یافتن طولانی‌ترین آرایهٔ معتبر بین [ و ]
+    decoder = json.JSONDecoder()
+    for i, ch in enumerate(txt):
+        if ch == "[":
+            try:
+                obj, _ = decoder.raw_decode(txt[i:])
+                if isinstance(obj, list):
+                    return obj
+            except json.JSONDecodeError:
+                continue
+    return None
+
+
 @personal_tasks_bp.route("/api/personal-tasks/ai-plan", methods=["POST"])
 def ai_generate_personal_plan():
     """پیشنهاد برنامهٔ تسک شخصی و زمان‌بندی پومودورو با کمک AI (با فالبک قطعی)."""
     data = request.json or {}
-    goal = str(data.get("goal") or "").strip()
+    goal = re.sub(r"[\x00-\x1f\x7f<>`]", " ", str(data.get("goal") or "")).strip()[:300]
     grade = str(data.get("grade") or "8").strip()
     if grade not in ("7", "8", "9"):
         grade = "8"
-    total_minutes = max(15, min(240, int(data.get("total_minutes") or 60)))
+    try:
+        total_minutes = max(15, min(240, int(data.get("total_minutes") or 60)))
+    except (TypeError, ValueError):
+        total_minutes = 60
 
     if not goal:
         return jsonify({"success": False, "error": "لطفاً هدف یا مبحث مورد نظر خود را بنویسید"}), 400
@@ -355,6 +385,12 @@ def ai_generate_personal_plan():
     try:
         from backend.chat_ai import _ai_chat
         from backend.ai_brain import build_unified_ai_context
+        from backend.persian_guard import (
+            enforce as enforce_persian,
+            extract_final_persian_answer,
+            looks_english,
+            looks_foreign_start,
+        )
         uid = _session_user_id()
         unified_ctx = build_unified_ai_context(uid, page_hint="برنامه‌ریز تسک شخصی") if uid else ""
         prompt = (
@@ -366,9 +402,13 @@ def ai_generate_personal_plan():
             "هر تسک دقیقاً این کلیدها را داشته باشد:\n"
             '[{"title":"...", "description":"...", "estimated_pomodoros":1, "focus_minutes":25, "priority":"high|normal|low"}]'
         )
+        sys_prompt = enforce_persian(
+            "تو مربی برنامه‌ریزی درسی و تکنیک پومودورو برای ریاضی متوسطه اول هستی. "
+            "تمام عنوان‌ها و توضیح‌ها باید به فارسی روان باشند. خروجی فقط JSON array باشد."
+        )
         raw, err, model_used = _ai_chat(
             [
-                {"role": "system", "content": "تو مربی برنامه‌ریزی درسی و تکنیک پومودورو برای ریاضی متوسطه اول هستی. خروجی فقط JSON array باشد."},
+                {"role": "system", "content": sys_prompt},
                 {"role": "user", "content": prompt},
             ],
             timeout=18,
@@ -376,44 +416,51 @@ def ai_generate_personal_plan():
             max_tokens=800,
         )
         if not err and raw:
-            txt = raw.strip()
-            if "```" in txt:
-                txt = txt.split("```")[1]
-                if txt.startswith("json"):
-                    txt = txt[4:]
-            start = txt.find("[")
-            end = txt.rfind("]")
-            if start >= 0 and end > start:
-                parsed = json.loads(txt[start : end + 1])
-                if isinstance(parsed, list) and parsed:
-                    tasks = []
-                    for item in parsed[:5]:
-                        if not isinstance(item, dict) or not item.get("title"):
-                            continue
-                        pr = str(item.get("priority") or "normal").strip()
-                        if pr not in ("high", "normal", "low"):
-                            pr = "normal"
-                        tasks.append({
-                            "title": str(item.get("title"))[:140],
-                            "description": str(item.get("description") or "")[:400],
-                            "estimated_pomodoros": max(1, min(6, int(item.get("estimated_pomodoros") or 1))),
-                            "focus_minutes": max(10, min(60, int(item.get("focus_minutes") or 25))),
-                            "priority": pr,
-                        })
-                    if tasks:
-                        try:
-                            from backend.ai_memory import remember
-                            if uid:
-                                remember(
-                                    int(uid), "insight",
-                                    "برنامه‌ریز هوشمند تسک‌ها را پیشنهاد داد: "
-                                    + "؛ ".join(t["title"][:60] for t in tasks[:3]),
-                                    context={"goal": goal, "grade": grade, "source": "planner"},
-                                    importance=2, actor="planner",
-                                )
-                        except Exception:
-                            pass
-                        return jsonify({"success": True, "source": "ai", "model": model_used, "tasks": tasks})
+            cleaned = extract_final_persian_answer(raw) or raw
+            parsed = _extract_json_array(cleaned)
+            if isinstance(parsed, list) and parsed:
+                tasks = []
+                for item in parsed[:5]:
+                    if not isinstance(item, dict) or not item.get("title"):
+                        continue
+                    title = str(item.get("title")).strip()[:140]
+                    desc = str(item.get("description") or "").strip()[:400]
+                    if looks_english(title) or looks_foreign_start(title):
+                        continue
+                    if desc and (looks_english(desc) or looks_foreign_start(desc)):
+                        desc = ""
+                    pr = str(item.get("priority") or "normal").strip()
+                    if pr not in ("high", "normal", "low"):
+                        pr = "normal"
+                    try:
+                        est = max(1, min(6, int(item.get("estimated_pomodoros") or 1)))
+                    except (TypeError, ValueError):
+                        est = 1
+                    try:
+                        fmin = max(10, min(60, int(item.get("focus_minutes") or 25)))
+                    except (TypeError, ValueError):
+                        fmin = 25
+                    tasks.append({
+                        "title": title,
+                        "description": desc,
+                        "estimated_pomodoros": est,
+                        "focus_minutes": fmin,
+                        "priority": pr,
+                    })
+                if tasks:
+                    try:
+                        from backend.ai_memory import remember
+                        if uid:
+                            remember(
+                                int(uid), "insight",
+                                "برنامه‌ریز هوشمند تسک‌ها را پیشنهاد داد: "
+                                + "؛ ".join(t["title"][:60] for t in tasks[:3]),
+                                context={"goal": goal, "grade": grade, "source": "planner"},
+                                importance=2, actor="planner",
+                            )
+                    except Exception:
+                        pass
+                    return jsonify({"success": True, "source": "ai", "model": model_used, "tasks": tasks})
     except Exception:
         logger.debug("Personal AI plan fell back to deterministic template", exc_info=True)
 

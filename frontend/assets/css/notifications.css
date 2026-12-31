@@ -32,17 +32,20 @@
 .notif-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 9380;
-    background: transparent;
+    z-index: 9990 !important;
+    background: rgba(15, 23, 42, 0.14);
     border: 0;
     padding: 0;
+}
+.notif-backdrop[hidden] {
+    display: none !important;
 }
 
 #notif-panel {
     position: fixed;
-    top: 72px; /* updated by JS to sit right under the top bar */
+    top: 72px; /* updated by JS to sit right under the bell/top bar */
     inset-inline-end: 18px;
-    z-index: 9390;
+    z-index: 9992 !important;
     width: min(420px, calc(100vw - 36px));
     max-height: min(70vh, 560px);
     overflow-y: auto;

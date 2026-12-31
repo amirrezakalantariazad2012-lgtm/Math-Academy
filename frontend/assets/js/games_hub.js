@@ -1034,6 +1034,11 @@ function shake(stage, power = 1) {
         b.onclick = () => { const m = sfx.toggleMute(); b.textContent = m ? '🔇' : '🔊'; };
     }
 
+    function bindHud(st) {
+        bindMuteBtn();
+        if (st) updateHud(st);
+    }
+
     /* ═══════════════ هاب ═══════════════ */
 
     /* راند ۳۳: آیا بازی برای پایهٔ کاربر مناسب است؟ (بدون grades یعنی همهٔ پایه‌ها) */
@@ -1350,7 +1355,7 @@ function shake(stage, power = 1) {
             later, cancelLater, every, setQuestion, answerOptions, buildOptions, ansText, isAns, closeGame, track,
             hudTemplate, stageTemplate, makeState, updateHud, updateAccuracy, startTimer, stopTimer, onAnswer,
             burst, floater, shake, flash, confetti,
-            sfx, bindMuteBtn, gameOver, bestOf, bestKey,
+            sfx, bindMuteBtn, bindHud, gameOver, bestOf, bestKey,
             states: () => activeStates.slice(), /* فقط برای تست خودکار: stateهای بازیِ فعال */
         },
     };

@@ -84,18 +84,22 @@ def award_xp(user_id, amount, update_streak: bool = True):
     uid = int(user_id) if user_id else 0
     if not uid or amount <= 0:
         conn = get_db()
-        row = conn.execute("SELECT xp FROM users WHERE id=%s", (uid,)).fetchone()
-        conn.close()
+        try:
+            row = conn.execute("SELECT xp FROM users WHERE id=%s", (uid,)).fetchone()
+        finally:
+            conn.close()
         return int(row["xp"] or 0) if row else 0
 
     conn = get_db()
-    conn.execute(
-        "UPDATE users SET xp = COALESCE(xp, 0) + %s WHERE id = %s",
-        (amount, uid),
-    )
-    conn.commit()
-    row = conn.execute("SELECT xp FROM users WHERE id=%s", (uid,)).fetchone()
-    conn.close()
+    try:
+        conn.execute(
+            "UPDATE users SET xp = COALESCE(xp, 0) + %s WHERE id = %s",
+            (amount, uid),
+        )
+        conn.commit()
+        row = conn.execute("SELECT xp FROM users WHERE id=%s", (uid,)).fetchone()
+    finally:
+        conn.close()
     new_xp = int(row["xp"] or 0) if row else 0
     _sync_score_profile(uid)
 
@@ -108,9 +112,11 @@ def award_xp(user_id, amount, update_streak: bool = True):
 
     if update_streak:
         try:
-            state = _load_state(uid)
-            register_activity_xp(state, amount)
-            _save_state(uid, state)
+            from backend.user_state import state_lock
+            with state_lock(uid):
+                state = _load_state(uid)
+                register_activity_xp(state, amount)
+                _save_state(uid, state)
         except Exception:
             pass
     return new_xp
@@ -119,8 +125,10 @@ def award_xp(user_id, amount, update_streak: bool = True):
 def get_level_info(user_id) -> dict:
     uid = int(user_id) if user_id else 0
     conn = get_db()
-    row = conn.execute("SELECT xp FROM users WHERE id=%s", (uid,)).fetchone()
-    conn.close()
+    try:
+        row = conn.execute("SELECT xp FROM users WHERE id=%s", (uid,)).fetchone()
+    finally:
+        conn.close()
     xp = int(row["xp"] or 0) if row else 0
     return level_for_xp(xp)
 

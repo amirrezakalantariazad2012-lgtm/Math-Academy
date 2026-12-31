@@ -74,6 +74,49 @@ def api_status():
     })
 
 
+def _user_is_sampad(user_id: int) -> bool:
+    if user_id <= 0:
+        return False
+    try:
+        from backend.user_state import user_is_sampad
+        return bool(user_is_sampad(user_id))
+    except Exception:
+        return False
+
+
+def _record_proof_completion(user_id: int, proof_id: str) -> dict:
+    """ثبت تکمیل اثبات و اعطای XP — همسان با /api/proofs/complete و بدون دوگانه‌شماری."""
+    if user_id <= 0 or not proof_id:
+        return {"first": False, "awarded": 0, "xp": None, "doneCount": 0}
+    try:
+        from datetime import datetime, timezone
+        from backend.user_state import get_user_state, save_user_state, state_lock
+        from backend.gamification import award_xp, register_activity_xp
+
+        proof_xp = 8
+        first = False
+        awarded = 0
+        done_count = 0
+        with state_lock(user_id):
+            state = get_user_state(user_id)
+            learning = state.get("learning") if isinstance(state.get("learning"), dict) else {}
+            done = learning.get("proofsDone") if isinstance(learning.get("proofsDone"), dict) else {}
+            first = proof_id not in done
+            if first:
+                done[proof_id] = datetime.now(timezone.utc).isoformat()
+                learning["proofsDone"] = done
+                state["learning"] = learning
+                register_activity_xp(state, proof_xp)
+                save_user_state(user_id, state)
+                awarded = proof_xp
+            done_count = len(done)
+        new_xp = award_xp(user_id, awarded, update_streak=False)
+        return {"first": first, "awarded": awarded, "xp": new_xp, "doneCount": done_count}
+    except Exception as exc:
+        logger.warning("proof completion award failed: %s", exc)
+        return {"first": False, "awarded": 0, "xp": None, "doneCount": 0}
+
+
 @solver_bp.route("/api/solver/proofs/<grade>", methods=["GET"])
 def api_proofs_list(grade):
     from backend.proof_engine import list_proofs
@@ -84,8 +127,25 @@ def api_proofs_list(grade):
             "ok": False,
             "error": "پایهٔ نامعتبر — فقط پایه‌های هفتم، هشتم و نهم اثبات دارند.",
         }), 403
-    proofs = list_proofs(g)
-    return jsonify({"ok": True, "grade": g, "proofs": proofs})
+    user_id = _session_user_id_or_zero()
+    is_sampad = _user_is_sampad(user_id)
+    proofs = list_proofs(g, is_sampad=is_sampad)
+    return jsonify({"ok": True, "grade": g, "isSampad": is_sampad, "proofs": proofs})
+
+
+@solver_bp.route("/api/solver/proof/<grade>/<proof_id>", methods=["GET"])
+def api_proof_detail(grade, proof_id):
+    from backend.proof_engine import get_proof_public
+    user_id = _session_user_id_or_zero()
+    is_sampad = _user_is_sampad(user_id)
+    try:
+        out = get_proof_public(grade, str(proof_id or ""), is_sampad=is_sampad)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 403
+    if not out.get("ok"):
+        code = 403 if out.get("sampadLocked") else 404
+        return jsonify(out), code
+    return jsonify(out), 200
 
 
 @solver_bp.route("/api/solver/content-map", methods=["GET"])
@@ -124,11 +184,15 @@ def api_proof_start():
     from backend.proof_engine import start_proof
     data = request.get_json(silent=True) or {}
     proof_id = str(data.get("proof_id") or "")
+    user_id = _session_user_id_or_zero()
+    is_sampad = _user_is_sampad(user_id)
     try:
-        out = start_proof(data.get("grade"), proof_id)
+        out = start_proof(data.get("grade"), proof_id, is_sampad=is_sampad)
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 403
-    return jsonify(out), (200 if out.get("ok") else 404)
+    if out.get("ok"):
+        return jsonify(out), 200
+    return jsonify(out), (403 if out.get("sampadLocked") else 404)
 
 
 @solver_bp.route("/api/solver/proof/step", methods=["POST"])
@@ -141,11 +205,49 @@ def api_proof_step():
         step_index = int(data.get("step_index") or 0)
     except (TypeError, ValueError):
         return jsonify({"ok": False, "error": "شمارهٔ گام نامعتبر است."}), 400
+    user_id = _session_user_id_or_zero()
+    is_sampad = _user_is_sampad(user_id)
     try:
-        out = check_step(data.get("grade"), proof_id, step_index, statement)
+        out = check_step(data.get("grade"), proof_id, step_index, statement, is_sampad=is_sampad)
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 403
-    return jsonify(out), (200 if out.get("ok") else 404)
+    if not out.get("ok"):
+        return jsonify(out), (403 if out.get("sampadLocked") else 404)
+    if out.get("finished") and user_id > 0:
+        out["completion"] = _record_proof_completion(user_id, proof_id)
+    return jsonify(out), 200
+
+
+@solver_bp.route("/api/solver/proof/complete", methods=["POST"])
+def api_proof_complete():
+    from backend.proof_engine import find_proof_any_grade, get_proof
+    from backend.grade_policy import normalize_grade
+
+    user_id = _session_user_id_or_zero()
+    if user_id <= 0:
+        return jsonify({"ok": False, "error": "برای ثبت پیشرفت و دریافت امتیاز وارد حساب شوید."}), 401
+    data = request.get_json(silent=True) or {}
+    proof_id = str(data.get("proof_id") or "").strip()[:64]
+    if not proof_id:
+        return jsonify({"ok": False, "error": "شناسهٔ اثبات الزامی است."}), 400
+
+    raw_grade = data.get("grade")
+    if raw_grade is not None and str(raw_grade).strip() != "":
+        g = normalize_grade(raw_grade)
+        proof = get_proof(g, proof_id) if g else None
+    else:
+        proof = find_proof_any_grade(proof_id)[1]
+    if not proof:
+        return jsonify({"ok": False, "error": "اثبات یافت نشد"}), 404
+    if proof.get("sampad") and not _user_is_sampad(user_id):
+        return jsonify({
+            "ok": False,
+            "sampadLocked": True,
+            "error": "این اثبات ویژهٔ دانش‌آموزان سمپاد است.",
+        }), 403
+
+    comp = _record_proof_completion(user_id, proof_id)
+    return jsonify({"ok": True, "success": True, **comp}), 200
 
 
 @solver_bp.route("/api/content/topic", methods=["GET"])

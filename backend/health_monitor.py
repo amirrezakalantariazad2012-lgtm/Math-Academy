@@ -160,17 +160,14 @@ def check_proxy() -> dict:
         return {"service": "ai_proxy", "ok": False, "repaired": False, "message": err}
 
 
-def check_ai_chat(*, try_repair: bool = False) -> dict:
+def _resolve_ai_key_and_cfg():
     from backend.ai_settings import (
         EMBEDDED_DEFAULT_KEY,
-        PROVIDERS,
         get_active_provider,
         get_provider_key,
         get_provider_model,
-        set_active_provider,
-        set_provider_model,
     )
-    from backend.chat_ai import get_chat_config, test_api_key
+    from backend.chat_ai import get_chat_config
 
     def _key_for(p_name: str) -> str:
         k = get_provider_key(p_name)
@@ -188,6 +185,69 @@ def check_ai_chat(*, try_repair: bool = False) -> dict:
     provider = cfg.get("provider") or get_active_provider()
     model = cfg.get("model") or get_provider_model(provider)
     key = cfg.get("api_key") or _key_for(provider)
+    return cfg, provider, model, key, _key_for
+
+
+def check_ai_chat_config() -> dict:
+    """Zero-token readiness check for AI chat configuration (no LLM API call)."""
+    try:
+        _cfg, provider, model, key, _key_for = _resolve_ai_key_and_cfg()
+        if not key:
+            record_error("ai_chat", "کلید API تنظیم نشده است", severity="degraded")
+            return {"service": "ai_chat", "ok": False, "repaired": False, "message": "کلید API تنظیم نشده است"}
+        detail = f"پیکربندی آماده ({provider} / {model})"
+        with _LOCK:
+            st = _SERVICES["ai_chat"]
+            # Preserve an active 'down' state from a recent live failure until deep/repair passes
+            if st["status"] in ("unknown", "ok"):
+                st["status"] = "ok"
+                st["detail"] = detail[:160]
+                st["last_ok_at"] = _now_iso()
+        return {"service": "ai_chat", "ok": True, "repaired": False, "message": detail}
+    except Exception as exc:
+        err = f"خطای پیکربندی AI: {exc}"
+        record_error("ai_chat", err, severity="degraded")
+        return {"service": "ai_chat", "ok": False, "repaired": False, "message": err}
+
+
+def check_tts(*, probe_live: bool = False) -> dict:
+    """Check TTS (edge_tts) readiness without wasting tokens."""
+    t0 = time.monotonic()
+    try:
+        import edge_tts  # noqa: F401
+        if probe_live:
+            import asyncio
+
+            async def _probe():
+                voices = await edge_tts.list_voices()
+                return any("fa-IR" in (v.get("Locale") or "") for v in (voices or []))
+
+            has_fa = asyncio.run(_probe())
+            ms = int((time.monotonic() - t0) * 1000)
+            if has_fa:
+                record_ok("tts", detail="Edge-TTS (fa-IR آماده)", latency_ms=ms)
+                return {"service": "tts", "ok": True, "repaired": False, "message": f"سرویس صوتی فارسی آماده است ({ms}ms)"}
+            record_error("tts", "صدای فارسی در Edge-TTS یافت نشد", severity="degraded")
+            return {"service": "tts", "ok": False, "repaired": False, "message": "صدای فارسی در Edge-TTS یافت نشد"}
+
+        ms = int((time.monotonic() - t0) * 1000)
+        record_ok("tts", detail="ماژول edge-tts آماده", latency_ms=ms)
+        return {"service": "tts", "ok": True, "repaired": False, "message": "ماژول تبدیل متن به صوت آماده است"}
+    except Exception as exc:
+        err = f"TTS در دسترس نیست ({exc})"
+        record_error("tts", err, severity="degraded")
+        return {"service": "tts", "ok": False, "repaired": False, "message": err}
+
+
+def check_ai_chat(*, try_repair: bool = False) -> dict:
+    from backend.ai_settings import (
+        PROVIDERS,
+        set_active_provider,
+        set_provider_model,
+    )
+    from backend.chat_ai import test_api_key
+
+    _cfg, provider, model, key, _key_for = _resolve_ai_key_and_cfg()
     if not key:
         record_error("ai_chat", "کلید API تنظیم نشده است")
         return {"service": "ai_chat", "ok": False, "repaired": False, "message": "کلید API تنظیم نشده است"}
@@ -234,6 +294,7 @@ def repair_all() -> dict:
         check_database(try_repair=True),
         check_proxy(),
         check_ai_chat(try_repair=True),
+        check_tts(probe_live=False),
     ]
     repaired_any = any(r.get("repaired") for r in results)
     all_ok = all(r.get("ok") for r in results)

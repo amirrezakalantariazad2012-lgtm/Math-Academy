@@ -29,6 +29,8 @@ HANDWRITTEN_BANK_FILES = [
     os.path.join(DATA_DIR, "questionbank", "extra_r52_p1.json"),
     os.path.join(DATA_DIR, "questionbank", "extra_r52_p2.json"),
     os.path.join(DATA_DIR, "questionbank", "extra_r52_p3.json"),
+    # راند ۶۱: بانک تخصصی هندسه و سمپاد (پایه‌های ۷، ۸ و ۹ — ۲۳۲ سؤال راستی‌آزمایی‌شده)
+    os.path.join(DATA_DIR, "questionbank", "extra_r61_geometry_sampad.json"),
 ]
 # همهٔ فایل‌های فعلی دست‌نویس‌اند؛ سؤال‌های قالبی فقط از question_gen.py می‌آیند (quality=1).
 QUESTION_JSON_FILES = HANDWRITTEN_BANK_FILES
@@ -168,56 +170,57 @@ def seed_questions(force: bool = False) -> int:
     stored_digest = _stored_questions_digest()
 
     conn = get_db()
-    count = conn.execute("SELECT COUNT(*) AS c FROM questions").fetchone()["c"]
-    if count > 0 and not force and stored_digest == digest:
-        conn.close()
-        return count
+    try:
+        count = conn.execute("SELECT COUNT(*) AS c FROM questions").fetchone()["c"]
+        if count > 0 and not force and stored_digest == digest:
+            return count
 
-    data = _load_question_data()
-    conn.execute("DELETE FROM questions")
-    conn.execute("DELETE FROM topics")
+        data = _load_question_data()
+        conn.execute("DELETE FROM questions")
+        conn.execute("DELETE FROM topics")
 
-    total = 0
-    insert_sql = (
-        "INSERT INTO questions("
-        "topic_id, number_in_topic, difficulty, text, options, correct, explanation, qtype, hint, quality) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
-    )
-    for topic in data.get("mabahith", []):
-        topic_id = topic["id"]
-        title = topic["onvan"]
-        conn.execute(
-            get_upsert_query(
-                conn,
-                "INSERT OR REPLACE INTO topics(id, title) VALUES (%s, %s)",
-                "INSERT INTO topics(id, title) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET title = excluded.title",
-            ),
-            (topic_id, title),
+        total = 0
+        insert_sql = (
+            "INSERT INTO questions("
+            "topic_id, number_in_topic, difficulty, text, options, correct, explanation, qtype, hint, quality) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
         )
-        params = []
-        for q in topic.get("soalat", []):
-            params.append(
-                (
-                    topic_id,
-                    q.get("shomareh"),
-                    q.get("sakhtgi", ""),
-                    q.get("matn", ""),
-                    json.dumps(q.get("gozineha", []), ensure_ascii=False),
-                    _normalize_letter(q.get("gozine_sahih", "")),
-                    q.get("pasaakh_tashrihi", ""),
-                    q.get("type", "") or "محاسباتی",
-                    q.get("hint", "") or "",
-                    # راند ۵۲: همهٔ فایل‌های «دست‌نویس» quality=2 می‌گیرند (ترجیح در انتخاب)؛
-                    # سؤال‌های تولیدیِ question_gen (قالبی) quality=1 می‌مانند.
-                    int(q.get("quality") or 2),
-                )
+        for topic in data.get("mabahith", []):
+            topic_id = topic["id"]
+            title = topic["onvan"]
+            conn.execute(
+                get_upsert_query(
+                    conn,
+                    "INSERT OR REPLACE INTO topics(id, title) VALUES (%s, %s)",
+                    "INSERT INTO topics(id, title) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET title = excluded.title",
+                ),
+                (topic_id, title),
             )
-            total += 1
-        if params:
-            conn.executemany(insert_sql, params)
+            params = []
+            for q in topic.get("soalat", []):
+                params.append(
+                    (
+                        topic_id,
+                        q.get("shomareh"),
+                        q.get("sakhtgi", ""),
+                        q.get("matn", ""),
+                        json.dumps(q.get("gozineha", []), ensure_ascii=False),
+                        _normalize_letter(q.get("gozine_sahih", "")),
+                        q.get("pasaakh_tashrihi", ""),
+                        q.get("type", "") or "محاسباتی",
+                        q.get("hint", "") or "",
+                        # راند ۵۲: همهٔ فایل‌های «دست‌نویس» quality=2 می‌گیرند (ترجیح در انتخاب)؛
+                        # سؤال‌های تولیدیِ question_gen (قالبی) quality=1 می‌مانند.
+                        int(q.get("quality") or 2),
+                    )
+                )
+                total += 1
+            if params:
+                conn.executemany(insert_sql, params)
 
-    conn.commit()
-    conn.close()
+        conn.commit()
+    finally:
+        conn.close()
     _save_questions_digest(digest)
     return total
 

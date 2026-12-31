@@ -45,12 +45,32 @@
     ];
 
     let quizTopicsCache = [];
+    let studioProofsCache = [];
     let searchIndex = [];
     let inputEl = null;
     let dropdownEl = null;
     let activeIdx = -1;
     let currentResults = [];
     let debounceTimer = null;
+
+    const GRADE_LABELS = { '7': 'پایه هفتم', '8': 'پایه هشتم', '9': 'پایه نهم' };
+    const GRADES_ALL = ['7', '8', '9'];
+
+    function activeUserGrade() {
+        try {
+            const st = (typeof getUserAppState === 'function') ? (getUserAppState() || {}) : {};
+            const v = String((st.learning && st.learning.grade) || (st.profile && st.profile.grade) || '');
+            return GRADES_ALL.includes(v) ? v : '8';
+        } catch (_) { return '8'; }
+    }
+
+    function canViewSampad() {
+        try {
+            const u = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+            if (!u) return false;
+            return u.username === 'admin' || u.role === 'admin' || u.is_sampad === true || u.is_sampad === 1 || String(u.is_sampad) === 'true';
+        } catch (_) { return false; }
+    }
 
     function normalizeFaSearch(text) {
         if (!text) return '';
@@ -224,6 +244,7 @@
         });
         if (item.kind === 'page') score += 6;
         if (item.kind === 'chapter') score += 4;
+        if (item.grade && String(item.grade) === activeUserGrade()) score += 12;
         /* بوست بازدید اخیر: همین مطلب را اخیراً باز کرده‌ای */
         try {
             const recent = JSON.parse(localStorage.getItem('gs_recent') || '[]');
@@ -241,8 +262,19 @@
         } catch (_) { /* ignore */ }
     }
 
+    function gradeChaptersMap() {
+        if (window.HOME_GRADES) return window.HOME_GRADES;
+        return {
+            '7': { title: 'پایه هفتم', chapters: window.GRADE7_CHAPTERS || [] },
+            '8': { title: 'پایه هشتم', chapters: window.GRADE8_CHAPTERS || [] },
+            '9': { title: 'پایه نهم', chapters: window.GRADE9_CHAPTERS || [] },
+        };
+    }
+
     function buildStaticIndex() {
         const items = [];
+        const gradesMap = gradeChaptersMap();
+        const allowSampad = canViewSampad();
 
         PANEL_PAGES.forEach(p => {
             items.push({
@@ -257,86 +289,152 @@
             });
         });
 
-        const chapters = (window.HOME_GRADES && typeof window.getHomeGrade === 'function')
-            ? (window.HOME_GRADES[window.getHomeGrade()] || window.HOME_GRADES['8']).chapters
-            : (window.GRADE8_CHAPTERS || []);
-        chapters.forEach(ch => {
-            items.push({
-                kind: 'chapter',
-                id: ch.num,
-                icon: ch.emoji,
-                title: `فصل ${ch.num}: ${ch.title}`,
-                subtitle: 'فهرست فصل‌های پایه هشتم',
-                group: 'فصل‌های درسی',
-                keywords: `فصل ${ch.num} ${ch.title}`,
-            });
-        });
+        GRADES_ALL.forEach(g => {
+            const gInfo = gradesMap[g] || {};
+            const gTitle = gInfo.title || GRADE_LABELS[g];
+            const chapters = Array.isArray(gInfo.chapters) ? gInfo.chapters : [];
 
-        const nav = window.CHAPTER_NAV || {};
-        Object.keys(nav).forEach(chKey => {
-            const chNum = Number(chKey);
-            const ch = chapters.find(c => c.num === chNum);
-            const chTitle = ch ? ch.title : `فصل ${chNum}`;
-            const block = nav[chKey] || {};
-
-            (block.proofs || []).forEach(p => {
+            chapters.forEach(ch => {
                 items.push({
-                    kind: 'proof',
-                    id: p.id,
-                    icon: '📐',
-                    title: p.label,
-                    subtitle: `${chTitle} · اثبات`,
+                    kind: 'chapter',
+                    id: ch.num,
+                    grade: g,
+                    icon: ch.emoji,
+                    title: `فصل ${ch.num}: ${ch.title}`,
+                    subtitle: `فهرست فصل‌های ${gTitle}`,
+                    group: 'فصل‌های درسی',
+                    keywords: `فصل ${ch.num} ${ch.title} ${gTitle}`,
+                });
+            });
+
+            const gNav = (window.GRADE_NAV && window.GRADE_NAV[g]) || (g === activeUserGrade() ? (window.CHAPTER_NAV || {}) : {});
+            Object.keys(gNav).forEach(chKey => {
+                const chNum = Number(chKey);
+                const ch = chapters.find(c => c.num === chNum);
+                const chTitle = ch ? ch.title : `فصل ${chNum}`;
+                const block = gNav[chKey] || {};
+
+                (block.proofs || []).forEach(p => {
+                    items.push({
+                        kind: 'proof',
+                        id: p.id,
+                        grade: g,
+                        icon: '📐',
+                        title: p.label,
+                        subtitle: `${gTitle} · ${chTitle} · اثبات`,
+                        group: 'اثبات‌ها',
+                        keywords: `${p.label} ${p.hint || ''} ${chTitle} ${gTitle}`,
+                    });
+                });
+                (block.solver || []).forEach(s => {
+                    items.push({
+                        kind: 'solver',
+                        id: s.id,
+                        grade: g,
+                        icon: '🧠',
+                        title: s.label,
+                        subtitle: `${gTitle} · ${chTitle} · حل هوشمند`,
+                        group: 'حل هوشمند',
+                        keywords: `${s.label} ${s.hint || ''} ${chTitle} ${gTitle}`,
+                    });
+                });
+                (block.quiz || []).forEach(q => {
+                    items.push({
+                        kind: 'quiz',
+                        id: q.id,
+                        grade: g,
+                        icon: '📝',
+                        title: q.label,
+                        subtitle: `${gTitle} · ${chTitle} · آزمون`,
+                        group: 'آزمون',
+                        keywords: `${q.label} ${chTitle} ${gTitle}`,
+                        guestLocked: true,
+                    });
+                });
+            });
+
+            // MathLabData.proofs across Grades 7-9
+            const mlList = (window.MathLabData && window.MathLabData.proofs && window.MathLabData.proofs[g]) || [];
+            mlList.forEach(mp => {
+                if (!mp || !mp.id) return;
+                if (mp.sampad && !allowSampad) return;
+                items.push({
+                    kind: 'mathlab_proof',
+                    id: mp.id,
+                    grade: g,
+                    icon: mp.icon || '📐',
+                    title: mp.title,
+                    subtitle: `${gTitle} · ${mp.chTitle ? mp.chTitle + ' · ' : ''}آزمایشگاه اثبات`,
                     group: 'اثبات‌ها',
-                    keywords: `${p.label} ${p.hint || ''} ${chTitle}`,
+                    keywords: `${mp.title} ${mp.desc || ''} ${mp.chTitle || ''} ${gTitle}`,
                 });
             });
-            (block.solver || []).forEach(s => {
-                items.push({
-                    kind: 'solver',
-                    id: s.id,
-                    icon: '🧠',
-                    title: s.label,
-                    subtitle: `${chTitle} · حل هوشمند`,
-                    group: 'حل هوشمند',
-                    keywords: `${s.label} ${s.hint || ''} ${chTitle}`,
-                });
-            });
-            (block.quiz || []).forEach(q => {
-                items.push({
-                    kind: 'quiz',
-                    id: q.id,
-                    icon: '📝',
-                    title: q.label,
-                    subtitle: `${chTitle} · آزمون`,
-                    group: 'آزمون',
-                    keywords: `${q.label} ${chTitle}`,
-                    guestLocked: true,
-                });
-            });
+
+            // MathExplore across Grades 7-9
+            if (window.MathExplore && typeof window.MathExplore.list === 'function') {
+                try {
+                    const exList = window.MathExplore.list(g) || [];
+                    exList.forEach(ex => {
+                        if (!ex || !ex.id) return;
+                        items.push({
+                            kind: 'explore',
+                            id: ex.id,
+                            grade: g,
+                            icon: ex.icon || '🔭',
+                            title: ex.title,
+                            subtitle: `${gTitle} · کاوشگر تعاملی`,
+                            group: 'اثبات‌ها',
+                            keywords: `${ex.title} ${ex.desc || ''} ${gTitle} فیثاغورس`,
+                        });
+                    });
+                } catch (_) { /* ignore */ }
+            }
         });
 
         PROOF_TOPICS.forEach(p => {
+            const gs = Array.isArray(p.grades) ? p.grades.map(x => GRADE_LABELS[x] || x).join('، ') : '';
             items.push({
                 kind: 'proof',
                 id: p.id,
+                grade: Array.isArray(p.grades) && p.grades.length === 1 ? String(p.grades[0]) : undefined,
                 icon: '📐',
                 title: p.title,
-                subtitle: 'اثبات تعاملی',
+                subtitle: gs ? `اثبات تعاملی (${gs})` : 'اثبات تعاملی',
                 group: 'اثبات‌ها',
-                keywords: p.keywords,
+                keywords: `${p.keywords} ${gs}`,
             });
         });
 
         SOLVER_TOPICS.forEach(s => {
+            const gs = Array.isArray(s.grades) ? s.grades.map(x => GRADE_LABELS[x] || x).join('، ') : '';
             items.push({
                 kind: 'solver',
                 id: s.id,
+                grade: Array.isArray(s.grades) && s.grades.length === 1 ? String(s.grades[0]) : undefined,
                 icon: s.id === 'sequences' ? '🔗' : '🧠',
                 title: s.title,
-                subtitle: 'ابزار حل هوشمند',
+                subtitle: gs ? `ابزار حل هوشمند (${gs})` : 'ابزار حل هوشمند',
                 group: 'حل هوشمند',
-                keywords: s.keywords,
+                keywords: `${s.keywords} ${gs}`,
                 guestLocked: !!s.aiOnly,
+            });
+        });
+
+        // R3 Proofs Studio items
+        studioProofsCache.forEach(sp => {
+            if (!sp || !sp.id) return;
+            if (sp.sampad && !allowSampad) return;
+            const sg = String(sp.grade || '8');
+            const gTitle = GRADE_LABELS[sg] || `پایه ${sg}`;
+            items.push({
+                kind: 'studio_proof',
+                id: sp.id,
+                grade: sg,
+                icon: sp.sampad ? '🏅' : '🏛️',
+                title: sp.title,
+                subtitle: `${gTitle}${sp.chapterTitle ? ' · ' + sp.chapterTitle : ''} · استودیو اثبات‌ها`,
+                group: 'اثبات‌ها',
+                keywords: `${sp.title} ${sp.topic || ''} ${sp.chapterTitle || ''} ${sp.theoremStatement || ''} ${gTitle}`,
             });
         });
 
@@ -383,15 +481,7 @@
     }
 
     function rebuildIndex() {
-        /* راند ۱۵ (ایراد داور ۳): جست‌وجوی سراسری هم پایه‌محور شد — اثبات/ابزاری
-           که سرفصل کتاب پایهٔ کاربر نیست از اندیس حذف می‌شود */
-        const g = (function () {
-            try {
-                const st = (typeof getUserAppState === 'function') ? (getUserAppState() || {}) : {};
-                const v = String((st.learning && st.learning.grade) || (st.profile && st.profile.grade) || '');
-                return ['7', '8', '9'].includes(v) ? v : '8';
-            } catch (_) { return '8'; }
-        })();
+        const g = activeUserGrade();
         const map = new Map();
         mergeQuizTopics(buildStaticIndex()).forEach(item => {
             const src = item.kind === 'proof'
@@ -399,10 +489,10 @@
                 : item.kind === 'solver'
                     ? SOLVER_TOPICS.find(s => s.id === item.id)
                     : null;
-            if (src && Array.isArray(src.grades) && !src.grades.includes(g)) {
-                item.subtitle = `${item.subtitle || ''} (پایهٔ ${src.grades.join('، ')})`.trim();
+            if (src && Array.isArray(src.grades) && !src.grades.includes(g) && item.subtitle && !item.subtitle.includes('پایه')) {
+                item.subtitle = `${item.subtitle} (پایهٔ ${src.grades.join('، ')})`.trim();
             }
-            const key = `${item.kind}:${item.id}:${item.title}`;
+            const key = `${item.kind}:${item.grade || ''}:${item.id}:${item.title}`;
             if (!map.has(key)) map.set(key, item);
         });
         searchIndex = [...map.values()];
@@ -416,13 +506,47 @@
             const url = userId ? `/api/quiz/topics?user_id=${userId}` : '/api/quiz/topics';
             const res = await fetch(url);
             if (res.ok) {
-                quizTopicsCache = await res.json();
+                const data = await res.json().catch(() => null);
+                quizTopicsCache = Array.isArray(data) ? data : (Array.isArray(data?.topics) ? data.topics : []);
                 rebuildIndex();
             }
         } catch {
             /* optional */
         }
     }
+
+    async function loadStudioProofs() {
+        try {
+            const results = await Promise.all(GRADES_ALL.map(async (g) => {
+                try {
+                    const r = await fetch(`/api/solver/proofs/${g}`, { credentials: 'same-origin' });
+                    if (!r.ok) return [];
+                    const d = await r.json().catch(() => ({}));
+                    const list = Array.isArray(d) ? d : (Array.isArray(d.proofs) ? d.proofs : []);
+                    return list.map(p => ({ ...p, grade: String(p.grade || g) }));
+                } catch (_) { return []; }
+            }));
+            const merged = results.flat();
+            if (merged.length) {
+                studioProofsCache = merged;
+                rebuildIndex();
+            }
+        } catch {
+            /* optional */
+        }
+    }
+
+    window.addEventListener('proofs:indexed', (ev) => {
+        const list = ev && ev.detail && Array.isArray(ev.detail.proofs) ? ev.detail.proofs : null;
+        if (list && list.length) {
+            const byKey = new Map(studioProofsCache.map(p => [`${p.grade || ''}:${p.id}`, p]));
+            list.forEach(p => { if (p && p.id) byKey.set(`${p.grade || ''}:${p.id}`, p); });
+            studioProofsCache = [...byKey.values()];
+            rebuildIndex();
+        } else {
+            loadStudioProofs();
+        }
+    });
 
     function runSearch(query, limit = 20) {
         const tokens = queryTokens(query);
@@ -567,12 +691,43 @@
                 if (typeof navigateToPage === 'function') navigateToPage(item.id);
                 break;
             case 'chapter':
-                if (typeof openChapterNavModal === 'function') openChapterNavModal(Number(item.id));
+                if (typeof openChapterNavModal === 'function') openChapterNavModal(Number(item.id), item.grade);
                 break;
             case 'proof':
                 window.__pendingProofModule = item.id;
+                window.__pendingProofGrade = item.grade || null;
                 if (typeof navigateToPage === 'function') navigateToPage('proofs', { force: true });
                 break;
+            case 'mathlab_proof': {
+                const targetGrade = item.grade || activeUserGrade();
+                const pool = (window.MathLabData && window.MathLabData.proofs && window.MathLabData.proofs[targetGrade]) || [];
+                const entry = pool.find(x => x.id === item.id);
+                if (entry && window.MathLab && typeof window.MathLab.play === 'function') {
+                    window.MathLab.play(entry);
+                } else {
+                    window.__pendingProofModule = item.id;
+                    window.__pendingProofGrade = targetGrade;
+                    if (typeof navigateToPage === 'function') navigateToPage('proofs', { force: true });
+                }
+                break;
+            }
+            case 'explore':
+                window.__pendingProofModule = item.id;
+                window.__pendingExploreId = item.id;
+                window.__pendingProofGrade = item.grade || null;
+                if (typeof navigateToPage === 'function') navigateToPage('proofs', { force: true });
+                break;
+            case 'studio_proof': {
+                const payload = { id: item.id, grade: item.grade || activeUserGrade() };
+                try { sessionStorage.setItem('pending_proof_studio', JSON.stringify(payload)); } catch (_) {}
+                if (typeof navigateToPage === 'function') navigateToPage('proofs', { force: true });
+                if (window.ProofsStudio && typeof window.ProofsStudio.openProof === 'function') {
+                    setTimeout(() => {
+                        try { window.ProofsStudio.openProof(payload.id, payload.grade); } catch (_) {}
+                    }, 280);
+                }
+                break;
+            }
             case 'solver':
                 if (typeof window.openSolverModule === 'function') window.openSolverModule(item.id);
                 else {
@@ -688,6 +843,7 @@
 
         rebuildIndex();
         loadQuizTopics();
+        loadStudioProofs();
 
         const saved = typeof getUserAppState === 'function' ? getUserAppState().searchQuery : '';
         if (saved) {

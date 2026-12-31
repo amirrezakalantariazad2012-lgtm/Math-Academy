@@ -58,8 +58,11 @@
 }
 
 .sidebar-lb__score {
-    font-weight: 700;
-    color: var(--accent, #fbbf24);
+    font-weight: 800;
+    color: #854d0e;
+}
+html[data-theme="dark"] .sidebar-lb__score {
+    color: #fbbf24;
 }
 
 .sidebar-lb__me {
@@ -119,7 +122,11 @@
 
 .challenge-card__reward-hint {
     font-size: 0.75rem;
-    color: var(--accent, #fbbf24);
+    font-weight: 700;
+    color: #854d0e;
+}
+html[data-theme="dark"] .challenge-card__reward-hint {
+    color: #fbbf24;
 }
 
 .challenge-card__title {
@@ -448,8 +455,11 @@
 
 .challenge-lb-table td:last-child {
     font-weight: 800;
-    color: var(--accent, #fbbf24);
+    color: #854d0e;
     font-size: 0.95rem;
+}
+html[data-theme="dark"] .challenge-lb-table td:last-child {
+    color: #fbbf24;
 }
 
 .challenge-lb-base {

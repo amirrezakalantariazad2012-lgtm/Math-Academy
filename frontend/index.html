@@ -4,6 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>آموزشگاه ریاضی هوشمند</title>
+<meta name="description" content="آموزش تعاملی ریاضی پایه‌های هفتم، هشتم و نهم با مسیر یادگیری گیمیفای‌شده، ۳۰ اثبات تعاملی، آزمون هوشمند و معلم هوش مصنوعی.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="آموزشگاه ریاضی هوشمند">
+<meta property="og:title" content="آموزشگاه ریاضی هوشمند">
+<meta property="og:description" content="آموزش تعاملی ریاضی پایه‌های هفتم، هشتم و نهم با مسیر یادگیری گیمیفای‌شده، ۳۰ اثبات تعاملی، آزمون هوشمند و معلم هوش مصنوعی.">
+<meta property="og:url" content="https://smart-math-academy.tailc6e81e.ts.net/">
+<meta property="og:image" content="https://smart-math-academy.tailc6e81e.ts.net/assets/img/logo.png?v=85">
+<meta property="og:image:type" content="image/png">
+<meta property="og:locale" content="fa_IR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="آموزشگاه ریاضی هوشمند">
+<meta name="twitter:description" content="آموزش تعاملی ریاضی پایه‌های هفتم، هشتم و نهم با اثبات‌های تعاملی، آزمون هوشمند و معلم هوش مصنوعی.">
+<meta name="twitter:image" content="https://smart-math-academy.tailc6e81e.ts.net/assets/img/logo.png?v=85">
 <!-- راند ۴۵: PWA — مانیفست و رنگ نوار (sw از /sw.js توسط notifications_bp سرو می‌شود) -->
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0c1429">
@@ -25,17 +38,17 @@
 <link rel="stylesheet" href="/assets/css/scientists.css">
 <link rel="stylesheet" href="/assets/css/help.css">
 <link rel="stylesheet" href="/assets/css/about.css?v=55">
-<link rel="stylesheet" href="/assets/css/leaderboard.css">
+<link rel="stylesheet" href="/assets/css/leaderboard.css?v=61">
 <link rel="stylesheet" href="/assets/css/learn.css?v=57">
 <link rel="stylesheet" href="/assets/css/textbook.css">
 <link rel="stylesheet" href="/assets/css/fx.css">
-<link rel="stylesheet" href="/assets/css/ultra.css?v=46">
+<link rel="stylesheet" href="/assets/css/ultra.css?v=61">
 <link rel="stylesheet" href="/assets/css/ultra2.css?v=45">
 <link rel="stylesheet" href="/assets/css/mascot.css?v=57">
 <link rel="stylesheet" href="/assets/css/duo.css">
 <link rel="stylesheet" href="/assets/css/design.css">
 <link rel="stylesheet" href="/assets/css/mathlab.css">
-<link rel="stylesheet" href="/assets/css/readability.css?v=45">
+<link rel="stylesheet" href="/assets/css/readability.css?v=61">
 <link rel="stylesheet" href="/assets/css/chat_pro.css">
 <link rel="stylesheet" href="/assets/css/chat_beauty.css"><!-- راند ۳۳: زیباسازی چت‌بات — بعد از chat_pro لود می‌شود -->
 <link rel="stylesheet" href="/assets/css/chat_env.css?v=47"><!-- راند ۳۴: چت‌بات به‌عنوان محیط کامل یکپارچه داخل اپ (full-bleed) -->
@@ -43,9 +56,14 @@
 <link rel="stylesheet" href="/assets/css/exam.css"><!-- راند ۳۶: شکل هندسی GeoFigure + پنل آزمون بازطراحی‌شده -->
 <link rel="preload" href="/assets/fonts/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/Vazirmatn-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/Lalezar-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/Sahel-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/vendor/katex/katex.min.css">
-<link rel="stylesheet" href="/assets/css/mathfrac.css">
-<link rel="stylesheet" href="/assets/css/perf.css?v=57">
+<link rel="stylesheet" href="/assets/css/mathfrac.css?v=61">
+<link rel="stylesheet" href="/assets/css/proofs_studio.css?v=61">
+<link rel="stylesheet" href="/assets/css/perf.css?v=86">
+<link rel="stylesheet" href="/assets/css/fonts.css?v=87">
+<link rel="stylesheet" href="/assets/css/notifications.css?v=87">
 </head>
 
 <body>
@@ -189,22 +207,22 @@
 <script defer src="/assets/vendor/marked/marked.umd.min.js"></script>
 <script defer src="/assets/vendor/dompurify/purify.min.js"></script>
 <script defer src="/assets/js/keyboard_utils.js"></script>
-<script defer src="/assets/js/locale_utils.js?v=53"></script>
+<script defer src="/assets/js/locale_utils.js?v=61"></script>
 <script defer src="/assets/js/sound.js"></script>
 <script defer src="/assets/js/app_notify.js?v=57"></script>
-<script defer src="/assets/js/offline_sync.js"></script>
-<script defer src="/assets/js/user_session.js?v=82"></script>
+<script defer src="/assets/js/offline_sync.js?v=88"></script>
+<script defer src="/assets/js/user_session.js?v=88"></script>
 <script defer src="/assets/js/theme.js"></script>
 <script defer src="/assets/js/fx.js"></script>
 <script defer src="/assets/js/hud.js?v=68"></script>
 <!-- راند ۱۴: رندرر مشترک مارک‌داون — باید قبل از mascot و chatbot باشد -->
-<script defer src="/assets/js/md_render.js?v=69"></script>
+<script defer src="/assets/js/md_render.js?v=61"></script>
 <!-- راند ۲۱: پیشنهادهای AI حالت معلم — باید قبل از learn/smart_solver/proofs باشد -->
 <script defer src="/assets/js/teacher_ai.js"></script>
-<script defer src="/assets/js/ai_everywhere.js?v=62"></script></script>
-<script defer src="/assets/js/mascot.js?v=57"></script>
-<script defer src="/assets/js/duo-ui.js?v=57"></script>
-<script defer src="/assets/js/design.js"></script>
+<script defer src="/assets/js/ai_everywhere.js?v=62"></script>
+<script defer src="/assets/js/mascot.js?v=61"></script>
+<script defer src="/assets/js/duo-ui.js?v=89"></script>
+<script defer src="/assets/js/design.js?v=89"></script>
 <script defer src="/assets/js/activity.js"></script>
 <script defer src="/assets/js/history.js?v=54"></script>
 <script defer src="/assets/js/profile.js?v=76"></script>
@@ -212,13 +230,14 @@
 <script defer src="/assets/js/scientists_bios.js"></script>
 <script defer src="/assets/js/scientists.js"></script>
 <script defer src="/assets/js/clock.js"></script>
-<script defer src="/assets/js/app.js?v=57"></script>
+<script defer src="/assets/js/app.js?v=61"></script>
 <script defer src="/assets/js/device_info.js"></script>
-<script defer src="/assets/js/global_search.js?v=47"></script>
-<script defer src="/assets/js/proofs_enhanced.js?v=56"></script>
-<script defer src="/assets/js/proofs_g7.js"></script>
-<script defer src="/assets/js/proofs_g9.js"></script>
-<script defer src="/assets/js/mathlab.js?v=56"></script>
+<script defer src="/assets/js/global_search.js?v=61"></script>
+<script defer src="/assets/js/quiz_math.js?v=86"></script>
+<script defer src="/assets/js/proofs_enhanced.js?v=86"></script>
+<script defer src="/assets/js/proofs_g7.js?v=61"></script>
+<script defer src="/assets/js/proofs_g9.js?v=61"></script>
+<script defer src="/assets/js/mathlab.js?v=61"></script>
 <script defer src="/assets/js/mathlab_scenes.js"></script>
 <script defer src="/assets/js/proofs_lab_g7.js"></script>
 <script defer src="/assets/js/proofs_lab_g8.js"></script>
@@ -229,38 +248,38 @@
 <script defer src="/assets/js/mathlab_curated.js"></script>
     <script defer src="/assets/js/mathlab_explore.js?v=58"></script>
     <!-- راند ۱۶: حالت معلم سقراطی برای تک‌تک بخش‌های اثبات‌ها -->
-    <script defer src="/assets/js/proof_teacher.js"></script>
+    <script defer src="/assets/js/proof_teacher.js?v=61"></script>
 <!-- راند ۳۶: اثبات‌های تعاملی عمیق — چیدمان Drag&Drop + دلیل هر گام -->
 <script defer src="/assets/js/proofs_interact.js"></script>
 <!-- راند ۳۸: چالش اثبات تعاملی — بعد از proofs_enhanced، قبل از smart_solver -->
-<script defer src="/assets/js/proofs_challenge.js"></script>
+<script defer src="/assets/js/proofs_challenge.js?v=86"></script>
+<script defer src="/assets/js/proofs_studio.js?v=86"></script>
 <script defer src="/assets/js/proofs_discovery.js"></script>
-<script defer src="/assets/js/smart_solver.js"></script>
+<script defer src="/assets/js/smart_solver.js?v=61"></script>
 <script defer src="/assets/js/my_questions.js"></script>
 <!-- راند ۳۶: رندر هندسهٔ data-driven برای آزمون و درس‌ها — قبل از quiz.js -->
 <script defer src="/assets/js/geometry_render.js"></script>
 <!-- راند ۵۷: شکل خودکار سؤال‌های بدون figure -->
 <script defer src="/assets/js/figure_auto.js?v=57"></script>
-<script defer src="/assets/js/quiz_math.js?v=57"></script>
 <!-- راند ۳۸: سیستم رندر سؤال — باید قبل از quiz.js باشد -->
 <script defer src="/assets/js/question_renderers.js?v=57"></script>
-<script defer src="/assets/js/quiz.js?v=44"></script>
-<script defer src="/assets/js/learn.js?v=57"></script>
-<script defer src="/assets/js/leaderboard.js"></script>
+<script defer src="/assets/js/quiz.js?v=61"></script>
+<script defer src="/assets/js/learn.js?v=86"></script>
+<script defer src="/assets/js/leaderboard.js?v=88"></script>
 <script defer src="/assets/js/chatbot.js?v=57"></script>
-<script defer src="/assets/js/help.js?v=47"></script>
+<script defer src="/assets/js/help.js?v=89"></script>
 <!-- راند ۲۱: پنل مدیریت ادمین -->
-<script defer src="/assets/js/admin.js?v=57"></script>
+<script defer src="/assets/js/admin.js?v=61"></script>
 <!-- راند ۲۲ (نام جدید ر۳۶): بازی کن و سریع شو — هاب + بسته‌های بازی -->
-<link rel="stylesheet" href="/assets/css/games_hub.css?v=43"">
-<script defer src="/assets/js/games_hub.js"></script>
-<script defer src="/assets/js/games_pack6.js?v=77"></script>
+<link rel="stylesheet" href="/assets/css/games_hub.css?v=43">
+<script defer src="/assets/js/games_hub.js?v=61"></script>
+<script defer src="/assets/js/games_pack6.js?v=61"></script>
 <script defer src="/assets/js/teacher_tasks.js?v=53"></script>
-<script defer src="/assets/js/personal_tasks.js?v=81"></script>
-<script defer src="/assets/js/pomodoro.js?v=81"></script>
+<script defer src="/assets/js/personal_tasks.js?v=61"></script>
+<script defer src="/assets/js/pomodoro.js?v=61"></script>
 <script defer src="/assets/js/live_gemini.js?v=57"></script>
-<script defer src="/assets/js/social_community.js?v=81"></script>
-<script defer src="/assets/js/onboarding.js?v=48"></script>
+<script defer src="/assets/js/social_community.js?v=61"></script>
+<script defer src="/assets/js/onboarding.js?v=61"></script>
 <!-- راند ۲۴: بستهٔ ویژهٔ سمپاد (۲۰۴۸ ادغام + کن‌کن) — فقط برای دانش‌آموز سمپاد دیده می‌شود -->
 
   <link rel="stylesheet" href="/assets/css/quiz_history.css?v=46">
@@ -270,7 +289,7 @@
   <link rel="stylesheet" href="/assets/css/quiz_redesign.css?v=50">
   <script defer src="/assets/js/quiz_redesign.js?v=59"></script>
 <!-- راند ۴۵: مرکز اعلان‌ها — نقطهٔ اعلان، یادآور روزانه و ردیابی تمرین -->
-  <script defer src="/assets/js/notifications.js?v=45"></script>
+  <script defer src="/assets/js/notifications.js?v=87"></script>
 <!-- راند ۴۶: المپیاد ریاضی — تب المپیاد + آزمون هفته‌ای + لیدربورد ستاره‌ها -->
   <link rel="stylesheet" href="/assets/css/olympiad.css?v=46a">
   <script defer src="/assets/js/olympiad.js?v=57"></script>
@@ -279,14 +298,14 @@
 <!-- راند ۵۴: صیقل موبایل (لمس ریز، قلم ریز، اسلایدر) — باید آخرین استایل باشد -->
   <link rel="stylesheet" href="/assets/css/mobile_polish.css?v=54">
 <!-- راند ۵۵: نشان رسمی لوگو در سایدبار/اسپلش/لاگین/ثبت‌نام/درباره -->
-  <link rel="stylesheet" href="/assets/css/logo.css?v=55">
+  <link rel="stylesheet" href="/assets/css/logo.css?v=85">
 <!-- راند ۵۷: پنل گفت‌وگوی سفارشی (اعلان/تأیید/ورودی) به‌جای alert، prompt و confirm بومی -->
   <link rel="stylesheet" href="/assets/css/dialog.css?v=57">
   <link rel="stylesheet" href="/assets/css/polish.css?v=57">
 <!-- راند ۵۸: رفع باگ‌های ظاهری — باید آخرین استایل باشد -->
 <link rel="stylesheet" href="/assets/css/ui_fix.css?v=58">
 <script defer src="/assets/js/ui_fix.js?v=58"></script>
-  <script defer src="/assets/js/menu_groups.js?v=48"></script>
+  <script defer src="/assets/js/menu_groups.js?v=89"></script>
 <!-- راند ۴۶: کارت مدیریت المپیاد — تزریق به پنل مدیریت بدون دست‌زدن به admin.js -->
   <script defer src="/assets/js/admin_olympiad.js?v=47"></script>
 <!-- راند ۴۵: ناوبری موبایل — نوار پایین + کشوی سایدبار؛ المپیاد در گروه «سنجش» (sweep دیرتزریق) -->

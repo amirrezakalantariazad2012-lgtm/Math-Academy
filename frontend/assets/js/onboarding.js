@@ -152,10 +152,15 @@
 
     /* آیا تور باید خودکار پیشنهاد شود؟ */
     function shouldOfferTour() {
+        try {
+            if (typeof getUserAppState === 'function') {
+                const st = getUserAppState() || {};
+                if (st.onboardingDone === true) return false;
+            }
+        } catch { /* noop */ }
         const rec = readTourRecord();
         if (!rec) return true;
-        if (rec.status === 'done') return false;
-        if (rec.status === 'skipped') return (Date.now() - Number(rec.t || 0)) >= REOFFER_AFTER_MS;
+        if (rec.status === 'done' || rec.status === 'skipped' || rec.done === true) return false;
         return true;
     }
 
@@ -168,9 +173,15 @@
         document.removeEventListener('keydown', onKeyDown);
     }
 
-    /* completed=true فقط وقتی کاربر آخرین گام را با «پایان» ببندد */
+    /* completed=true فقط وقتی کاربر آخرین گام را با «پایان» ببندد؛
+       در هر دو حالت (تکمیل یا رد کردن) هم در localStorage و هم در user_app_state ذخیره می‌شود */
     function finishTour(completed) {
         writeTourRecord(completed === true ? 'done' : 'skipped');
+        try {
+            if (typeof patchUserState === 'function') {
+                patchUserState({ onboardingDone: true });
+            }
+        } catch { /* noop */ }
         cleanup();
     }
 
@@ -399,11 +410,26 @@
     window.shouldOfferOnboardingTour = shouldOfferTour;
     window.onboardingStorageKey = storageKey;
 
-    document.addEventListener('DOMContentLoaded', () => {
+    let autoOffered = false;
+    function scheduleAutoOffer() {
+        if (autoOffered) return;
+        if (!window.__userSessionReady) return;
+        autoOffered = true;
         setTimeout(() => {
             if (shouldOfferTour()) {
                 startOnboardingTour(false);
             }
-        }, 1800);
+        }, 900);
+    }
+
+    window.addEventListener('user:refreshed', scheduleAutoOffer);
+    document.addEventListener('DOMContentLoaded', () => {
+        if (window.__userSessionReady) {
+            scheduleAutoOffer();
+        } else if (typeof initUserSession !== 'function') {
+            setTimeout(() => {
+                if (shouldOfferTour()) startOnboardingTour(false);
+            }, 1800);
+        }
     });
 })();

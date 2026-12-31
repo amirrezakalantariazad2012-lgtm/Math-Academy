@@ -1,0 +1,146 @@
+/* ═══════════════════════════════════════════════════════════════
+   سیستم تایپوگرافی چندفونتی فارسی (کاملاً محلی / Offline-first)
+   • Vazirmatn  → متن خواندنی، درس‌ها، توضیحات و چت (--font-body)
+   • Lalezar    → تیترهای اصلی، عنوان بازی‌ها، سکوی قهرمانی (--font-display)
+   • Sahel      → دکمه‌ها، ناوبری، بج‌ها، اعداد XP/تایمر و بازی‌ها (--font-ui)
+   • Samim      → بخش اثبات‌ها، قضایا، زندگی‌نامه دانشمندان (--font-editorial)
+   ═══════════════════════════════════════════════════════════════ */
+
+@font-face {
+    font-family: 'Lalezar';
+    src: url('/assets/fonts/Lalezar-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Sahel';
+    src: url('/assets/fonts/Sahel-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Sahel';
+    src: url('/assets/fonts/Sahel-SemiBold.woff2') format('woff2');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Sahel';
+    src: url('/assets/fonts/Sahel-Bold.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Sahel';
+    src: url('/assets/fonts/Sahel-Black.woff2') format('woff2');
+    font-weight: 800 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Samim';
+    src: url('/assets/fonts/Samim-Regular.woff2') format('woff2');
+    font-weight: 400 500;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Samim';
+    src: url('/assets/fonts/Samim-Bold.woff2') format('woff2');
+    font-weight: 600 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    --font-body: 'Vazirmatn', Tahoma, system-ui, sans-serif;
+    --font-display: 'Lalezar', 'Sahel', 'Vazirmatn', sans-serif;
+    --font-ui: 'Sahel', 'Vazirmatn', sans-serif;
+    --font-editorial: 'Samim', 'Vazirmatn', sans-serif;
+}
+
+/* متن پایهٔ خواندنی */
+body {
+    font-family: var(--font-body);
+}
+
+/* تیترهای نمایشی و پرانرژی */
+h1,
+.auth-card h1,
+.hero-title,
+.home-hero__title,
+.gh-hero__title,
+.gh-game__title,
+.league-podium__rank,
+.gg-over h3,
+.adm-brand h1,
+.brand-title,
+.learn-hero__title,
+.challenge-lb-head h3,
+.logo-title {
+    font-family: var(--font-display) !important;
+    font-weight: 400 !important;
+    letter-spacing: 0;
+}
+
+/* رابط کاربری، دکمه‌ها، ناوبری، بج‌ها و شمارنده‌ها */
+button,
+.auth-card button,
+.auth-card input,
+.auth-card .subtitle,
+.menu-btn,
+.adm-tab,
+.soc-tab,
+.tt-btn,
+.gg-btn,
+.gg-hud__val,
+.gg-hud__lbl,
+.user-xp-badge,
+.hud-pill,
+.pomo-card__time,
+.pomo-mini-pill,
+.adm-stat .num,
+.adm-stat .lbl,
+.league-podium__xp,
+.league-podium__name,
+.zone-label,
+.gh-card__title,
+.gh-card__tag,
+.gh-card__best,
+.quiz-option-prefix {
+    font-family: var(--font-ui);
+}
+
+/* بخش اثبات‌ها، قضایا، نقل‌قول کتاب درسی و دانشمندان */
+#proofs-section,
+.proof-card,
+.proof-theorem,
+.proof-statement,
+.proof-given,
+.proof-goal,
+.proof-step__statement,
+.mathlab-theorem,
+.mathlab-given,
+.mathlab-goal,
+.scientist-card,
+.scientist-bio {
+    font-family: var(--font-editorial);
+}
+
+/* محافظت کامل از رندر ریاضی و کد */
+.katex,
+.katex * {
+    font-family: KaTeX_Main, 'Times New Roman', serif !important;
+}
+code,
+pre,
+kbd,
+samp {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+}

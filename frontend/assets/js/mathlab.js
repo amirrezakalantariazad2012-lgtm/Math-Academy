@@ -72,6 +72,7 @@
                     { left: '$$', right: '$$', display: true },
                     { left: '$', right: '$', display: false }
                 ],
+                output: 'html',
                 throwOnError: false
             });
         } catch (_) { /* بی‌صدا — آفلاین */ }

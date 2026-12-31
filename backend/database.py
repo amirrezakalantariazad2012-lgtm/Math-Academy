@@ -856,6 +856,17 @@ def init_db():
 
         # Create indexes
         conn.execute("CREATE INDEX IF NOT EXISTS idx_users_username ON users(LOWER(username))")
+        try:
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_lower_unique ON users(LOWER(username))"
+            )
+            conn.commit()
+        except Exception as idx_exc:
+            logger.warning("Could not enforce unique LOWER(username) index (legacy duplicates?): %s", idx_exc)
+            try:
+                conn.rollback()
+            except Exception:
+                pass
         conn.execute("CREATE INDEX IF NOT EXISTS idx_questions_topic ON questions(topic_id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_user_questions_user ON user_questions(user_id)")
 
@@ -1070,30 +1081,57 @@ def get_user_by_id(user_id: int):
         conn.close()
 
 
+class DuplicateUsernameError(sqlite3.IntegrityError):
+    """Raised when attempting to create a user with a duplicate username."""
+
+
+def is_unique_violation(exc: Exception) -> bool:
+    name = type(exc).__name__.lower()
+    msg = str(exc).lower()
+    return (
+        isinstance(exc, sqlite3.IntegrityError)
+        or (psycopg2 is not None and isinstance(exc, psycopg2.IntegrityError))
+        or "unique" in name
+        or "integrity" in name
+        or "duplicate" in name
+        or "unique constraint" in msg
+        or "duplicate key" in msg
+    )
+
+
 def create_user(username: str, password: str, fullname: str, grade: str):
     """Create new user."""
     conn = get_db()
     try:
+        clean_username = str(username or "").strip()
+        existing = conn.execute(
+            "SELECT id FROM users WHERE LOWER(username)=LOWER(%s) LIMIT 1",
+            (clean_username,),
+        ).fetchone()
+        if existing:
+            raise DuplicateUsernameError("این نام کاربری قبلاً ثبت شده است؛ نام دیگری انتخاب کنید")
         password_hash = hash_password(password)
         insert_sql = (
-            "INSERT INTO users(username, password, fullname, grade, xp) "
-            "VALUES(%s, %s, %s, %s, 0)"
+            "INSERT INTO users(username, password, password_hash, fullname, grade, xp) "
+            "VALUES(%s, %s, %s, %s, %s, 0)"
         )
         if not getattr(conn, '_is_sqlite', False):
             insert_sql += " RETURNING id"
 
-        cursor = conn.execute(insert_sql, (username, password_hash, fullname, grade))
+        cursor = conn.execute(insert_sql, (clean_username, password_hash, password_hash, fullname, grade))
         conn.commit()
         user_id = get_insert_id(cursor, conn)
         result = conn.execute("SELECT id, username, fullname, grade, xp FROM users WHERE id=%s", (user_id,)).fetchone() if user_id else None
-        logger.info(f"User created: {username}")
+        logger.info(f"User created: {clean_username}")
         return result if result else {}
-    except psycopg2.IntegrityError as e:
+    except DuplicateUsernameError:
         conn.rollback()
-        logger.error(f"User creation failed: {e}")
         raise
     except Exception as e:
         conn.rollback()
+        if is_unique_violation(e):
+            logger.warning(f"Duplicate username on create_user: {username}")
+            raise DuplicateUsernameError("این نام کاربری قبلاً ثبت شده است؛ نام دیگری انتخاب کنید") from e
         logger.error(f"User creation error: {e}")
         raise
     finally:

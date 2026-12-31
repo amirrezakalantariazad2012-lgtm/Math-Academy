@@ -292,7 +292,7 @@ def _sympy_side(side: str):
     s = re.sub(r"(?<=\d)x", "*x", s)      # 2x → 2*x
     s = re.sub(r"\)\(", ")*(", s)          # (x-1)(x-2) → (x-1)*(x-2)
     s = re.sub(r"(?<=[\dx])\(", "*(", s)   # 2( یا x( → 2*( یا x*(
-    s = re.sub(r"\)(?=x)", ")*x", s)       # )x → )*x
+    s = re.sub(r"\)(?=x)", ")*", s)        # )x → )*x
     s = s.replace("^", "**")
     # whitelist سخت: بعد از این مرحله فقط عدد، x، پرانتز و عملگر — هیچ نام/نویسهٔ دیگر
     if not s or not re.fullmatch(r"[0-9x+\-*/().]+", s):
@@ -510,6 +510,62 @@ class ArithmeticEngine:
         return None
 
 
+_WORD_EQ_MULTI = {
+    "دو برابر": "2*", "دوبرابر": "2*",
+    "سه برابر": "3*", "سه‌برابر": "3*",
+    "چهار برابر": "4*", "چهاربرابر": "4*",
+    "پنج برابر": "5*", "پنج‌برابر": "5*",
+    "نصف": "(1/2)*", "یک دوم": "(1/2)*",
+    "ثلث": "(1/3)*", "یک سوم": "(1/3)*",
+    "ربع": "(1/4)*", "یک چهارم": "(1/4)*",
+}
+
+
+def _persian_word_equation_to_algebra(raw_text: str) -> str | None:
+    """تبدیل معادلهٔ کلامی فارسی به معادلهٔ جبری مثل 2*x + 3 = 11."""
+    t = normalize_text(raw_text)
+    if not re.search(r"(?:عددی|یک\s+عدد|آن\s+عدد|نصفش|برابرش)", t):
+        return None
+    if not re.search(r"(?:برابر|مساوی|شود|شده\s+است)", t):
+        return None
+    s = _replace_persian_num_words(t)
+    s = re.sub(r"^(?:اگر|فرض\s+کنید|فرض\s+کن)\s+", "", s)
+    # جداکردن سؤال پایانی مثل «، آن عدد چیست؟»
+    s = re.split(r"[،,;؛]?\s*(?:آن\s+عدد|عدد\s+اصلی|مقدار\s+عدد|عدد\s+مورد\s+نظر)?\s*(?:چند\s+است|چیست|کدام\s+است)", s)[0].strip()
+    s = re.sub(r"\s+(?:شود|می‌شود|میشود|شده\s+است|است)\s*$", "", s).strip()
+
+    # کلمات منفی قبل از عدد
+    s = re.sub(r"منفی\s+(\d+(?:\.\d+)?)", r"-\1", s)
+    # «عددی که نصفش ...» → «نصفش ...» (تا دو بار x تولید نشود)
+    s = re.sub(r"عددی\s+که\s+", "", s)
+    # ترکیب‌های ضریبِ x (اعداد حروفی قبلاً به رقم تبدیل شده‌اند)
+    s = re.sub(r"(\d+(?:\.\d+)?)\s*برابرِ?\s*عددی", r" \1*x ", s)
+    s = re.sub(r"(\d+(?:\.\d+)?)\s*برابرش", r" \1*x ", s)
+    for kw, prefix in (
+        ("نصفِ? عددی", "(1/2)*x"), ("نصفش", "(1/2)*x"),
+        ("ثلثِ? عددی", "(1/3)*x"), ("ثلثش", "(1/3)*x"),
+        ("ربعِ? عددی", "(1/4)*x"), ("ربعش", "(1/4)*x"),
+        ("یک عدد", "x"), ("عددی", "x"),
+    ):
+        s = re.sub(kw, f" {prefix} ", s)
+    # کسر کلامی ساده قبل از x یا عملگر
+    s = _replace_persian_fractions(s)
+    # عملگرهای فارسی
+    s = re.sub(r"(?:به\s+علاوهٔ?|به\s+اضافهٔ?|بعلاوهٔ?|جمع\s+با)", " + ", s)
+    s = re.sub(r"(?:منهای|منها|کم\s+کنیم)", " - ", s)
+    s = re.sub(r"(?:ضربدر|ضرب\s+در)", " * ", s)
+    s = re.sub(r"(?:تقسیم\s+بر|تقسیم)", " / ", s)
+    # علامت مساوی
+    s = re.sub(r"\s+(?:برابر\s+است\s+با|برابر\s+با|مساوی\s+است\s+با|مساوی\s+با|برابرِ?|مساویِ?|می‌شود|میشود|شود)\s+", " = ", s)
+    # حذف حروف ربط باقی‌مانده مثل «با» یا «را» یا «جمع شده و حاصل»
+    s = re.sub(r"\s*(?:جمع\s+شده\s+و\s+حاصل|حاصل\s+آن|حاصل)\s*", " = " if "=" not in s else " ", s)
+    s = re.sub(r"\b(?:با|را|و|که|از)\b", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    if s.count("=") == 1 and "x" in s and re.fullmatch(r"[0-9x+\-*/().=\s]+", s):
+        return s
+    return None
+
+
 class EquationEngine:
     name = "equation"
 
@@ -521,11 +577,12 @@ class EquationEngine:
         text = normalize_text(text)  # راند ۴۳: دفاع — ارقام/ممیز فارسی همیشه نرمال
         # راند ۴۳ — گیت ضدنشت (دفاع عمقی، نه هاردکد):
         # ۱) حل درجهٔ دوم فقط وقتی مبحثِ شناسایی‌شده واقعاً equation_quadratic باشد.
-        #    قبلاً «معادله x^2-5x+6=0» در پایهٔ ۷ با برچسب equation_linear
-        #    حل‌شده و گام‌های Δ به دانش‌آموز هفتم تدریس می‌شد (نشت سرفصل).
-        # ۲) بدون «=» این موتور معنا ندارد (مثلاً «ضلع مجهول» هندسی را حل نکن).
+        # ۲) اگر «=» نبود، فقط معادلهٔ کلامی فارسیِ معتبر به معادلهٔ جبری تبدیل شود.
         if "=" not in text:
-            return None
+            word_eq = _persian_word_equation_to_algebra(text)
+            if not word_eq:
+                return None
+            text = word_eq
         q = parse_quadratic(text)
         if q:
             if topic != "equation_quadratic":
@@ -577,8 +634,231 @@ class EquationEngine:
         return None
 
 
+_POLYGON_SIDES = {
+    "مثلث": 3, "سه ضلعی": 3, "سه‌ضلعی": 3,
+    "چهارضلعی": 4, "چهار ضلعی": 4,
+    "پنج ضلعی": 5, "پنج‌ضلعی": 5,
+    "شش ضلعی": 6, "شش‌ضلعی": 6,
+    "هفت ضلعی": 7, "هفت‌ضلعی": 7,
+    "هشت ضلعی": 8, "هشت‌ضلعی": 8,
+    "نه ضلعی": 9, "نه‌ضلعی": 9,
+    "ده ضلعی": 10, "ده‌ضلعی": 10,
+    "دوازده ضلعی": 12, "دوازده‌ضلعی": 12,
+}
+
+
 class GeometryEngine:
     name = "geometry"
+
+    @classmethod
+    def _try_general_geometry(cls, text: str, g: str, diff: str) -> dict | None:
+        nums = numbers_in(text)
+
+        # ۱) زاویهٔ متمم و مکمل (هفتم تا نهم)
+        if ("متمم" in text or "مکمل" in text) and nums:
+            ang = nums[0]
+            if "متمم" in text and 0 <= ang <= 90:
+                comp = 90 - ang
+                return build_result(
+                    g, "geometry_angle", "زاویهٔ متمم", "geometry", diff,
+                    f"{fa_num(comp)} درجه",
+                    [f"مجموع دو زاویهٔ متمم ۹۰ درجه است.",
+                     f"زاویهٔ متمم = ۹۰ − {fa_num(ang)} = {fa_num(comp)} درجه"],
+                    "دو زاویهٔ متمم با هم زاویهٔ قائمه (۹۰°) می‌سازند.", cls.name)
+            if "مکمل" in text and 0 <= ang <= 180:
+                supp = 180 - ang
+                return build_result(
+                    g, "geometry_angle", "زاویهٔ مکمل", "geometry", diff,
+                    f"{fa_num(supp)} درجه",
+                    [f"مجموع دو زاویهٔ مکمل ۱۸۰ درجه است.",
+                     f"زاویهٔ مکمل = ۱۸۰ − {fa_num(ang)} = {fa_num(supp)} درجه"],
+                    "دو زاویهٔ مکمل روی یک خط راست ۱۸۰° می‌سازند.", cls.name)
+
+        # ۲) مجموع و اندازهٔ زوایای داخلی/خارجی چندضلعی‌ها
+        if any(k in text for k in ("زاویه", "زوایا", "ضلعی")):
+            n = None
+            m_n = re.search(r"(\d+)\s*[-‌ ]?\s*ضلعی", text)
+            if m_n:
+                n = int(m_n.group(1))
+            else:
+                for pname, pval in _POLYGON_SIDES.items():
+                    if pname in text:
+                        n = pval
+                        break
+            if n and n >= 3:
+                if "خارجی" in text:
+                    if "هر" in text and "منتظم" in text and g in ("8", "9"):
+                        each = 360 / n
+                        return build_result(
+                            g, "geometry_angle", "زاویهٔ خارجی چندضلعی منتظم", "geometry", diff,
+                            f"{fa_num(each)} درجه",
+                            ["مجموع زاویه‌های خارجی هر چندضلعی محدب ۳۶۰ درجه است.",
+                             f"در {n}-ضلعی منتظم: ۳۶۰ ÷ {n} = {fa_num(each)} درجه"],
+                            "زاویه‌های خارجی هر چندضلعی محدب جمعاً ۳۶۰° است.", cls.name)
+                    if "مجموع" in text and g in ("8", "9"):
+                        return build_result(
+                            g, "geometry_angle", "مجموع زوایای خارجی", "geometry", diff,
+                            "360 درجه",
+                            ["مجموع زوایای خارجی هر چندضلعی محدب مستقل از تعداد اضلاع برابر ۳۶۰ درجه است."],
+                            "پاسخ همیشه ۳۶۰ درجه است.", cls.name)
+                if "داخلی" in text or "مجموع زاویه" in text or "مجموع زوایا" in text:
+                    if n <= 4 or g in ("8", "9"):
+                        total = (n - 2) * 180
+                        if "هر" in text and "منتظم" in text:
+                            each = total / n
+                            return build_result(
+                                g, "geometry_angle", "زاویهٔ داخلی چندضلعی منتظم", "geometry", diff,
+                                f"{fa_num(each)} درجه",
+                                [f"مجموع زوایای داخلی = ({n} − ۲) × ۱۸۰ = {total} درجه",
+                                 f"هر زاویه = {total} ÷ {n} = {fa_num(each)} درجه"],
+                                "فرمول مجموع زوایای داخلی: (n − 2) × 180.", cls.name)
+                        return build_result(
+                            g, "geometry_angle", "مجموع زوایای داخلی چندضلعی", "geometry", diff,
+                            f"{fa_num(total)} درجه",
+                            [f"تعداد مثلث‌ها = n − ۲ = {n} − ۲ = {n - 2}",
+                             f"مجموع زوایای داخلی = ({n} − ۲) × ۱۸۰ = {total} درجه"],
+                            "فرمول مجموع زوایای داخلی n-ضلعی برابر (n − 2) × 180 است.", cls.name)
+
+        # ۳) مساحت و محیط شکل‌های هندسی پایه (هفتم تا نهم)
+        wants_area = "مساحت" in text
+        wants_perim = "محیط" in text
+        wants_vol = "حجم" in text
+
+        if (wants_area or wants_perim) and "دایره" in text and nums:
+            r = nums[0] / 2.0 if "قطر" in text else nums[0]
+            if r > 0:
+                if wants_area:
+                    coef = r * r
+                    approx = round(3.14 * coef, 2)
+                    return build_result(
+                        g, "geometry_area", "مساحت دایره", "geometry", diff,
+                        f"{fa_num(coef)}π (≈ {fa_num(approx)})",
+                        [f"شعاع دایره r = {fa_num(r)}",
+                         f"مساحت = πr² = π × ({fa_num(r)})² = {fa_num(coef)}π ≈ {fa_num(approx)}"],
+                        "مساحت دایره برابر π × شعاع² است.", cls.name)
+                coef = 2 * r
+                approx = round(3.14 * coef, 2)
+                return build_result(
+                    g, "geometry_area", "محیط دایره", "geometry", diff,
+                    f"{fa_num(coef)}π (≈ {fa_num(approx)})",
+                    [f"شعاع دایره r = {fa_num(r)}",
+                     f"محیط = 2πr = 2π × {fa_num(r)} = {fa_num(coef)}π ≈ {fa_num(approx)}"],
+                    "محیط دایره برابر ۲π × شعاع است.", cls.name)
+
+        if (wants_area or wants_perim) and "مربع" in text and "مکعب" not in text and nums:
+            a = nums[0]
+            if a > 0:
+                if wants_area:
+                    val = a * a
+                    return build_result(
+                        g, "geometry_area", "مساحت مربع", "geometry", diff, fa_num(val),
+                        [f"ضلع مربع a = {fa_num(a)}", f"مساحت = a² = {fa_num(a)} × {fa_num(a)} = {fa_num(val)}"],
+                        "مساحت مربع برابر مربع ضلع است.", cls.name)
+                val = 4 * a
+                return build_result(
+                    g, "geometry_area", "محیط مربع", "geometry", diff, fa_num(val),
+                    [f"ضلع مربع a = {fa_num(a)}", f"محیط = ۴ × a = ۴ × {fa_num(a)} = {fa_num(val)}"],
+                    "محیط مربع چهار برابر ضلع است.", cls.name)
+
+        if (wants_area or wants_perim) and "مستطیل" in text and "مکعب" not in text and len(nums) >= 2:
+            a, b = nums[0], nums[1]
+            if a > 0 and b > 0:
+                if wants_area:
+                    val = a * b
+                    return build_result(
+                        g, "geometry_area", "مساحت مستطیل", "geometry", diff, fa_num(val),
+                        [f"طول = {fa_num(a)}، عرض = {fa_num(b)}", f"مساحت = طول × عرض = {fa_num(a)} × {fa_num(b)} = {fa_num(val)}"],
+                        "مساحت مستطیل برابر حاصل‌ضرب طول در عرض است.", cls.name)
+                val = 2 * (a + b)
+                return build_result(
+                    g, "geometry_area", "محیط مستطیل", "geometry", diff, fa_num(val),
+                    [f"طول = {fa_num(a)}، عرض = {fa_num(b)}", f"محیط = ۲ × (طول + عرض) = ۲ × ({fa_num(a)} + {fa_num(b)}) = {fa_num(val)}"],
+                    "محیط مستطیل دو برابر مجموع طول و عرض است.", cls.name)
+
+        if wants_area and "مثلث" in text and len(nums) >= 2:
+            b, h = nums[0], nums[1]
+            if b > 0 and h > 0:
+                val = b * h / 2.0
+                return build_result(
+                    g, "geometry_area", "مساحت مثلث", "geometry", diff, fa_num(val),
+                    [f"قاعده = {fa_num(b)}، ارتفاع = {fa_num(h)}",
+                     f"مساحت = (قاعده × ارتفاع) ÷ ۲ = ({fa_num(b)} × {fa_num(h)}) ÷ ۲ = {fa_num(val)}"],
+                    "مساحت مثلث برابر نصف حاصل‌ضرب قاعده در ارتفاع است.", cls.name)
+
+        if wants_area and "ذوزنقه" in text and len(nums) >= 3:
+            b1, b2, h = nums[0], nums[1], nums[2]
+            if b1 > 0 and b2 > 0 and h > 0:
+                val = (b1 + b2) * h / 2.0
+                return build_result(
+                    g, "geometry_area", "مساحت ذوزنقه", "geometry", diff, fa_num(val),
+                    [f"قاعده‌ها: {fa_num(b1)} و {fa_num(b2)}، ارتفاع = {fa_num(h)}",
+                     f"مساحت = ((قاعدهٔ بزرگ + قاعدهٔ کوچک) × ارتفاع) ÷ ۲ = {fa_num(val)}"],
+                    "مساحت ذوزنقه برابر میانگین دو قاعده ضربدر ارتفاع است.", cls.name)
+
+        if wants_area and "لوزی" in text and len(nums) >= 2:
+            d1, d2 = nums[0], nums[1]
+            if d1 > 0 and d2 > 0:
+                val = d1 * d2 / 2.0
+                return build_result(
+                    g, "geometry_area", "مساحت لوزی", "geometry", diff, fa_num(val),
+                    [f"قطرها: {fa_num(d1)} و {fa_num(d2)}", f"مساحت = (قطر بزرگ × قطر کوچک) ÷ ۲ = {fa_num(val)}"],
+                    "مساحت لوزی نصف حاصل‌ضرب دو قطر است.", cls.name)
+
+        # ۴) حجم احجام هندسی
+        if wants_vol and nums:
+            if ("مکعب مستطیل" in text or "مکعب‌مستطیل" in text or "متوازی‌السطوح" in text) and len(nums) >= 3:
+                a, b, c = nums[0], nums[1], nums[2]
+                if a <= 0 or b <= 0 or c <= 0:
+                    return None
+                val = a * b * c
+                return build_result(
+                    g, "solid_volume", "حجم مکعب‌مستطیل", "geometry", diff, fa_num(val),
+                    [f"ابعاد: {fa_num(a)} × {fa_num(b)} × {fa_num(c)}", f"حجم = طول × عرض × ارتفاع = {fa_num(val)}"],
+                    "حجم مکعب‌مستطیل حاصل‌ضرب سه بعد آن است.", cls.name)
+            if "مکعب" in text and len(nums) == 1:
+                a = nums[0]
+                if a <= 0:
+                    return None
+                val = a ** 3
+                return build_result(
+                    g, "solid_volume", "حجم مکعب", "geometry", diff, fa_num(val),
+                    [f"ضلع مکعب = {fa_num(a)}", f"حجم = a³ = {fa_num(a)}³ = {fa_num(val)}"],
+                    "حجم مکعب برابر توان سوم ضلع است.", cls.name)
+            if "استوانه" in text and len(nums) >= 2:
+                r, h = nums[0], nums[1]
+                if r <= 0 or h <= 0:
+                    return None
+                coef = r * r * h
+                return build_result(
+                    g, "solid_volume", "حجم استوانه", "geometry", diff,
+                    f"{fa_num(coef)}π (≈ {fa_num(round(3.14 * coef, 2))})",
+                    [f"شعاع r = {fa_num(r)}، ارتفاع h = {fa_num(h)}",
+                     f"حجم = πr²h = {fa_num(coef)}π"],
+                    "حجم استوانه = مساحت قاعده × ارتفاع.", cls.name)
+            if "مخروط" in text and len(nums) >= 2 and g == "9":
+                r, h = nums[0], nums[1]
+                if r <= 0 or h <= 0:
+                    return None
+                coef = r * r * h / 3.0
+                return build_result(
+                    g, "solid_volume", "حجم مخروط", "geometry", diff,
+                    f"{fa_num(coef)}π",
+                    [f"شعاع r = {fa_num(r)}، ارتفاع h = {fa_num(h)}",
+                     f"حجم = (۱/۳)πr²h = {fa_num(coef)}π"],
+                    "حجم مخروط یک‌سوم استوانهٔ هم‌قاعده و هم‌ارتفاع است.", cls.name)
+            if "کره" in text and len(nums) >= 1 and g == "9":
+                r = nums[0]
+                if r <= 0:
+                    return None
+                coef = 4 * (r ** 3) / 3.0
+                return build_result(
+                    g, "solid_volume", "حجم کره", "geometry", diff,
+                    f"{fa_num(coef)}π",
+                    [f"شعاع کره r = {fa_num(r)}",
+                     f"حجم = (۴/۳)πr³ = {fa_num(coef)}π"],
+                    "حجم کره از فرمول (4/3)πr³ به‌دست می‌آید.", cls.name)
+
+        return None
 
     @classmethod
     def try_solve(cls, text: str, profile: dict) -> dict | None:
@@ -586,9 +866,12 @@ class GeometryEngine:
         diff = profile.get("difficulty") or "easy"
         text = normalize_text(text)  # راند ۴۳: دفاع — ارقام/ممیز فارسی همیشه نرمال
         nums = numbers_in(text)
-        if not _ME or len(nums) < 2:
-            return None
         if not ("وتر" in text or "فیثاغورس" in text or "قائم" in text):
+            return cls._try_general_geometry(text, g, diff)
+        # قضیهٔ فیثاغورس فقط در پایهٔ هشتم و نهم (کتاب هشتم) مجاز است
+        if g not in ("8", "9"):
+            return None
+        if not _ME or len(nums) < 2:
             return None
 
         # راند ۴۳ — بازنویسی کامل: سؤال را «بخوان» نه اینکه همیشه وتر بساز.
@@ -647,6 +930,8 @@ class GeometryEngine:
                  f"b = √({fa_num(hyp * hyp)} − {fa_num(s * s)}) = {fa_num(val)}"],
                 "در مثلث قائم‌الزاویه، مربع وتر برابر مجموع مربع‌های دو قائمه است.", cls.name)
 
+        if len(legs) < 2:
+            return None
         a, b = legs[0], legs[1]
         if a <= 0 or b <= 0:
             return None
@@ -833,11 +1118,15 @@ _ENGINE_BY_TOPIC = {
     "gcd_lcm": ArithmeticEngine,
     "primes": ArithmeticEngine,
     "arithmetic": ArithmeticEngine,
+    "fraction": ArithmeticEngine,
+    "power_root": ArithmeticEngine,
     "integer_ops": ArithmeticEngine,
     "equation_linear": EquationEngine,
     "equation_quadratic": EquationEngine,
     "pythagoras": GeometryEngine,
     "geometry_area": GeometryEngine,
+    "geometry_angle": GeometryEngine,
+    "solid_volume": GeometryEngine,
     "percent": PercentEngine,
     "proportion": PercentEngine,
     "sequence": SequenceEngine,
@@ -872,10 +1161,10 @@ class GradeSolver:
 
 
 class Grade7Solver(GradeSolver):
-    """پایهٔ هفتم — فقط سرفصل هفتم: صحیح‌ها، کسر، تناسب، درصد، الگو، آمار."""
+    """پایهٔ هفتم — فقط سرفصل هفتم: صحیح‌ها، کسر، تناسب، درصد، الگو، هندسه و آمار."""
     GRADE = "7"
     CAPABILITIES = frozenset({
-        "arithmetic", "equation", "percent", "sequence",
+        "arithmetic", "equation", "geometry", "percent", "sequence",
     })
 
 
@@ -909,12 +1198,90 @@ def get_solver(grade):
 
 _FA_TO_EN = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫×÷−", "01234567890123456789.*/-")
 
+_NUM_WORDS_CARD = {
+    "صفر": 0, "یک": 1, "دو": 2, "سه": 3, "چهار": 4, "پنج": 5,
+    "شش": 6, "شیش": 6, "هفت": 7, "هشت": 8, "نه": 9, "ده": 10,
+    "یازده": 11, "دوازده": 12, "سیزده": 13, "چهارده": 14, "پانزده": 15,
+    "شانزده": 16, "هفده": 17, "هجده": 18, "نوزده": 19, "بیست": 20,
+    "سی": 30, "چهل": 40, "پنجاه": 50, "شصت": 60, "هفتاد": 70, "هشتاد": 80, "نود": 90,
+    "صد": 100, "یکصد": 100, "دویست": 200, "سیصد": 300, "چهارصد": 400, "پانصد": 500,
+    "ششصد": 600, "هفتصد": 700, "هشتصد": 800, "نهصد": 900, "هزار": 1000,
+}
+
+_ORD_DENOMS = {
+    "دوم": 2, "سوم": 3, "چهارم": 4, "پنجم": 5, "ششم": 6,
+    "هفتم": 7, "هشتم": 8, "نهم": 9, "دهم": 10, "دوازدهم": 12,
+    "پانزدهم": 15, "بیستم": 20, "صدم": 100,
+}
+
+
+def _replace_persian_num_words(s: str) -> str:
+    # اعداد مرکب مثل «بیست و پنج» / «صد و بیست»
+    tens = "بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود"
+    units = "یک|دو|سه|چهار|پنج|شش|شیش|هفت|هشت|نه"
+    hundreds = "صد|یکصد|دویست|سیصد|چهارصد|پانصد|ششصد|هفتصد|هشتصد|نهصد"
+
+    def _repl_compound(m):
+        parts = [p.strip() for p in re.split(r"\s+و\s+", m.group(0))]
+        return str(sum(_NUM_WORDS_CARD.get(p, 0) for p in parts))
+
+    s = re.sub(
+        rf"\b(?:{hundreds})\s+و\s+(?:{tens})\s+و\s+(?:{units})\b",
+        _repl_compound, s,
+    )
+    s = re.sub(rf"\b(?:{hundreds})\s+و\s+(?:{tens}|{units})\b", _repl_compound, s)
+    s = re.sub(rf"\b(?:{tens})\s+و\s+(?:{units})\b", _repl_compound, s)
+    # کلمات عددی مستقل (مراقب «دو سوم» — مخرج ترتیبی «دوم/سوم/...» دست‌نخورده می‌ماند)
+    for word, val in sorted(_NUM_WORDS_CARD.items(), key=lambda kv: -len(kv[0])):
+        s = re.sub(rf"(?<![\u0621-\u06CC0-9]){re.escape(word)}(?![\u0621-\u06CC0-9])", str(val), s)
+    return s
+
+
+def _replace_persian_fractions(s: str) -> str:
+    denom_pat = "|".join(sorted(_ORD_DENOMS.keys(), key=len, reverse=True))
+    # «2 سوم از 15» یا «3 چهارمِ 24»
+    def _frac_of(m):
+        num = m.group(1)
+        den = _ORD_DENOMS[m.group(2)]
+        target = m.group(3)
+        return f"(({num}/{den})*{target})"
+
+    s = re.sub(
+        rf"(\d+(?:\.\d+)?)\s+({denom_pat})(?:\s*ِ|\s+از|\s+)\s*(\d+(?:\.\d+)?)",
+        _frac_of, s,
+    )
+    # «2 سوم» مستقل → (2/3)
+    s = re.sub(
+        rf"(\d+(?:\.\d+)?)\s+({denom_pat})(?![\u0621-\u06CC])",
+        lambda m: f"({m.group(1)}/{_ORD_DENOMS[m.group(2)]})", s,
+    )
+    # «نصفِ 80» / «ثلثِ 30» / «ربعِ 40»
+    for kw, d in (("نصف", 2), ("ثلث", 3), ("ربع", 4), ("خمس", 5)):
+        s = re.sub(
+            rf"{kw}ِ?\s*(?:از|ِ)?\s*(\d+(?:\.\d+)?)",
+            lambda m, den=d: f"((1/{den})*{m.group(1)})", s,
+        )
+        s = re.sub(rf"(?<![\u0621-\u06CC]){kw}(?![\u0621-\u06CC])", f"(1/{d})", s)
+    return s
+
 
 def _eval_fraction_ast(node: ast.AST) -> Fraction:
     if isinstance(node, ast.Expression):
         return _eval_fraction_ast(node.body)
     if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
         return Fraction(str(node.value))
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and len(node.args) == 1:
+        arg = _eval_fraction_ast(node.args[0])
+        if node.func.id == "abs":
+            return abs(arg)
+        if node.func.id == "isqrt":
+            if arg < 0:
+                raise ValueError("جذر منفی")
+            sn = math.isqrt(arg.numerator)
+            sd = math.isqrt(arg.denominator)
+            if sn * sn == arg.numerator and sd * sd == arg.denominator:
+                return Fraction(sn, sd)
+            raise ValueError("جذر غیرگویا")
     if isinstance(node, ast.UnaryOp):
         val = _eval_fraction_ast(node.operand)
         if isinstance(node.op, ast.USub):
@@ -949,6 +1316,12 @@ def _solve_persian_word_math(raw_text: str, grade: str) -> dict | None:
     txt = str(raw_text or "").replace("٬", "").strip().translate(_FA_TO_EN)
     if not txt:
         return None
+    # سؤالات هندسی و معادله‌های صریح توسط موتورهای تخصصی حل می‌شوند
+    if re.search(r"مساحت|محیط|حجم|متمم|مکمل|زاویه|زوایای|مثلث|مستطیل|ذوزنقه|دایره|فیثاغورس|وتر|استوانه|مخروط|کره", txt):
+        return None
+    if re.search(r"(?:عددی|یک\s+عدد|آن\s+عدد|نصفش|برابرش)", txt) and re.search(r"(?:برابر|مساوی|شود|شده\s+است|=)", txt):
+        return None
+
     # حذف عبارات دستوری رایج در ابتدا/انتها
     expr = re.sub(r"^(?:حاصل|مقدار|جواب|محاسبه\s*کن|حساب\s*کن)\s*", "", txt)
     expr = re.sub(r"[؟?＝=]+\s*$", "", expr).strip()
@@ -979,12 +1352,34 @@ def _solve_persian_word_math(raw_text: str, grade: str) -> dict | None:
         # واژه‌های باقی‌ماندهٔ همین الگو را پاک کن تا عبارت عددی خالص بماند
         expr = re.sub(r"^(?:قیمت|مبلغ|عدد|مقدار)\s*", "", expr)
         expr = re.sub(r"\s*(?:قیمت\s+نهایی|چقدر\s+می[\s‌]*شود|چند\s+است|چقدر\s+است)\s*[؟?]*\s*$", "", expr)
-        # راند ۴۵: هر واژهٔ فارسیِ باقی‌مانده (شامل نیم‌فاصلهٔ U+200C) را کنار بگذار —
-        # فقط بلندترین زیررشتهٔ کاملاً ریاضی را نگه دار
         _m = re.search(r"[0-9+\-*/().\s]+", expr)
         if _m and _m.group(0).strip():
             expr = _m.group(0).strip()
     percent_note = (n_dec or n_inc) > 0
+
+    # تبدیل اعداد حروفی و کسرهای کلامی فارسی («دو سوم از ۱۵»، «نصف ۸۰»)
+    expr = re.sub(r"\b(دو|سه|چهار|پنج)[\u200c]?برابر", r"\1 برابر", expr)
+    expr = _replace_persian_num_words(expr)
+    expr = _replace_persian_fractions(expr)
+    expr = re.sub(r"\bمنفی\s+(\d+(?:\.\d+)?)", r"(-\1)", expr)
+
+    # قدر مطلق، جذر، مجذور و مکعب فارسی
+    expr = re.sub(r"قدر\s*مطلقِ?\s*\(([^()]+)\)", r"abs(\1)", expr)
+    expr = re.sub(r"قدر\s*مطلقِ?\s*(-?\d+(?:\.\d+)?)", r"abs(\1)", expr)
+    expr = re.sub(r"(?:جذر|ریشهٔ?\s*دوم|رادیکال)ِ?\s*\(([^()]+)\)", r"isqrt(\1)", expr)
+    expr = re.sub(r"(?:جذر|ریشهٔ?\s*دوم|رادیکال)ِ?\s*(\d+(?:\.\d+)?)", r"isqrt(\1)", expr)
+    expr = re.sub(r"(?:مجذور|مربع)ِ?\s*\(([^()]+)\)", r"((\1)**2)", expr)
+    expr = re.sub(r"(?:مجذور|مربع)ِ?\s*(-?\d+(?:\.\d+)?)", r"((\1)**2)", expr)
+    expr = re.sub(r"مکعبِ?\s*\(([^()]+)\)", r"((\1)**3)", expr)
+    expr = re.sub(r"مکعبِ?\s*(-?\d+(?:\.\d+)?)", r"((\1)**3)", expr)
+
+    # ضرب کلامی مرکب: «دو برابر ۲۵ منهای ۱۰» → «(2*25) - 10»
+    expr = re.sub(
+        r"(\d+(?:\.\d+)?)\s*برابرِ?\s*(?:از\s*)?((?:abs|isqrt)\([^()]+\)|\([^()]*(?:\([^()]*\)[^()]*)*\)|-?\d+(?:\.\d+)?)",
+        r"(\1*\2)",
+        expr,
+    )
+
     # توان با نشان ^ (-caret) → ** (نماد توان در پایتون)
     expr = re.sub(r"\s*\^\s*", "**", expr)
     # «۲ به توان ۱۰» → 2 ** 10
@@ -994,12 +1389,12 @@ def _solve_persian_word_math(raw_text: str, grade: str) -> dict | None:
     expr = re.sub(r"(?:منهای|منها)", " - ", expr)
     expr = re.sub(r"(?:ضربدر|ضرب\s+در)", " * ", expr)
     expr = re.sub(r"(?:تقسیم\s+بر|تقسیم)", " / ", expr)
-    expr = re.sub(r"\b(?:را\s+محاسبه\s+کن|را\s+حساب\s+کن|چند\s+می[‌ ]?شود|چقدر\s+است|کدام\s+است)\b", "", expr)
+    expr = re.sub(r"\b(?:عدد|عبارت|برابر|چیست|چیه|را\s+محاسبه\s+کن|را\s+حساب\s+کن|چند\s+می[‌ ]?شود|چقدر\s+است|چند\s+است|کدام\s+است)\b", "", expr)
     expr = re.sub(r"\s+", " ", expr).strip()
-    # فقط اگر عبارت شامل عملگر باشد و تمام کاراکترها ریاضی باشند
-    if not re.search(r"[+\-*/]", expr):
+    # فقط اگر عبارت شامل عملگر یا تابع ریاضی باشد و تمام کاراکترها مجاز باشند
+    if not (re.search(r"[+\-*/]", expr) or "abs(" in expr or "isqrt(" in expr):
         return None
-    if not re.fullmatch(r"[0-9+\-*/().\s]+", expr):
+    if not re.fullmatch(r"(?:abs|isqrt|[0-9+\-*/().\s])+", expr):
         return None
     try:
         tree = ast.parse(expr, mode="eval")

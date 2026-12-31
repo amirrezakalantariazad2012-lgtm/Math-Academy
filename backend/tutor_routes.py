@@ -261,17 +261,19 @@ def review_complete_route():
     out = complete_review_session(uid, results)
     if not out.get("success"):
         return jsonify(out), 400
-    # XP سمت سرور — همان الگوی بقیه‌ی endpointها
+    # XP سمت سرور — داخل قفل کاربر؛ اول ذخیرهٔ state، سپس ثبت XP
     try:
         from backend.gamification import award_xp, _load_state, _save_state
         from backend.learning_path import register_activity_xp
+        from backend.user_state import state_lock
         xp_award = int(out.get("xpAward", 0) or 0)
-        new_xp = award_xp(uid, xp_award, update_streak=False)
-        state = _load_state(uid)
-        learning = state.get("learning") or {}
-        gam = register_activity_xp(learning, xp_award)
-        state["learning"] = learning
-        _save_state(uid, state)
+        with state_lock(uid):
+            state = _load_state(uid)
+            learning = state.get("learning") or {}
+            gam = register_activity_xp(learning, xp_award)
+            state["learning"] = learning
+            _save_state(uid, state)
+            new_xp = award_xp(uid, xp_award, update_streak=False)
         out["xp"] = new_xp
         out["streak"] = gam.get("streak")
         out["dailyXp"] = gam.get("dailyXp")

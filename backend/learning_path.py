@@ -1051,7 +1051,7 @@ def complete_unit_test(state: dict, unit_id: str, results: list[dict], track: st
     progress_entry = {
         "passed": bool(passed) or bool(prev.get("passed")),
         "bestAccuracy": round(max(float(prev.get("bestAccuracy") or 0), accuracy), 3),
-        "completedAt": _dt.datetime.utcnow().isoformat(),
+        "completedAt": _tehran_now().isoformat(),
     }
     progress[key] = progress_entry
 
@@ -1070,15 +1070,16 @@ def complete_unit_test(state: dict, unit_id: str, results: list[dict], track: st
     update_quest_progress(learning, "quiz")
     gam = register_activity_xp(learning, xp_award)
 
-    # unlock the first lesson of the next unit for the response
-    # راند ۴۰: شناسهٔ واحد بعدی + شرط امتیاز صریح (قانون عمومی unlock)
+    unit_title = unit.get("title") or unit_id
     return {
         "success": True,
+        "unitTitle": unit_title,
         "passed": passed,
         "accuracy": round(accuracy * 100, 1),
         "correct": correct,
         "total": total,
         "xpAward": xp_award,
+        "gemsAward": gems_award,
         "passThreshold": 0.7,
         "unlockedNextUnit": passed,
         "progressEntry": {"learning": {"progress": {key: progress_entry}}},

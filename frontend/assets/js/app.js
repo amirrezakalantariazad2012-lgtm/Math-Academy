@@ -426,6 +426,7 @@ window.rebuildChapterNav = () => { /* Proxy است — همیشه پایهٔ ف�
 window.GRADE7_CHAPTERS = GRADE7_CHAPTERS;
 window.GRADE8_CHAPTERS = GRADE8_CHAPTERS;
 window.GRADE9_CHAPTERS = GRADE9_CHAPTERS;
+window.HOME_GRADES = HOME_GRADES;
 window.GRADE_NAV = GRADE_NAV;
 window.CHAPTER_NAV = CHAPTER_NAV;
 window.getCurrentPage = () => currentPage;
@@ -521,14 +522,16 @@ function closeChapterNavModal() {
     if (modal) modal.hidden = true;
 }
 
-async function openChapterNavModal(chapterNum) {
+async function openChapterNavModal(chapterNum, gradeKey) {
     ensureChapterNavModal();
-    const chapter = getHomeChapters().find(c => c.num === chapterNum);
-    const nav = getChapterNav(chapterNum);
+    const gKey = ['7', '8', '9'].includes(String(gradeKey || '')) ? String(gradeKey) : currentGradeKey();
+    const gInfo = HOME_GRADES[gKey] || HOME_GRADES['8'];
+    const chapter = (gInfo.chapters || []).find(c => c.num === chapterNum);
+    const nav = (GRADE_NAV[gKey] && GRADE_NAV[gKey][chapterNum]) || { proofs: [], solver: [], quiz: [] };
     const modal = document.getElementById('chapter-nav-modal');
     if (!modal || !chapter) return;
 
-    modal.querySelector('#chapter-nav-badge').textContent = `فصل ${typeof faNum === 'function' ? faNum(chapter.num) : chapter.num}`;
+    modal.querySelector('#chapter-nav-badge').textContent = `${gInfo.title} · فصل ${typeof faNum === 'function' ? faNum(chapter.num) : chapter.num}`;
     modal.querySelector('#chapter-nav-title').textContent = chapter.title;
 
     const groupsEl = modal.querySelector('.chapter-nav-modal__groups');
@@ -1598,10 +1601,32 @@ function navigateToPage(page, options = {}) {
  * صفحهٔ ورود می‌پرید. حالا هر جابه‌جایی بین پنل‌ها یک entry می‌نویسد
  * (#/quiz) و popstate پنل قبلی را باز می‌کند؛ Back روی آخرین entry
  * کاربر را در برنامه نگه می‌دارد. */
+const SPA_PATH_ALIASES = {
+    chatbot: 'game',
+    admin: 'adminpanel',
+    teacher: 'teacherpanel',
+};
+const SPA_KNOWN_PAGES = new Set([
+    'home', 'learn', 'quiz', 'proofs', 'solver', 'prediction',
+    'others', 'challenges', 'games', 'game', 'about', 'help',
+    'adminpanel', 'tasks', 'myplanner', 'teacherpanel', 'olympiad',
+]);
+function resolveInitialRoute() {
+    const hm = (location.hash || '').match(/^#\/([a-z0-9_-]+)/i);
+    if (hm) {
+        const hp = SPA_PATH_ALIASES[hm[1].toLowerCase()] || hm[1].toLowerCase();
+        if (SPA_KNOWN_PAGES.has(hp)) return hp;
+    }
+    const seg = (location.pathname || '').replace(/^\/+|\/+$/g, '').split('/')[0].toLowerCase();
+    if (!seg || seg === 'dashboard' || seg === 'index.html') return null;
+    const pp = SPA_PATH_ALIASES[seg] || seg;
+    return SPA_KNOWN_PAGES.has(pp) ? pp : null;
+}
+window.resolveInitialRoute = resolveInitialRoute;
+
 var __suppressNextPop = false;
 function currentHistoryPage() {
-    const m = (location.hash || '').match(/^#\/([a-z_]+)/i);
-    return m ? m[1] : null;
+    return resolveInitialRoute();
 }
 function syncHistory(options) {
     if (options && options.fromPop) return;
@@ -1630,17 +1655,19 @@ function onPopState(ev) {
     }
 }
 
-function initHistoryNavigation() {
+function initHistoryNavigation(initialRoute) {
     window.addEventListener('popstate', function (ev) {
         if (__suppressNextPop) { __suppressNextPop = false; return; }
         onPopState(ev);
     });
-    /* ورود اولیه: اگر هش پنل داشت، همان پنل باز شود */
-    const initial = currentHistoryPage();
+    /* ورود اولیه: اگر مسیر مستقیم (/proofs, /learn, ...) یا هش پنل داشت، همان پنل باز شود */
+    const initial = initialRoute || currentHistoryPage();
     if (initial && initial !== currentPage) {
         const guestOnlyLocked = ['game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'prediction', 'history'];
         if (!guestOnlyLocked.includes(initial) || (typeof isGuestUser === 'function' && !isGuestUser())) {
             try { navigateToPage(initial, { force: true }); } catch (e) {}
+        } else {
+            syncHistory({});
         }
     } else {
         syncHistory({});
@@ -1657,6 +1684,7 @@ function initSidebarNavigation() {
         });
     });
 }
+window.navigateToPage = navigateToPage;
 
 // initProofsInteractions is defined in proofs_enhanced.js
 
@@ -1680,6 +1708,7 @@ function sieveOfEratosthenes(limit) {
 // Initialize event listeners when DOM is ready
 document.addEventListener('DOMContentLoaded', async () => {
     document.addEventListener('keydown', handleEscapeKey);
+    const initialRoute = resolveInitialRoute();
 
     if (typeof initUserSession === 'function') {
         await initUserSession();
@@ -1689,16 +1718,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateFullscreenButtonState();
     document.addEventListener('fullscreenchange', updateFullscreenButtonState);
     initSidebarNavigation();
-    initHistoryNavigation();
+    initHistoryNavigation(initialRoute);
     if (typeof initLeaderboardSidebar === 'function') initLeaderboardSidebar();
     initHomeChapterInteractions();
     if (typeof initProfileInteractions === 'function') initProfileInteractions();
 
     const savedPage = (typeof getUserAppState === 'function' && getUserAppState().currentPage) || 'home';
-    if (savedPage && savedPage !== 'home') {
-        currentPage = '';
-        navigateToPage(savedPage);
-    } else {
+    const targetPage = initialRoute || (savedPage && savedPage !== 'home' ? savedPage : null);
+    if (targetPage && targetPage !== currentPage) {
+        const guestOnlyLocked = ['game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'prediction', 'history'];
+        if (!guestOnlyLocked.includes(targetPage) || (typeof isGuestUser === 'function' && !isGuestUser())) {
+            currentPage = '';
+            navigateToPage(targetPage, { force: true });
+        }
+    } else if (!initialRoute && currentPage === 'home') {
         if (typeof refreshUserUI === 'function') refreshUserUI();
         if (typeof window.applyHomeLocks === 'function') window.applyHomeLocks();
         /* راند ۳۹: بریفینگ خانه در اولین بارگذاری — بعد از آماده‌شدن نشست */

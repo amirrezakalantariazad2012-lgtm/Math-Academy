@@ -400,8 +400,13 @@ async function initUserSession() {
         } catch (_) { /* ignore */ }
     }
     if (!raw) {
-        window.location.href = '/';
-        return;
+        if (sessionStorage.getItem('guest_app_state')) {
+            raw = JSON.stringify({ id: 0, username: 'guest', fullname: 'مهمان', role: 'guest', is_guest: true });
+            sessionStorage.setItem('user', raw);
+        } else {
+            window.location.href = '/';
+            return;
+        }
     }
 
     let user = JSON.parse(raw);
@@ -434,6 +439,7 @@ async function initUserSession() {
     }
 
     refreshUserSidebarUI();
+    window.__userSessionReady = true;
     // راند ۲۱: نمایش/مخفی‌کردن دکمهٔ «پنل مدیریت» بر اساس نقش کاربر
     try {
         if (typeof window.refreshAdminButton === 'function') window.refreshAdminButton();
@@ -452,8 +458,12 @@ async function initUserSession() {
             || (userAppState.profile && userAppState.profile.grade) || '');
         if (g && typeof window.getCurrentPage === 'function'
             && typeof window.navigateToPage === 'function') {
-            const pg = window.getCurrentPage();
-            if (pg) window.navigateToPage(pg, { force: true });
+            const initialRoute = typeof window.resolveInitialRoute === 'function' ? window.resolveInitialRoute() : null;
+            const pg = initialRoute || window.getCurrentPage();
+            const guestOnlyLocked = ['history', 'prediction', 'game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel'];
+            if (pg && (!guestOnlyLocked.includes(pg) || !isGuestUser())) {
+                window.navigateToPage(pg, { force: true });
+            }
         }
     } catch (_) { /* غیرحیاتی */ }
     initSidebarFromUserState();
@@ -578,20 +588,28 @@ function handleRemoteSyncRefresh() {
     }
 }
 
-const ACCESS_POLL_INTERVAL_MS = 20000;  // 5.5: 5s → 20s
+const ACCESS_POLL_INTERVAL_MS = 60000;
+let _lastAccessCheckTs = 0;
+
+function throttledCheckUserAccess() {
+    const now = Date.now();
+    if (now - _lastAccessCheckTs < 15000) return;
+    _lastAccessCheckTs = now;
+    checkUserAccess();
+}
 
 function accessPollTick() {
-    // 5.5: وقتی تب مخفی است، درخواستی ارسال نشود
     if (document.hidden) return;
-    checkUserAccess();
+    throttledCheckUserAccess();
 }
 
 function startAccessPolling() {
     if (_accessPollTimer) return;
+    _lastAccessCheckTs = Date.now();
     checkUserAccess();
     _accessPollTimer = setInterval(accessPollTick, ACCESS_POLL_INTERVAL_MS);
     document.addEventListener('visibilitychange', onAccessVisibility);
-    window.addEventListener('focus', checkUserAccess);
+    window.addEventListener('focus', throttledCheckUserAccess);
     window.addEventListener('remote-sync-complete', handleRemoteSyncRefresh);
 }
 
@@ -601,12 +619,12 @@ function stopAccessPolling() {
         _accessPollTimer = null;
     }
     document.removeEventListener('visibilitychange', onAccessVisibility);
-    window.removeEventListener('focus', checkUserAccess);
+    window.removeEventListener('focus', throttledCheckUserAccess);
     window.removeEventListener('remote-sync-complete', handleRemoteSyncRefresh);
 }
 
 function onAccessVisibility() {
-    if (!document.hidden) checkUserAccess();
+    if (!document.hidden) throttledCheckUserAccess();
 }
 
 window.checkUserAccess = checkUserAccess;

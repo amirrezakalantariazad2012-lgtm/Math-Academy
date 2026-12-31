@@ -41,8 +41,8 @@
     padding: 5px 9px;
     border-radius: 9px;
     border: 1px solid var(--sm-border, #cbd5e1);
-    background: var(--sm-surface, #fff);
-    color: inherit;
+    background: var(--sm-surface-2, #fff);
+    color: var(--sm-ink, #0f172a);
     font: inherit;
 }
 
@@ -117,6 +117,7 @@
     padding: 10px 14px;
     border-radius: 12px;
     background: var(--sm-surface, #fff);
+    color: var(--sm-ink, #0f172a);
     border: 1px solid var(--sm-border, #e2e8f0);
 }
 
@@ -186,9 +187,21 @@
     padding: 7px 12px;
     border-radius: 10px;
     border: 1px solid var(--sm-border, #cbd5e1);
-    background: var(--sm-surface, #fff);
-    color: inherit;
+    background: var(--sm-surface-2, #fff);
+    color: var(--sm-ink, #0f172a);
     font: inherit;
+}
+.soc-chat-send input::placeholder,
+.soc-chat-tools__field input::placeholder,
+.soc-duel-bar input::placeholder {
+    color: var(--sm-muted, #64748b);
+    opacity: 1;
+}
+.soc-duel-bar input,
+.soc-duel-bar select {
+    background: var(--sm-surface-2, #fff);
+    color: var(--sm-ink, #0f172a);
+    border: 1.5px solid var(--sm-border, #cbd5e1);
 }
 
 .soc-chat-send input:disabled {
@@ -272,7 +285,8 @@
     padding: 10px 12px;
     border-radius: 12px;
     border: 1px solid var(--sm-border, #e2e8f0);
-    background: var(--sm-surface, #fff);
+    background: var(--sm-surface-2, #fff);
+    color: var(--sm-ink, #0f172a);
     display: grid;
     gap: 6px;
 }
@@ -360,17 +374,44 @@
     cursor: default;
 }
 
-html[data-theme="dark"] .soc-chat-error,
-html[data-theme="dark"] .soc-chat-mute {
+html[data-theme="dark"] .soc-chat-error {
     color: #fde68a;
+    background: rgba(245, 158, 11, 0.18);
+}
+
+html[data-theme="dark"] .soc-chat-error[data-kind="error"] {
+    color: #fecaca;
+    border-color: #f87171;
+    background: rgba(239, 68, 68, 0.2);
+}
+
+html[data-theme="dark"] .soc-chat-error[data-kind="muted"],
+html[data-theme="dark"] .soc-chat-mute {
+    color: #ddd6fe;
+    border-color: #a78bfa;
+    background: rgba(124, 58, 237, 0.22);
 }
 
 html[data-theme="dark"] .soc-chat-error[data-kind="success"] {
-    color: #86efac;
+    color: #bbf7d0;
+    border-color: #4ade80;
+    background: rgba(22, 163, 74, 0.2);
 }
 
 html[data-theme="dark"] .soc-mod-item__flag {
     color: #fde68a;
+}
+
+html[data-theme="dark"] .soc-mod-item__flag.is-del,
+html[data-theme="dark"] .soc-mod-item.is-deleted .soc-mod-item__text,
+html[data-theme="dark"] .soc-mod-btn.is-danger {
+    color: #fecaca;
+    border-color: #f87171;
+}
+
+html[data-theme="dark"] .soc-mod-btn.is-ok {
+    color: #86efac;
+    border-color: #4ade80;
 }
 
 @media (max-width: 640px) {

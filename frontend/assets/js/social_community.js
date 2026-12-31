@@ -12,7 +12,7 @@
     'use strict';
 
     const esc = (s) => String(s == null ? '' : s)
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
     const CHAT_POLL_MS = 20000;
     const GRADE_LABELS = { all: 'همهٔ پایه‌ها', 7: 'پایه هفتم', 8: 'پایه هشتم', 9: 'پایه نهم' };
@@ -81,7 +81,7 @@
         const link = document.createElement('link');
         link.id = 'soc-chat-css';
         link.rel = 'stylesheet';
-        link.href = '/assets/css/social_chat.css?v=1';
+        link.href = '/assets/css/social_chat.css?v=2';
         document.head.appendChild(link);
     }
 
@@ -231,7 +231,7 @@
         }
 
         const scoreLine = (d.creator_score !== null || d.opponent_score !== null)
-            ? `<div class="soc-duel-score">${esc(d.creator_name)}: <b>${d.creator_score ?? '؟'}</b> — ${esc(d.opponent_name || '…')}: <b>${d.opponent_score ?? '؟'}</b></div>`
+            ? `<div class="soc-duel-score">${esc(d.creator_name)}: <b>${esc(d.creator_score ?? '؟')}</b> — ${esc(d.opponent_name || '…')}: <b>${esc(d.opponent_score ?? '؟')}</b></div>`
             : '';
 
         return `
@@ -250,12 +250,13 @@
     }
 
     function fmtMath(t) {
+        const raw = String(t ?? '');
         try {
             if (typeof QuizMath !== 'undefined' && typeof QuizMath.formatText === 'function') {
-                return QuizMath.formatText(String(t ?? ''));
+                return QuizMath.formatText(raw);
             }
         } catch (_) {}
-        return esc(t);
+        return esc(raw);
     }
 
     function openDuelArena(duel) {
@@ -264,7 +265,7 @@
         const qs = duel.questions || [];
         arena.innerHTML = `
             <div class="soc-arena">
-                <h4>⚔️ ${esc(duel.title)} — ۵ سؤال سریع</h4>
+                <h4>⚔️ ${fmtMath(duel.title)} — ۵ سؤال سریع</h4>
                 ${qs.map((q, qi) => `
                     <div class="soc-q">
                         <p><b>${qi + 1}.</b> ${fmtMath(q.text)}</p>
@@ -283,6 +284,22 @@
                     <button type="button" id="duel-cancel-btn" class="tt-btn ghost">بستن</button>
                 </div>
             </div>`;
+        try {
+            if (typeof renderMathInContainer === 'function') renderMathInContainer(arena);
+            if (typeof renderMathInElement === 'function') {
+                renderMathInElement(arena, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false },
+                        { left: '\\(', right: '\\)', display: false },
+                        { left: '\\[', right: '\\]', display: true },
+                    ],
+                    output: 'html',
+                    throwOnError: false,
+                    ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
+                });
+            }
+        } catch (_) {}
         document.getElementById('duel-cancel-btn')?.addEventListener('click', () => { arena.innerHTML = ''; });
         document.getElementById('duel-submit-btn')?.addEventListener('click', async () => {
             const answers = qs.map((_, qi) => {

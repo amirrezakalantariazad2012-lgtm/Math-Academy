@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import math
 import random
+import re
 
-GEN_VERSION = "v5.0"  # راند ۵۲: بانک باکیفیت کتاب‌محور (۱۸۲ سؤال نو) + تگ quality=2؛ bump برای reseed بانک
+GEN_VERSION = "v6.1"  # راند ۶۳: رفع ۱۴ باگ ریاضی و هم‌ترازی دقیق در مولد سوال؛ bump برای reseed بانک
 
 _PER_TOPIC = 500  # questions generated per topic (upgraded from 150)
 LETTERS = ("الف", "ب", "ج", "د")
@@ -49,11 +50,79 @@ def _fmt(x) -> str:
     return str(x)
 
 
+def _synth_extra_distractors(correct: str, existing: set[str], rng: random.Random) -> list[str]:
+    """Generate mathematically distinct fallback distractors when raw distractors collide."""
+    out: list[str] = []
+    # Case 1: \frac{a}{b}
+    mf = re.fullmatch(r"(-?)\\frac\{(\d+)\}\{(\d+)\}", correct.strip())
+    if mf:
+        sign, a_s, b_s = mf.group(1), int(mf.group(2)), int(mf.group(3))
+        candidates = [
+            f"{sign}\\frac{{{a_s + 1}}}{{{b_s}}}",
+            f"{sign}\\frac{{{max(1, a_s - 1)}}}{{{b_s}}}",
+            f"{sign}\\frac{{{a_s}}}{{{b_s + 1}}}",
+            f"{sign}\\frac{{{a_s}}}{{{max(1, b_s - 1)}}}",
+            f"{sign}\\frac{{{a_s + 2}}}{{{b_s + 1}}}",
+            f"{sign}\\frac{{{a_s + 1}}}{{{b_s + 2}}}",
+            f"\\frac{{{b_s + 1}}}{{{a_s + 1}}}",
+        ]
+        for c in candidates:
+            if c not in existing and c not in out:
+                out.append(c)
+                if len(out) >= 6:
+                    break
+        return out
+    # Case 2: $k\pi$
+    mp = re.fullmatch(r"\$(-?\d+)\\pi\$", correct.strip())
+    if mp:
+        k = int(mp.group(1))
+        for delta in (2, -2, 3, -1, 5, 10, 12):
+            nk = k + delta
+            if nk > 0:
+                c = f"${nk}\\pi$"
+                if c not in existing and c not in out:
+                    out.append(c)
+        return out
+    # Case 3: plain integer (with optional leading $)
+    mi = re.fullmatch(r"(\$?)(-?\d+)(\$?)", correct.strip())
+    if mi and mi.group(1) == mi.group(3):
+        wrap, val = mi.group(1), int(mi.group(2))
+        for delta in (1, -1, 2, -2, 3, -3, 5, -5, 4, 6):
+            c = f"{wrap}{val + delta}{wrap}"
+            if c not in existing and c not in out:
+                out.append(c)
+        return out
+    # Generic fallback
+    for k in range(1, 10):
+        c = f"{correct} (گزینه {k})" if not any(ch.isdigit() for ch in correct) else f"{k * 3 + 1}"
+        if c not in existing and c not in out:
+            out.append(c)
+    return out
+
+
 def _mk_options(rng: random.Random, correct, distractors: list) -> tuple[list, str]:
-    """Shuffle correct + 3 distractors into 4 options; return (options, letter)."""
-    opts = [str(correct)] + [str(d) for d in distractors[:3]]
+    """Shuffle correct + 3 unique distractors into 4 options; return (options, letter)."""
+    correct_s = str(correct)
+    seen = {correct_s.strip()}
+    uniq_d: list[str] = []
+    for d in distractors:
+        ds = str(d)
+        key = ds.strip()
+        if key and key not in seen:
+            seen.add(key)
+            uniq_d.append(ds)
+        if len(uniq_d) >= 3:
+            break
+    if len(uniq_d) < 3:
+        for extra in _synth_extra_distractors(correct_s, seen, rng):
+            if extra.strip() not in seen:
+                seen.add(extra.strip())
+                uniq_d.append(extra)
+            if len(uniq_d) >= 3:
+                break
+    opts = [correct_s] + uniq_d[:3]
     rng.shuffle(opts)
-    idx = opts.index(str(correct))
+    idx = opts.index(correct_s)
     labels = []
     for i, o in enumerate(opts):
         labels.append(f"{LETTERS[i]}) {o}")
@@ -131,10 +200,10 @@ def _gen_topic1(rng) -> list:  # کسرها و اعداد گویا
         a = rng.randint(1, b - 1)
         if t == "کلامی":
             tmpl = _pick(rng, [
-                "یک کیک به {b} برش مساوی تقسیم شده و {a} برش آن خورده شده است. چندمک کیک باقی مانده؟",
-                "بطری آبی {b} لیوان دارد؛ {a} لیوان آن نوشیده شده. چند لیوان آب در بطری مانده است؟",
-                "علی {b} بخش از مسیر مدرسه تا خانه را طی کرده و {a} بخش آن مانده. چندمک مسیر طی شده است؟",
-                "پول‌توجیهی سارا {b} قسمت است که {a} قسمتش را خراب کرده. چندمک پولش باقی مانده؟",
+                "یک کیک به {b} برش مساوی تقسیم شده و {a} برش آن خورده شده است. چه کسری از کیک باقی مانده است؟",
+                "بطری آبی {b} لیوان دارد؛ {a} لیوان آن نوشیده شده. چه کسری از آب بطری باقی مانده است؟",
+                "علی {a} بخش از {b} بخش مسیر مدرسه تا خانه را طی کرده است. چه کسری از مسیر باقی مانده است؟",
+                "پول‌توجیبی سارا {b} قسمت است که {a} قسمتش را خرج کرده. چه کسری از پولش باقی مانده است؟",
             ], i)
             matn = tmpl.format(b=b, a=a)
             correct = f"\\frac{{{b - a}}}{{{b}}}"
@@ -165,19 +234,27 @@ def _gen_topic1(rng) -> list:  # کسرها و اعداد گویا
                 b1, b2 = rng.choice([(4, 6), (5, 10), (3, 9), (8, 12), (6, 8)])
                 f1, f2 = rng.randint(1, b1 - 1), rng.randint(1, b2 - 1)
                 v1, v2 = f1 / b1, f2 / b2
-                bigger = "\\frac{{{}}}{{{}}}".format(f1, b1) if v1 > v2 else "\\frac{{{}}}{{{}}}".format(f2, b2)
-                opts, letter = _mk_options(rng, bigger, [f"\\frac{{{f1}}}{{{b1}}}" if v1 <= v2 else f"\\frac{{{f2}}}{{{b2}}}",
-                                                          "برابرند", "نمی‌توان مقایسه کرد"])
+                s1, s2 = f"\\frac{{{f1}}}{{{b1}}}", f"\\frac{{{f2}}}{{{b2}}}"
+                if abs(v1 - v2) < 1e-9:
+                    correct = "برابرند"
+                    distractors = [s1, s2, "نمی‌توان مقایسه کرد"]
+                elif v1 > v2:
+                    correct = s1
+                    distractors = [s2, "برابرند", "نمی‌توان مقایسه کرد"]
+                else:
+                    correct = s2
+                    distractors = [s1, "برابرند", "نمی‌توان مقایسه کرد"]
+                opts, letter = _mk_options(rng, correct, distractors)
                 out.append(_q(rng, f"کدام کسر بزرگ‌تر است: \\frac{{{f1}}}{{{b1}}} یا \\frac{{{f2}}}{{{b2}}}؟",
                                opts, letter, "با مخرج مشترک یا اعشار مقایسه کن.", d, t, "مخرج‌ها را هم‌مخرج کن."))
             elif kind == 1:
                 n = rng.randint(2, 9)
                 k = rng.randint(2, 5)
-                val = n * k
+                val = n * k * k
                 correct = _fa_num(val)
                 opts, letter = _mk_options(rng, correct, _num_distractors(rng, val))
-                out.append(_q(rng, f"\\frac{{{k}}}{{{k}}} از عدد {val * k} چند می‌شود؟", opts, letter,
-                               f"\\frac{{{k}}}{{{k}}}=1 پس کل عدد است — اینجا {val * k}", d, t, "کسر برابر ۱ است."))
+                out.append(_q(rng, f"\\frac{{{k}}}{{{k}}} از عدد {val} چند می‌شود؟", opts, letter,
+                               f"\\frac{{{k}}}{{{k}}}=1 پس کل عدد است — اینجا {val}", d, t, "کسر برابر ۱ است."))
             else:
                 b1, b2 = rng.choice([(2, 5), (3, 7), (4, 9), (5, 12), (3, 8)])
                 correct = f"\\frac{{{b2 - 1}}}{{{b2}}}"
@@ -240,19 +317,19 @@ def _gen_topic2(rng) -> list:  # معادلات درجه اول و دوم
                                   f"{a}(x+{b})={c} \\Rightarrow x+{b}={c // a} \\Rightarrow x={x}", d, t,
                                   "اول پرانتز را باز کن یا بر {a} تقسیم کن.".replace("{a}", str(a))))
                 else:
-                    # مقایسهٔ دو طرح قیمت: ax+b = sx+d → (s−a)x = b−d
+                    # مقایسهٔ دو طرح قیمت: ax+b = sx+rhs → (s−a)x = b−rhs
                     a = rng.randint(2, 5)
                     s = a + rng.randint(1, 3)
                     x = rng.randint(max(2, lo // 2), max(4, hi // 2))
-                    d = rng.randint(2, 15)
-                    b = d + (s - a) * x
+                    rhs = rng.randint(2, 15)
+                    b = rhs + (s - a) * x
                     correct = _fa_num(x)
                     opts, letter = _mk_options(rng, correct, _num_distractors(rng, x))
                     matn = (f"دو طرح اینترنت مقایسه شده‌اند: طرح اول هر گیگابایت {a} هزار تومان و ثبت‌نام {b} هزار تومان؛ "
-                            f"طرح دوم هر گیگابایت {s} هزار تومان و ثبت‌نام {d} هزار تومان. "
+                            f"طرح دوم هر گیگابایت {s} هزار تومان و ثبت‌نام {rhs} هزار تومان. "
                             f"در چه حجم مصرفی هر دو طرح هم‌قیمت می‌شوند؟")
                     out.append(_q(rng, matn, opts, letter,
-                                  f"{a}x+{b}={s}x+{d} \\Rightarrow {s - a}x={b - d} \\Rightarrow x={x}", d, t,
+                                  f"{a}x+{b}={s}x+{rhs} \\Rightarrow {s - a}x={b - rhs} \\Rightarrow x={x}", d, t,
                                   "دو عبارت قیمت را مساوی بگذار و جمله‌های x را یک سمت بفرست."))
             else:
                 a = rng.randint(2, 6)
@@ -273,7 +350,8 @@ def _gen_topic2(rng) -> list:  # معادلات درجه اول و دوم
         elif t == "استدلالی":
             kind = i % 3
             if kind == 0:
-                r1, r2 = rng.randint(2, 9 + _tier_of(i) * 2), rng.randint(2, 9)
+                r1 = rng.randint(2, 9 + _tier_of(i) * 2)
+                r2 = rng.choice([k for k in range(2, 10) if k != r1])
                 correct = f"x={r1} یا x={-r2}"
                 opts, letter = _mk_options(rng, correct, [f"x={-r1} یا x={r2}", f"x={r1} یا x={r2}", f"x={-r1} یا x={-r2}"])
                 out.append(_q(rng, f"جواب‌های معادله (x - {r1})(x + {r2}) = 0 کدام‌اند؟", opts, letter,
@@ -287,7 +365,7 @@ def _gen_topic2(rng) -> list:  # معادلات درجه اول و دوم
                                f"جذر و قرینه: x=\\pm\\sqrt{{{sq}}}=\\pm {k}", d, t, "دو جواب: مثبت و منفی."))
             else:
                 s = rng.randint(3, 9)
-                p = rng.randint(2, 8)
+                p = rng.choice([k for k in range(2, 9) if k != s])
                 # x^2 - (s+p)x + sp = 0 → roots s, p
                 correct = f"x={s} یا x={p}"
                 opts, letter = _mk_options(rng, correct, [f"x={s + p} یا x={p}", f"x={s} یا x={-p}", f"x={-s} یا x={p}"])
@@ -327,7 +405,8 @@ def _gen_topic3(rng) -> list:  # تجزیه عبارت‌های جبری و ات
         t = _type_of(i)
         lo, hi = RR[_tier_of(i)]
         if t == "کلامی":
-            a, b = rng.randint(20, 60 + _tier_of(i) * 10), rng.randint(20, 60)
+            b = rng.randint(10, 40)
+            a = b + rng.randint(5, 25 + _tier_of(i) * 5)
             correct = _fa_num(a * a - b * b)
             opts, letter = _mk_options(rng, correct, _num_distractors(rng, a * a - b * b))
             ctx = _pick(rng, [
@@ -390,18 +469,30 @@ def _gen_topic4(rng) -> list:  # فیثاغورس
         mult = rng.choice([1, 1, 2]) if _tier_of(i) < 3 else rng.choice([1, 2, 3])
         a, b, c = a * mult, b * mult, c * mult
         if t == "کلامی":
-            correct = _fa_num(c)
-            opts, letter = _mk_options(rng, correct, _num_distractors(rng, c))
-            ctx = _pick(rng, [
-                f"نردبانی به طول {c} به دیوار تکیه داده و پایه‌اش {a} متر فاصله دارد. تا چه ارتفاعی می‌رسد؟",
-                f"زمینی مستطیلی {a} در {b} متر است. قطرش چند متر است؟",
-                f"قایقی {a} کیلومتر شرق و {b} کیلومتر شمال رفته. فاصله‌ی مستقیمش از مبدأ؟",
-                f"مورچه‌ای روی یک مستطیل {a}×{b} از یک گوشه به گوشه‌ی قطری می‌رود. مسافتش چند است؟",
-                f"کابلی به طول {c} بین دو تیر عمودی کشیده شده؛ تیرها {b} متر فاصله دارند. ارتفاع تیرها؟",
-            ], i)
-            out.append(_q(rng, ctx, opts, letter,
-                          f"c^2 = {a}^2 + {b}^2 = {a * a + b * b} \\Rightarrow c = {c}", d, t,
-                          "وتر = جذر مجموع مربع‌های ساق‌ها"))
+            v_kind = i % 5
+            if v_kind == 0:
+                ctx = f"نردبانی به طول {c} متر به دیوار تکیه داده و پایه‌اش {a} متر از دیوار فاصله دارد. سرِ نردبان تا چه ارتفاعی از زمین می‌رسد؟"
+                correct = _fa_num(b)
+                opts, letter = _mk_options(rng, correct, _num_distractors(rng, b))
+                expl = f"b^2 = {c}^2 - {a}^2 = {c * c - a * a} \\Rightarrow b = {b}"
+                hint = "ساق = جذر(وتر² − ساق دیگر²)"
+            elif v_kind == 4:
+                ctx = f"کابلی به طول {c} متر از بالای یک تیر عمودی به نقطه‌ای روی زمین در فاصلهٔ {a} متری پایهٔ تیر کشیده شده است. ارتفاع تیر چند متر است؟"
+                correct = _fa_num(b)
+                opts, letter = _mk_options(rng, correct, _num_distractors(rng, b))
+                expl = f"b^2 = {c}^2 - {a}^2 = {c * c - a * a} \\Rightarrow b = {b}"
+                hint = "ساق = جذر(وتر² − ساق دیگر²)"
+            else:
+                ctx = [
+                    f"زمینی مستطیلی {a} در {b} متر است. قطرش چند متر است؟",
+                    f"قایقی {a} کیلومتر شرق و {b} کیلومتر شمال رفته. فاصله‌ی مستقیمش از مبدأ؟",
+                    f"مورچه‌ای روی یک مستطیل {a}×{b} از یک گوشه به گوشه‌ی قطری می‌رود. مسافتش چند است؟",
+                ][v_kind - 1]
+                correct = _fa_num(c)
+                opts, letter = _mk_options(rng, correct, _num_distractors(rng, c))
+                expl = f"c^2 = {a}^2 + {b}^2 = {a * a + b * b} \\Rightarrow c = {c}"
+                hint = "وتر = جذر مجموع مربع‌های ساق‌ها"
+            out.append(_q(rng, ctx, opts, letter, expl, d, t, hint))
         elif t == "مفهومی":
             kind = i % 3
             if kind == 0:
@@ -471,15 +562,14 @@ def _gen_topic5(rng) -> list:  # توان و ریشه (جذر)
                 hours = rng.randint(3, 6)
                 total = n ** hours
                 correct = _fa_num(total)
-                opts, letter = _mk_options(rng, correct, [_fa_num(n * hours), _fa_num(n ** (hours - 1) * 2), _fa_num(total * 2)])
-                out.append(_q(rng, f"تعداد باکتری‌ها هر ساعت {n} برابر می‌شود. اگر شروع با {n} باکتری باشد، بعد از {hours} ساعت چند باکتری داریم؟",
-                               opts, letter, f"{n}^{{{hours + 1}}} = {total} — شروع هم یک توان دارد", d, t, "رشد چندبرابری = توان"))
+                opts, letter = _mk_options(rng, correct, [_fa_num(n * hours), _fa_num(n ** (hours - 1)), _fa_num(n ** (hours + 1))])
+                out.append(_q(rng, f"تعداد باکتری‌ها هر ساعت {n} برابر می‌شود. اگر در ابتدا ۱ باکتری داشته باشیم، بعد از {hours} ساعت چند باکتری داریم؟",
+                               opts, letter, f"۱ × {n}^{{{hours}}} = {total}", d, t, "رشد چندبرابری = توان"))
             else:
                 n = rng.randint(2, 9)
-                p = rng.randint(2, 4)
-                val = n ** p
+                val = n ** 3
                 correct = _fa_num(val)
-                opts, letter = _mk_options(rng, correct, [_fa_num(n * p), _fa_num(val + n), _fa_num(n ** (p + 1))])
+                opts, letter = _mk_options(rng, correct, [_fa_num(n * 3), _fa_num(n ** 2), _fa_num(6 * n * n)])
                 out.append(_q(rng, f"یک مکعب چوبی {n} سانتی‌متر ضلع دارد. حجمش چند سانتی‌متر مکعب است؟", opts, letter,
                                f"حجم مکعب = ضلع به توان ۳: {n}^3 = {val}", d, t, "توان ۳ برای حجم مکعب"))
         elif t == "مفهومی":
@@ -497,11 +587,11 @@ def _gen_topic5(rng) -> list:  # توان و ریشه (جذر)
                 out.append(_q(rng, f"a^{m} \\div a^{n} = a^?  — توان نهایی؟", opts, letter,
                                "در تقسیم با پایه‌ی مشترک، توان‌ها تفریق می‌شوند.", d, t, "قانون تفریق توان‌ها"))
             else:
-                m = rng.randint(2, 6)
-                correct = f"{m * m}"
-                opts, letter = _mk_options(rng, correct, [f"{2 * m}", f"{m + m}", f"{m ** m}"])
+                m = rng.randint(3, 7)
+                correct = f"{2 * m}"
+                opts, letter = _mk_options(rng, correct, [f"{m * m}", f"{m + 2}", f"{m ** m}"])
                 out.append(_q(rng, f"(a^{m})^2 = a^? — توان نهایی؟", opts, letter,
-                               "توانِ توان: توان‌ها ضرب می‌شوند.", d, t, "قانون ضرب توان‌ها"))
+                               f"توانِ توان: توان‌ها ضرب می‌شوند ({m} × 2 = {2 * m}).", d, t, "قانون ضرب توان‌ها"))
         else:
             kind = i % 3
             if kind == 0:
@@ -679,13 +769,14 @@ def _gen_topic7(rng) -> list:  # هندسه و دایره‌ها
             op = i % 2
             if op == 0:
                 n = rng.randint(3, 8)
-                ang = rng.randint(35, 75)
+                avg = ((n - 2) * 180) // n
+                ang = avg - rng.randint(1, 5)
                 s = (n - 2) * 180
-                missing = s - ang * (n - 2)
+                missing = s - ang * (n - 1)
                 correct = _fa_num(missing)
                 opts, letter = _mk_options(rng, correct, _num_distractors(rng, missing))
                 out.append(_q(rng, f"در یک {names.get(n, f'{n}‌ضلعی')}، همه‌ی زاویه‌ها {ang} درجه‌اند به‌جز یکی. زاویه‌ی ناشناخته چند درجه است؟",
-                               opts, letter, f"مجموع {s}؛ {n - 2} زاویه × {ang} = {ang * (n - 2)}؛ {s} − {ang * (n - 2)} = {missing}", d, t,
+                               opts, letter, f"مجموع {s}؛ {n - 1} زاویه × {ang} = {ang * (n - 1)}؛ {s} − {ang * (n - 1)} = {missing}", d, t,
                                "اول مجموع زاویه‌ها را حساب کن"))
             else:
                 r = rng.choice([10, 20, 30, 40, 50])
@@ -786,15 +877,16 @@ def _gen_topic9(rng) -> list:  # جبر و ساده‌سازی
                 out.append(_q(rng, f"{a1}x + {a2}x ساده‌شده؟", opts, letter, "جمع ضرایب جملات متشابه.", d, t, "فقط جملات متشابه جمع می‌شوند."))
             elif kind == 1:
                 a, b, c = rng.randint(1, 6), rng.randint(2, 9), rng.randint(1, 9)
-                correct = f"{a}x + {a * c} + {b}"
-                opts, letter = _mk_options(rng, correct, [f"{a}x + {c} + {b}", f"{a + c}x + {b}", f"{a}x + {a + c}"])
+                correct = f"{a}x + {a * c + b}"
+                opts, letter = _mk_options(rng, correct, [f"{a}x + {c + b}", f"{a + c}x + {b}", f"{a}x + {a + c + b}"])
                 out.append(_q(rng, f"{a}(x + {c}) + {b} را ساده کن.", opts, letter,
-                               f"توزیع: {a}x + {a}×{c} + {b} = {a}x + {a * c} + {b}", d, t, "ضرب در همه‌ی جمله‌ها"))
+                               f"توزیع: {a}x + {a}×{c} + {b} = {a}x + {a * c + b}", d, t, "ضرب در همه‌ی جمله‌ها"))
             else:
-                a, b = rng.randint(2, 8), rng.randint(2, 8)
-                c = rng.randint(2, 9)
+                c = rng.randint(1, 5)
+                a = c + rng.randint(2, 6)
+                b = rng.randint(2, 8)
                 correct = f"{a - c}x + {b}"
-                opts, letter = _mk_options(rng, correct, [f"{a + c}x + {b}", f"{a - c}x + {b}", f"{a}x - {b}"])
+                opts, letter = _mk_options(rng, correct, [f"{a + c}x + {b}", f"{a - c}x - {b}", f"{a}x - {b}"])
                 out.append(_q(rng, f"{a}x + {b} - {c}x را ساده کن.", opts, letter,
                                f"{a}x − {c}x = {a - c}x", d, t, "جملات متشابه را با هم جمع کن"))
         else:
@@ -868,11 +960,12 @@ def _gen_topic10(rng) -> list:  # هم‌نهشتی مثلث‌ها — راند
         elif t == "استدلالی":
             kind = i % 4
             if kind == 0:
-                ang = rng.randint(30, 80)
-                correct = _fa_num(180 - 2 * ang)
-                opts, letter = _mk_options(rng, correct, _num_distractors(rng, 180 - 2 * ang))
-                out.append(_q(rng, f"در مثلث متساوی‌الساقین زاویه‌ی رأس {ang} درجه است. با استدلال «زوایای پایه‌ی مثلث متساوی‌الساقین برابرند»، هر زاویه‌ی پایه چند درجه است؟",
-                               opts, letter, f"زوایای پایه برابرند: ({180}-{ang})÷2 = {180 - 2 * ang}", d, t, "زوایای پایه برابر + مجموع ۱۸۰"))
+                v = rng.randint(10, 70) * 2
+                base = (180 - v) // 2
+                correct = _fa_num(base)
+                opts, letter = _mk_options(rng, correct, _num_distractors(rng, base))
+                out.append(_q(rng, f"در مثلث متساوی‌الساقین زاویه‌ی رأس {v} درجه است. با استدلال «زوایای پایه‌ی مثلث متساوی‌الساقین برابرند»، هر زاویه‌ی پایه چند درجه است؟",
+                               opts, letter, f"زوایای پایه برابرند: ({180}-{v})÷2 = {base}", d, t, "زوایای پایه برابر + مجموع ۱۸۰"))
             elif kind == 1:
                 # زنجیرهٔ استدلال با حالت ض‌ض‌زا در شکل واقعی
                 a = rng.randint(4, 9)
@@ -937,10 +1030,11 @@ def _gen_topic10(rng) -> list:  # هم‌نهشتی مثلث‌ها — راند
             else:
                 ang1 = rng.randint(30, 70)
                 ang2 = 180 - ang1 - rng.randint(30, 60)
-                correct = f"{ang1} و {ang2}"
-                opts, letter = _mk_options(rng, correct, [f"{ang2} و {ang1}", f"{ang1} و {180 - ang1 - ang2}", f"{ang1 + 10} و {ang2 - 10}"])
+                ang3 = 180 - ang1 - ang2
+                correct = _fa_num(ang3)
+                opts, letter = _mk_options(rng, correct, _num_distractors(rng, ang3))
                 out.append(_q(rng, f"در مثلثی دو زاویه {ang1} و {ang2} درجه است. زاویه‌ی سوم چند درجه است؟",
-                               opts, letter, f"{180} − {ang1} − {ang2} = {180 - ang1 - ang2}", d, t, "مجموع زوایا ۱۸۰"))
+                               opts, letter, f"{180} − {ang1} − {ang2} = {ang3}", d, t, "مجموع زوایا ۱۸۰"))
     return out
 
 
@@ -1024,11 +1118,13 @@ def _gen_topic12(rng) -> list:  # تناسب و درصد
             else:
                 items = rng.choice([(3, 7500), (5, 12000), (2, 3000), (4, 6800)])
                 n, price = items
-                x = rng.randint(2, 10)
-                correct = _fa_num(price * x)
-                opts, letter = _mk_options(rng, correct, _num_distractors(rng, price * x))
+                x = rng.choice([k for k in range(2, 11) if k != n])
+                unit = price // n
+                ans = unit * x
+                correct = _fa_num(ans)
+                opts, letter = _mk_options(rng, correct, _num_distractors(rng, ans))
                 out.append(_q(rng, f"اگر {n} دفتر {price} تومان باشد، {x} دفتر چند تومان است؟", opts, letter,
-                               f"قیمت واحد {price // n} تومان؛ {x} دفتر = {price // n}×{x} = {correct}", d, t, "اول قیمت واحد"))
+                               f"قیمت واحد {unit} تومان؛ {x} دفتر = {unit}×{x} = {ans}", d, t, "اول قیمت واحد"))
         elif t == "مفهومی":
             kind = i % 3
             if kind == 0:
@@ -1101,9 +1197,11 @@ def _gen_topic13(rng) -> list:  # الگوها و دنباله‌ها
                 out.append(_q(rng, f"دنباله 3، {3 + step}، {3 + 2 * step}، {3 + 3 * step}، … چه الگویی دارد؟", opts, letter,
                                "هر جمله به اندازه‌ی ثابت اضافه می‌شود.", d, t, "اختلاف جمله‌های متوالی را چک کن"))
             elif kind == 1:
+                a1 = rng.randint(2, 5)
+                r = rng.randint(2, 3)
                 correct = "هندسی"
                 opts, letter = _mk_options(rng, correct, ["حسابی", "فیبوناچی", "بدون الگو"])
-                out.append(_q(rng, f"دنباله {rng.randint(2, 4)}، {rng.randint(6, 9)}، {rng.randint(15, 27)}، … که هر جمله {rng.randint(2, 3)} برابر قبلی است، چه نام دارد؟",
+                out.append(_q(rng, f"دنباله {a1}، {a1 * r}، {a1 * r * r}، … که هر جمله {r} برابر قبلی است، چه نام دارد؟",
                                opts, letter, "ضرب ثابت ← هندسی", d, t, "تقسیم یا ضرب؟"))
             else:
                 correct = f"a_n = 2n + 1"
@@ -1183,7 +1281,8 @@ def _gen_topic14(rng) -> list:  # محیط و مساحت
             kind = i % 2
             if kind == 0:
                 a = rng.randint(lo, hi)
-                b1, b2 = rng.randint(2, 8), rng.randint(2, 8)
+                b1 = rng.randint(2, 6)
+                b2 = b1 + rng.randint(2, 6)
                 h = rng.randint(2, 9)
                 area = (b1 + b2) * h / 2
                 correct = _fmt(area)
@@ -1193,7 +1292,7 @@ def _gen_topic14(rng) -> list:  # محیط و مساحت
             else:
                 a = rng.randint(3, 12)
                 correct = _fa_num(a * a)
-                opts, letter = _mk_options(rng, correct, [_fa_num(4 * a), _fa_num(2 * a), _fa_num(a * a / 2 if isinstance(a * a / 2, int) else round(a * a / 2, 1))])
+                opts, letter = _mk_options(rng, correct, [_fa_num(4 * a), _fa_num(2 * a), _fmt(a * a / 2)])
                 out.append(_q(rng, f"مساحت مربعی با ضلع {a} چند است؟", opts, letter, f"{a}^2 = {a * a}", d, t, "ضلع به توان ۲"))
     return out
 
@@ -1244,8 +1343,8 @@ def _gen_topic15(rng) -> list:  # حجم و مساحت سطح
                 out.append(_q(rng, "اگر ضلع مکعب ۲ برابر شود حجمش چند برابر می‌شود؟", opts, letter,
                                "۲³ = ۸ برابر", d, t, "توان ۳ در مقیاس"))
             else:
-                correct = "۶ برابر"
-                opts, letter = _mk_options(rng, correct, ["۴ برابر", "۸ برابر", "۲ برابر"])
+                correct = "۴ برابر"
+                opts, letter = _mk_options(rng, correct, ["۶ برابر", "۸ برابر", "۲ برابر"])
                 out.append(_q(rng, "مساحت کل سطح مکعب با دو برابر شدن ضلع چند برابر می‌شود؟", opts, letter,
                                "۲² × ۶ وجه = ۴ برابر هر وجه یعنی ۴ برابر کل", d, t, "مساحت با توان ۲ رشد می‌کند"))
         else:
@@ -1344,9 +1443,9 @@ def _gen_topic16(rng) -> list:  # زوایای خطوط موازی — راند 
             else:
                 a = rng.randint(25, 65)
                 b = 180 - 2 * a
-                correct = f"{a} درجه"
-                opts, letter = _mk_options(rng, correct, [f"{b} درجه", f"{90 - a} درجه", f"{180 - a} درجه"])
-                out.append(_q(rng, f"سه زاویه روی یک خط: {a}، x، {a}. اگر دو زاویه‌ی بیرونی متناظر باشند، x چند است؟",
+                correct = f"{b} درجه"
+                opts, letter = _mk_options(rng, correct, [f"{a} درجه", f"{90 - a} درجه", f"{180 - a} درجه"])
+                out.append(_q(rng, f"سه زاویه روی یک خط راست عبارت‌اند از: {a}، x و {a} درجه. مقدار x چند درجه است؟",
                                opts, letter, f"x = 180 − {a} − {a} = {b}", d, t, "روی خط صاف جمع ۱۸۰"))
         else:
             ang = rng.randint(30, 85)
@@ -1562,7 +1661,7 @@ def _gen_topic19(rng) -> list:  # مختصات و خط
             else:
                 m = rng.choice([1, 2, 3, 4])
                 correct = f"{m}"
-                opts, letter = _mk_options(rng, correct, [f"{-m}", f"{1 / m if m != 1 else 2}", "0"])
+                opts, letter = _mk_options(rng, correct, [f"{-m}", f"$\\frac{{1}}{{{m}}}$" if m != 1 else "2", "0"])
                 out.append(_q(rng, f"خطی موازی y = {m}x + {rng.randint(1, 9)} شیب چند دارد؟", opts, letter,
                                "موازی‌ها شیب برابر دارند", d, t, "موازی = شیب برابر"))
         else:
@@ -1999,7 +2098,7 @@ def _gen_topic23(rng) -> list:  # هندسهٔ پایهٔ نهم
                 a = rng.choice([40, 50, 60, 70, 80, 90, 100, 120])
                 correct = (360 - a) // 2
                 opts, letter = _mk_options(rng, str(correct), _num_distractors(rng, correct))
-                matn = f"زاویهٔ مرکزی کمانی ${a}^\\circ$ است؛ زاویهٔ محاطی روی کمانِ باقی‌ماندهٔ دایره چند درجه است؟"
+                matn = f"زاویهٔ مرکزی کمان کوتاه‌تر AB برابر ${a}^\\circ$ است؛ زاویهٔ محاطی روبه‌روی کمان بلندتر (مکمل دایره) چند درجه است؟"
                 expl = f"محاطی روی کمان دیگر = $\\frac{{360-{a}}}{{2}}={correct}$"
                 hint = "نصف کمان دیگر"
             else:
@@ -2066,9 +2165,10 @@ def _gen_topic23(rng) -> list:  # هندسهٔ پایهٔ نهم
 
         elif kind == 7:  # شیب خط
             x1, y1 = rng.randint(-5, 5), rng.randint(-5, 5)
-            x2 = x1 + rng.choice([1, 2, 3, 4])
-            y2 = y1 + rng.choice([-6, -4, -3, -2, 2, 3, 4, 6])
-            m = (y2 - y1) // (x2 - x1)
+            m = rng.choice([-3, -2, -1, 1, 2, 3])
+            dx = rng.choice([1, 2, 3, 4])
+            x2 = x1 + dx
+            y2 = y1 + m * dx
             correct = str(m)
             opts, letter = _mk_options(rng, correct, _num_distractors(rng, m))
             matn = f"شیب خط گذرنده از $({x1}, {y1})$ و $({x2}, {y2})$ کدام است؟"

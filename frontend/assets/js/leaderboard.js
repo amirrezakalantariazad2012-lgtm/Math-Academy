@@ -1226,7 +1226,7 @@
             else if (adminActiveTab === 'manage') loadAdminManage();
             else if (adminActiveTab === 'users') loadAdminUsers();
             else fetchAdminOverview().then(o => o && renderAdminStats(o)).catch(() => {});
-        }, 5000);
+        }, 30000);
     }
 
     function stopAdminPolling() {
@@ -1242,7 +1242,7 @@
         pollTimer = setInterval(() => {
             if (document.hidden) return;
             refreshSidebarLeaderboard();
-        }, 3000);
+        }, 60000);
     }
 
     async function refreshSidebarLeaderboard() {

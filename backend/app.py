@@ -1,8 +1,10 @@
 from flask import Flask, request, jsonify, send_from_directory, send_file, g, redirect
+import datetime
 import gzip
 import json
 import logging
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -29,6 +31,7 @@ from backend.database import (
     hash_password,
     get_insert_id,
     get_user_by_id,
+    is_unique_violation,
     upgrade_user_password_hash,
     verify_user_password,
 )
@@ -63,7 +66,12 @@ from backend.auth_session import (
 from backend.chat_access import get_global_chat_enabled, is_chat_allowed, is_app_access_allowed
 from backend.health import health_bp
 from backend.security import check_login_allowed, record_login_failure, clear_login_attempts
-from backend.username_rules import validate_username, is_admin_username
+from backend.username_rules import (
+    validate_username,
+    validate_fullname,
+    normalize_username,
+    is_admin_username,
+)
 from backend.user_device import record_user_session, record_guest_session, normalize_device_payload, resolve_device_fingerprint
 from backend.startup import is_ready, is_db_ready, get_phase, get_error, start_background, get_startup_progress
 import os
@@ -359,8 +367,10 @@ def no_cache_api(response):
         elif (request.path or "").startswith("/assets/") and response.status_code == 200:
             if request.args.get("v"):
                 response.headers["Cache-Control"] = "public, max-age=604800, immutable"
+                response.headers.pop("Expires", None)
             else:
                 response.headers["Cache-Control"] = "public, max-age=3600"
+                response.headers.pop("Expires", None)
         if (
             response.status_code == 200
             and "Content-Encoding" not in response.headers
@@ -376,7 +386,7 @@ def no_cache_api(response):
             response.direct_passthrough = False
             raw = response.get_data()
             if len(raw) > 1024:
-                gz = gzip.compress(raw, compresslevel=5)
+                gz = gzip.compress(raw, compresslevel=4)
                 if len(gz) < len(raw):
                     response.set_data(gz)
                     response.headers["Content-Encoding"] = "gzip"
@@ -708,14 +718,15 @@ def dashboard():
     return send_from_directory(FRONTEND_DIR, "index.html")
 
 
-@app.route("/<any(learn,quiz,proofs,solver,history,prediction,chatbot,game,games,challenges,others,help,admin,teacher,tasks,profile,settings):section>")
+@app.route("/<any(learn,quiz,proofs,solver,history,prediction,chatbot,game,games,challenges,others,help,about,myplanner,olympiad,admin,adminpanel,teacher,teacherpanel,tasks,profile,settings):section>")
 def spa_section_route(section):
-    try:
-        if auth_session.resolve_session():
-            return send_from_directory(FRONTEND_DIR, "index.html")
-    except Exception:
-        pass
-    return redirect("/")
+    if section in ("admin", "adminpanel", "teacher", "teacherpanel"):
+        try:
+            if not auth_session.resolve_session():
+                return redirect("/")
+        except Exception:
+            return redirect("/")
+    return send_from_directory(FRONTEND_DIR, "index.html")
 
 
 # ─── فایل‌های استاتیک (css / js / icons) ────────────────
@@ -723,19 +734,17 @@ def spa_section_route(section):
 @app.route("/assets/<path:filename>")
 def assets(filename):
     assets_dir = os.path.join(FRONTEND_DIR, "assets")
-    long_cache = filename.startswith(("vendor/", "fonts/", "images/"))
+    long_cache = filename.startswith(("vendor/", "fonts/", "images/")) or bool(request.args.get("v"))
     return send_from_directory(
         assets_dir,
         filename,
-        max_age=3600 if long_cache else 60,
+        max_age=604800 if long_cache else 3600,
     )
 
 
 # ─── ثبت نام ─────────────────────────────────────────────
 
-import re as _sec_re
-
-_AVATAR_DATA_RE = _sec_re.compile(r"^data:image/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$", _sec_re.I)
+_AVATAR_DATA_RE = re.compile(r"^data:image/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$", re.I)
 _REG_IP_TIMES: dict[str, list[float]] = {}
 _LOGIN_IP_FAILS: dict[str, list[float]] = {}
 
@@ -769,30 +778,29 @@ def register():
     if len(recent_regs) >= 5:
         return jsonify({"success": False, "error": "تعداد ثبت‌نام‌های اخیر از این آی‌پی بیش از حد مجاز است؛ کمی بعد تلاش کنید"}), 429
 
-    fullname = (data.get("fullname") or "").strip()
-    username = (data.get("username") or "").strip()
+    raw_fullname = data.get("fullname")
+    username = normalize_username(data.get("username"))
     password = (data.get("password") or "")
     grade    = (data.get("grade")    or "").strip()
 
-    if not all([fullname, username, password, grade]):
-        return jsonify({"success": False, "error": "همه فیلدها الزامی هستند"})
-    if len(fullname) > 100:
-        return jsonify({"success": False, "error": "نام کامل نباید بیشتر از ۱۰۰ کاراکتر باشد"}), 400
-    if "<" in fullname or ">" in fullname:
-        return jsonify({"success": False, "error": "نام کامل نمی‌تواند شامل کاراکترهای < یا > باشد"}), 400
+    if not all([(raw_fullname or "").strip(), username, password, grade]):
+        return jsonify({"success": False, "error": "همه فیلدها الزامی هستند"}), 400
+    fullname, fn_err = validate_fullname(raw_fullname)
+    if fn_err:
+        return jsonify({"success": False, "error": fn_err}), 400
 
     # راند ۷: فقط پایه‌های کتاب درسی ۷/۸/۹ (نرمال‌سازی ارقام فارسی)
     _FA2EN = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
     grade = grade.translate(_FA2EN)
     if grade not in ("7", "8", "9"):
-        return jsonify({"success": False, "error": "پایه تحصیلی باید هفتم، هشتم یا نهم باشد"})
+        return jsonify({"success": False, "error": "پایه تحصیلی باید هفتم، هشتم یا نهم باشد"}), 400
 
-    ok_name, name_err = validate_username(username)
+    ok_name, name_err = validate_username(username, check_reserved=True)
     if not ok_name:
-        return jsonify({"success": False, "error": name_err})
+        return jsonify({"success": False, "error": name_err}), 400
 
     if len(password) < 5:
-        return jsonify({"success": False, "error": "رمز عبور باید حداقل ۵ کاراکتر باشد"})
+        return jsonify({"success": False, "error": "رمز عبور باید حداقل ۵ کاراکتر باشد"}), 400
 
     avatar, av_err = _validate_avatar_value(data.get("avatar"))
     if av_err:
@@ -802,7 +810,7 @@ def register():
     conn = get_db()
     try:
         if find_user_by_username(conn, username):
-            return jsonify({"success": False, "error": "ثبت‌نام با این مشخصات امکان‌پذیر نیست"}), 400
+            return jsonify({"success": False, "error": "این نام کاربری قبلاً ثبت شده است؛ نام دیگری انتخاب کنید"}), 409
 
         # Insert user and get the ID immediately to avoid transaction isolation issues
         is_sqlite = getattr(conn, '_is_sqlite', False)
@@ -883,10 +891,12 @@ def register():
             response = set_session_cookie(response, session_token)
         return response
 
-    except Exception:
+    except Exception as exc:
         conn.rollback()
+        if is_unique_violation(exc):
+            return jsonify({"success": False, "error": "این نام کاربری قبلاً ثبت شده است؛ نام دیگری انتخاب کنید"}), 409
         logging.exception("register failed for username=%s", (data or {}).get("username"))
-        return jsonify({"success": False, "error": "خطا در ثبت نام. دوباره تلاش کنید."})
+        return jsonify({"success": False, "error": "خطا در ثبت نام. دوباره تلاش کنید."}), 500
 
     finally:
         conn.close()
@@ -907,9 +917,9 @@ def login_page_redirect():
 
 @app.route("/login", methods=["POST"])
 def login():
-    data = request.json
+    data = request.json or {}
 
-    username = (data.get("username") or "").strip()
+    username = normalize_username(data.get("username"))
     password = (data.get("password") or "")
 
     if not username or not password:
@@ -1111,7 +1121,7 @@ def _is_pg(conn) -> bool:
 @app.route("/api/user/profile", methods=["PUT"])
 def user_profile_update():
     data = request.json or {}
-    user_id = current_user_id() or int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
 
@@ -1121,9 +1131,9 @@ def user_profile_update():
             return jsonify({"success": False, "error": av_err}), 400
         data["avatar"] = clean_av
     if "fullname" in data and data.get("fullname") is not None:
-        fn = str(data.get("fullname")).strip()[:100]
-        if "<" in fn or ">" in fn:
-            return jsonify({"success": False, "error": "نام نمی‌تواند شامل < یا > باشد"}), 400
+        fn, fn_err = validate_fullname(data.get("fullname"))
+        if fn_err:
+            return jsonify({"success": False, "error": fn_err}), 400
         data["fullname"] = fn
 
     user, err = update_user_profile(user_id, data)
@@ -1337,25 +1347,28 @@ def proofs_complete():
     if not proof_id:
         return jsonify({"success": False, "error": "proof_id الزامی است"}), 400
 
-    state = get_user_state(user_id)
-    learning = state.get("learning") if isinstance(state.get("learning"), dict) else {}
-    done = learning.get("proofsDone") if isinstance(learning.get("proofsDone"), dict) else {}
-    first = proof_id not in done
+    from backend.user_state import state_lock
     awarded = 0
-    if first:
-        from datetime import datetime, timezone
-        done[proof_id] = datetime.now(timezone.utc).isoformat()
-        learning["proofsDone"] = done
-        state["learning"] = learning
-        save_user_state(user_id, state)
-        awarded = PROOF_COMPLETE_XP
+    with state_lock(user_id):
+        state = get_user_state(user_id)
+        learning = state.get("learning") if isinstance(state.get("learning"), dict) else {}
+        done = learning.get("proofsDone") if isinstance(learning.get("proofsDone"), dict) else {}
+        first = proof_id not in done
+        if first:
+            from datetime import datetime, timezone
+            done[proof_id] = datetime.now(timezone.utc).isoformat()
+            learning["proofsDone"] = done
+            state["learning"] = learning
+            save_user_state(user_id, state)
+            awarded = PROOF_COMPLETE_XP
+        done_count = len(done)
     new_xp = award_xp(user_id, awarded, update_streak=False)
     return jsonify({
         "success": True,
         "first": first,
         "awarded": awarded,
         "xp": new_xp,
-        "doneCount": len(done),
+        "doneCount": done_count,
     })
 
 
@@ -1384,7 +1397,7 @@ def prediction_predict():
     from backend.score_predictor import estimate_score
 
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     # Lifestyle survey answers are accepted as CONTEXT only; they never feed
@@ -1446,7 +1459,7 @@ def quiz_my_questions_list():
 @app.route("/api/quiz/my-questions", methods=["POST"])
 def quiz_my_questions_create():
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     question, err = create_user_question(user_id, data)
@@ -1469,7 +1482,7 @@ def quiz_my_questions_get(question_id):
 @app.route("/api/quiz/my-questions/<int:question_id>", methods=["PUT"])
 def quiz_my_questions_update(question_id):
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     question, err = update_user_question(user_id, question_id, data)
@@ -1665,12 +1678,14 @@ def quiz_smart_answer():
             qrow = None
     else:
         conn = get_db()
-        row = conn.execute(
-            "SELECT q.*, t.title AS topic_title FROM questions q "
-            "JOIN topics t ON t.id = q.topic_id WHERE q.id = %s",
-            (question_id,),
-        ).fetchone()
-        conn.close()
+        try:
+            row = conn.execute(
+                "SELECT q.*, t.title AS topic_title FROM questions q "
+                "JOIN topics t ON t.id = q.topic_id WHERE q.id = %s",
+                (question_id,),
+            ).fetchone()
+        finally:
+            conn.close()
         if row:
             item = dict(row)
             item["options"] = json.loads(item["options"] or "[]")
@@ -1679,15 +1694,17 @@ def quiz_smart_answer():
     if not qrow:
         return jsonify({"success": False, "error": "سوال یافت نشد"}), 404
 
-    state = _load_state(user_id)
-    learning = state.get("learning") or {}
-    result = grade_adaptive_answer(learning, qrow, answer)
+    from backend.user_state import state_lock
+    with state_lock(user_id):
+        state = _load_state(user_id)
+        learning = state.get("learning") or {}
+        result = grade_adaptive_answer(learning, qrow, answer)
 
-    # XP: small server-computed reward for each graded answer
-    xp_gain = 2 if result["correct"] else 1
-    learning = (state.get("learning") or {})
-    gam = register_activity_xp(learning, xp_gain)
-    _save_state(user_id, state)
+        # XP: small server-computed reward for each graded answer
+        xp_gain = 2 if result["correct"] else 1
+        learning = (state.get("learning") or {})
+        gam = register_activity_xp(learning, xp_gain)
+        _save_state(user_id, state)
     from backend.gamification import award_xp
     new_xp = award_xp(user_id, xp_gain, update_streak=False)
 
@@ -1736,10 +1753,9 @@ def quiz_kind_answer():
     correct_raw = item.get("correct") or ""
 
     def _norm(v):
-        import re as _re
         s = str(v if v is not None else "")
         s = s.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "0123456789" * 2))
-        s = _re.sub(r"[\u200c\s]+", " ", s).strip().lower()
+        s = re.sub(r"[\u200c\s]+", " ", s).strip().lower()
         return s
 
     is_correct = False
@@ -2064,7 +2080,7 @@ def quiz_submit_results():
     from backend.gamification import _load_state, _save_state
 
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     results = data.get("results") or []
@@ -2114,91 +2130,106 @@ def quiz_submit_results():
     else:
         return jsonify({"success": False, "error": "توکن معتبر آزمون الزامی است"}), 400
 
-    state = _load_state(user_id)
-    learning = state.get("learning") or {}
+    from backend.user_state import state_lock
+    with state_lock(user_id):
+        state = _load_state(user_id)
+        learning = state.get("learning") or {}
 
-    # update Elo per topic with every graded answer
-    by_topic: dict = {}
-    for r in results:
-        topic_id = r.get("topic_id")
-        if topic_id is None:
-            continue
-        by_topic.setdefault(int(topic_id), []).append(
-            {"correct": bool(r.get("correct")), "difficulty": r.get("difficulty")}
-        )
-    for topic_id, items in by_topic.items():
-        _apply_elo_results(learning, topic_id, items, k=16)
-
-    wrong_items = [r for r in results if not r.get("correct")]
-    report = diagnose_wrong_answers(wrong_items, learning)
-
-    learning["lastErrorReport"] = {
-        "at": __import__("datetime").datetime.utcnow().isoformat(),
-        "report": report,
-    }
-
-    # راند ۳۲: ثبت دائمی اشتباهات آزمون در mistakeLog (پایه‌ی مرور هوشمند)
-    try:
-        from backend.mistake_log import record_mistakes
-        record_mistakes(learning, wrong_items, source="quiz")
-    except Exception:
-        app.logger.debug("mistake_log record (quiz) failed", exc_info=True)
-
-    # daily quests: quiz metric + xp/active registration (server-trusted XP only)
-    from backend.learning_path import update_quest_progress, register_activity_xp
-    from backend.gamification import award_xp
-
-    update_quest_progress(learning, "quiz")
-    state["learning"] = learning
-    gam = register_activity_xp(learning, 0)
-    # ثبت سرور-ساید در activityLog و quizHistory برای آمار پروفایل و گزارش تسلط
-    try:
-        import datetime as _dt
-        _now_iso = _dt.datetime.utcnow().isoformat()
-        _alog = state.get("activityLog") if isinstance(state.get("activityLog"), list) else []
-        _alog.insert(0, {"type": "quiz", "title": "ثبت آزمون", "at": _now_iso})
-        state["activityLog"] = _alog[:500]
-        _qh = state.get("quizHistory") if isinstance(state.get("quizHistory"), list) else []
-        _ok_cnt = sum(1 for r in results if r.get("correct"))
-        # راند ۴۴: جزئیات کامل سوال‌به‌سوال برای «آزمون‌های من»
-        _details = []
-        for idx, r in enumerate(results):
-            if not isinstance(r, dict):
+        # update Elo per topic with every graded answer
+        by_topic: dict = {}
+        for r in results:
+            topic_id = r.get("topic_id")
+            if topic_id is None:
                 continue
-            sq = (srv_questions[idx] if (exam_token and idx < len(srv_questions or [])) else None) or {}
-            _details.append({
-                "text": r.get("text") or sq.get("text") or "",
-                "options": r.get("options") or sq.get("options") or [],
-                "selected": r.get("selected_letter") if r.get("selected_letter") is not None else r.get("selected"),
-                "correct": r.get("correct_letter") if r.get("correct_letter") is not None else r.get("correct"),
-                "isCorrect": bool(r.get("correct")),
-                "topic_id": r.get("topic_id") or sq.get("topic_id"),
-                "difficulty": r.get("difficulty") or sq.get("difficulty"),
-                "qtype": r.get("qtype") or sq.get("qtype") or "choice",
-                "figure": sq.get("figure") or None,
-                "explanation": sq.get("explanation") or r.get("explanation") or "",
-            })
-        _qh.append({
-            "at": _now_iso,
-            "total": len(results),
-            "correct": _ok_cnt,
-            "score20": round((_ok_cnt / len(results)) * 20, 2) if results else 0,
-            "smart": bool(smart_mode),
-            "details": _details,          # راند ۴۴
-            "exam_token": exam_token or None,
-        })
-        state["quizHistory"] = _qh[-100:]
-    except Exception:
-        pass
-    _save_state(user_id, state)
+            by_topic.setdefault(int(topic_id), []).append(
+                {"correct": bool(r.get("correct")), "difficulty": r.get("difficulty")}
+            )
+        for topic_id, items in by_topic.items():
+            _apply_elo_results(learning, topic_id, items, k=16)
 
-    answered_any = any(
-        (r.get("selected_letter") is not None and str(r.get("selected_letter")).strip() != "")
-        or r.get("selected") is not None
-        for r in results
-    )
-    xp_bonus = 3 if (results and answered_any) else 0
-    new_xp = award_xp(user_id, xp_bonus, update_streak=False) if xp_bonus else int((state.get("xp") or 0))
+        wrong_items = [r for r in results if not r.get("correct")]
+        report = diagnose_wrong_answers(wrong_items, learning)
+
+        learning["lastErrorReport"] = {
+            "at": datetime.datetime.utcnow().isoformat(),
+            "report": report,
+        }
+
+        # راند ۳۲: ثبت دائمی اشتباهات آزمون در mistakeLog (پایه‌ی مرور هوشمند)
+        try:
+            from backend.mistake_log import record_mistakes
+            record_mistakes(learning, wrong_items, source="quiz")
+        except Exception:
+            app.logger.debug("mistake_log record (quiz) failed", exc_info=True)
+
+        # daily quests: quiz metric + xp/active registration (server-trusted XP only)
+        from backend.learning_path import update_quest_progress, register_activity_xp, level_for_xp
+        from backend.gamification import award_xp
+
+        update_quest_progress(learning, "quiz")
+        state["learning"] = learning
+        gam = register_activity_xp(learning, 0)
+        # ثبت سرور-ساید در activityLog و quizHistory برای آمار پروفایل و گزارش تسلط
+        try:
+            _now_iso = datetime.datetime.utcnow().isoformat()
+            _alog = state.get("activityLog") if isinstance(state.get("activityLog"), list) else []
+            _alog.insert(0, {"type": "quiz", "title": "ثبت آزمون", "at": _now_iso})
+            state["activityLog"] = _alog[:500]
+            _qh = state.get("quizHistory") if isinstance(state.get("quizHistory"), list) else []
+            _ok_cnt = sum(1 for r in results if r.get("correct"))
+            # راند ۴۴: جزئیات کامل سوال‌به‌سوال برای «آزمون‌های من»
+            _details = []
+            for idx, r in enumerate(results):
+                if not isinstance(r, dict):
+                    continue
+                sq = (srv_questions[idx] if (exam_token and idx < len(srv_questions or [])) else None) or {}
+                _details.append({
+                    "text": r.get("text") or sq.get("text") or "",
+                    "options": r.get("options") or sq.get("options") or [],
+                    "selected": r.get("selected_letter") if r.get("selected_letter") is not None else r.get("selected"),
+                    "correct": r.get("correct_letter") if r.get("correct_letter") is not None else r.get("correct"),
+                    "isCorrect": bool(r.get("correct")),
+                    "topic_id": r.get("topic_id") or sq.get("topic_id"),
+                    "difficulty": r.get("difficulty") or sq.get("difficulty"),
+                    "qtype": r.get("qtype") or sq.get("qtype") or "choice",
+                    "figure": sq.get("figure") or None,
+                    "explanation": sq.get("explanation") or r.get("explanation") or "",
+                })
+            _qh.append({
+                "at": _now_iso,
+                "total": len(results),
+                "correct": _ok_cnt,
+                "score20": round((_ok_cnt / len(results)) * 20, 2) if results else 0,
+                "smart": bool(smart_mode),
+                "details": _details,          # راند ۴۴
+                "exam_token": exam_token or None,
+            })
+            state["quizHistory"] = _qh[-100:]
+        except Exception:
+            pass
+        _save_state(user_id, state)
+
+        answered_any = any(
+            (r.get("selected_letter") is not None and str(r.get("selected_letter")).strip() != "")
+            or r.get("selected") is not None
+            for r in results
+        )
+        xp_bonus = 3 if (results and answered_any) else 0
+        if xp_bonus:
+            new_xp = award_xp(user_id, xp_bonus, update_streak=False)
+        else:
+            prof = get_user_profile(user_id) or {}
+            new_xp = int(prof.get("xp") or 0)
+
+        level_up = False
+        level_info = None
+        try:
+            before = level_for_xp(max(0, new_xp - xp_bonus))
+            after = level_for_xp(new_xp)
+            level_up = bool(after["level"] > before["level"])
+            level_info = after
+        except Exception:
+            pass
 
     return jsonify({
         "success": True,
@@ -2206,6 +2237,8 @@ def quiz_submit_results():
         "graded": graded_out,
         "xpAward": xp_bonus,
         "xp": new_xp,
+        "levelUp": level_up,
+        "levelInfo": level_info,
         "streak": gam.get("streak"),
         "dailyXp": gam.get("dailyXp"),
         "dailyGoal": gam.get("dailyGoal"),
@@ -2341,7 +2374,7 @@ def learn_complete():
     import datetime as _dt
 
     data = _json_body()
-    user_id = _safe_int(data.get("user_id"), 0) or current_user_id()
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     lesson_id = (data.get("lesson_id") or "").strip()
     results = data.get("results") or []
     hearts_left = _safe_int(data.get("hearts_left"), 0)
@@ -2408,18 +2441,6 @@ def learn_complete():
 
         # XP is computed server-side (no client trust needed)
         xp_award = int(completion.get("xpAward", 0) or 0)
-        new_xp = award_xp(user_id, xp_award, update_streak=False)
-        completion["xp"] = new_xp
-
-        # سری ۲: گزارش سطح‌بالا رفتن برای افکت جشن در فرانت
-        try:
-            from backend.learning_path import level_for_xp
-            before = level_for_xp(max(0, new_xp - xp_award))
-            after = level_for_xp(new_xp)
-            completion["levelUp"] = bool(after["level"] > before["level"])
-            completion["levelInfo"] = after
-        except Exception:
-            completion["levelUp"] = False
 
         # error diagnosis for the mistakes made inside the lesson
         wrong_items = []
@@ -2466,11 +2487,25 @@ def learn_complete():
 
         try:
             _alog = state.get("activityLog") if isinstance(state.get("activityLog"), list) else []
-            _alog.insert(0, {"type": "learn", "title": f"تکمیل درس «{lesson_info['lesson'].get('title') or lesson_id}»", "at": _dt.datetime.utcnow().isoformat()})
+            _lesson_title = (lesson_info or {}).get("lesson", {}).get("title") or lesson_id
+            _alog.insert(0, {"type": "learn", "title": f"تکمیل درس «{_lesson_title}»", "at": _dt.datetime.utcnow().isoformat()})
             state["activityLog"] = _alog[:500]
         except Exception:
             pass
         _save_state(user_id, state)
+
+        new_xp = award_xp(user_id, xp_award, update_streak=False)
+        completion["xp"] = new_xp
+
+        # سری ۲: گزارش سطح‌بالا رفتن برای افکت جشن در فرانت
+        try:
+            from backend.learning_path import level_for_xp
+            before = level_for_xp(max(0, new_xp - xp_award))
+            after = level_for_xp(new_xp)
+            completion["levelUp"] = bool(after["level"] > before["level"])
+            completion["levelInfo"] = after
+        except Exception:
+            completion["levelUp"] = False
         return jsonify(completion)
     finally:
         _rmw.release()
@@ -2498,7 +2533,7 @@ def learn_freeze():
     from backend.gamification import _load_state, _save_state
 
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     state = _load_state(user_id)
@@ -2773,14 +2808,25 @@ def textbook_complete():
     from backend.textbook_path import complete_tb_lesson, get_tb_lesson
     from backend.gamification import award_xp, _load_state, _save_state
     from backend.learning_path import level_for_xp
+    from backend.user_state import state_lock
 
-    data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    data = _json_body()
+    sess_uid = current_user_id()
+    body_uid = _safe_int(data.get("user_id"), 0)
+    if sess_uid is not None and body_uid and int(body_uid) != int(sess_uid):
+        return jsonify({
+            "success": False,
+            "error": "دسترسی به حساب کاربران دیگر مجاز نیست.",
+            "auth_mismatch": True,
+        }), 403
+    user_id = sess_uid or body_uid
     lesson_id = (data.get("lesson_id") or "").strip()
     results = data.get("results") or []
-    hearts_left = int(data.get("hearts_left") or 0)
+    hearts_left = _safe_int(data.get("hearts_left"), 0)
     if not user_id or not lesson_id:
         return jsonify({"success": False, "error": "پارامترهای ناقص"}), 400
+    if not isinstance(results, list) or any(not isinstance(r, dict) for r in results):
+        return jsonify({"success": False, "error": "قالب نتایج نامعتبر است"}), 400
 
     info = get_tb_lesson(lesson_id)
     if not info:
@@ -2794,55 +2840,56 @@ def textbook_complete():
     if info["grade"] != allowed and not admin_ok:
         return jsonify({"success": False, "error": "این درس مال پایهٔ تو نیست"}), 403
 
-    state = _load_state(user_id)
-    completion = complete_tb_lesson(state, lesson_id, results, hearts_left)
-    if not completion.get("success"):
-        return jsonify(completion), 400
+    with state_lock(user_id):
+        state = _load_state(user_id)
+        completion = complete_tb_lesson(state, lesson_id, results, hearts_left)
+        if not completion.get("success"):
+            return jsonify(completion), 400
 
-    # راند ۳۲: ثبت دائمی اشتباهات درس کتاب درسی در mistakeLog
-    try:
-        from backend.mistake_log import record_mistakes
-        lesson = info.get("lesson") or {}
-        exercises = lesson.get("exercises") or []
-        topic_ids = (info.get("chapter") or {}).get("topicIds") or []
-        wrong_items = []
-        for idx, r in enumerate(results or []):
-            if r.get("correct"):
-                continue
-            ex_idx = r.get("index", idx)
-            ex_obj = exercises[ex_idx] if isinstance(ex_idx, int) and 0 <= ex_idx < len(exercises) else {}
-            if not isinstance(ex_obj, dict):
-                continue
-            wrong_items.append({
-                "question": ex_obj.get("q") or "",
-                "chosen": r.get("chosen"),
-                "correct": ex_obj.get("answer"),
-                "mis": r.get("mis") or ex_obj.get("mis"),
-                "topic_id": topic_ids[0] if topic_ids else None,
-                "topic_title": lesson.get("title"),
-                "difficulty": r.get("difficulty") or "متوسط",
-                "lesson_id": lesson_id,
-                "ex_index": ex_idx if isinstance(ex_idx, int) else idx,
-            })
-        if wrong_items:
-            learning = state.setdefault("learning", {})
-            record_mistakes(learning, wrong_items, source="textbook", lesson_id=lesson_id)
-    except Exception:
-        app.logger.debug("mistake_log record (textbook) failed", exc_info=True)
+        # راند ۳۲: ثبت دائمی اشتباهات درس کتاب درسی در mistakeLog
+        try:
+            from backend.mistake_log import record_mistakes
+            lesson = info.get("lesson") or {}
+            exercises = lesson.get("exercises") or []
+            topic_ids = (info.get("chapter") or {}).get("topicIds") or []
+            wrong_items = []
+            for idx, r in enumerate(results or []):
+                if r.get("correct"):
+                    continue
+                ex_idx = r.get("index", idx)
+                ex_obj = exercises[ex_idx] if isinstance(ex_idx, int) and 0 <= ex_idx < len(exercises) else {}
+                if not isinstance(ex_obj, dict):
+                    continue
+                wrong_items.append({
+                    "question": ex_obj.get("q") or "",
+                    "chosen": r.get("chosen"),
+                    "correct": ex_obj.get("answer"),
+                    "mis": r.get("mis") or ex_obj.get("mis"),
+                    "topic_id": topic_ids[0] if topic_ids else None,
+                    "topic_title": lesson.get("title"),
+                    "difficulty": r.get("difficulty") or "متوسط",
+                    "lesson_id": lesson_id,
+                    "ex_index": ex_idx if isinstance(ex_idx, int) else idx,
+                })
+            if wrong_items:
+                learning = state.setdefault("learning", {})
+                record_mistakes(learning, wrong_items, source="textbook", lesson_id=lesson_id)
+        except Exception:
+            app.logger.debug("mistake_log record (textbook) failed", exc_info=True)
 
-    _save_state(user_id, state)
-    xp_award = int(completion.get("xpAward", 0) or 0)
-    new_xp = award_xp(user_id, xp_award, update_streak=False)
-    completion["xp"] = new_xp
-    try:
-        before = level_for_xp(max(0, new_xp - xp_award))
-        after = level_for_xp(new_xp)
-        completion["levelUp"] = bool(after["level"] > before["level"])
-        completion["levelInfo"] = after
-    except Exception:
-        completion["levelUp"] = False
+        _save_state(user_id, state)
+        xp_award = int(completion.get("xpAward", 0) or 0)
+        new_xp = award_xp(user_id, xp_award, update_streak=False)
+        completion["xp"] = new_xp
+        try:
+            before = level_for_xp(max(0, new_xp - xp_award))
+            after = level_for_xp(new_xp)
+            completion["levelUp"] = bool(after["level"] > before["level"])
+            completion["levelInfo"] = after
+        except Exception:
+            completion["levelUp"] = False
 
-    return jsonify(completion)
+        return jsonify(completion)
 
 
 @app.route("/api/textbook/chapter/<chapter_id>/test", methods=["GET"])
@@ -2858,24 +2905,67 @@ def textbook_chapter_test(chapter_id):
 @app.route("/api/textbook/chapter/complete", methods=["POST"])
 def textbook_chapter_complete():
     from backend.textbook_path import complete_chapter_test
+    from backend import textbook_content as _tb_content
+    from backend.learning_path import level_for_xp
     from backend.gamification import award_xp, _load_state, _save_state
+    from backend.user_state import state_lock
 
-    data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    data = _json_body()
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     chapter_id = (data.get("chapter_id") or "").strip()
     results = data.get("results") or []
     if not user_id or not chapter_id:
         return jsonify({"success": False, "error": "پارامترهای ناقص"}), 400
+    if not isinstance(results, list) or any(not isinstance(r, dict) for r in results):
+        return jsonify({"success": False, "error": "قالب نتایج نامعتبر است"}), 400
 
-    state = _load_state(user_id)
-    completion = complete_chapter_test(state, chapter_id, results)
-    if not completion.get("success"):
-        return jsonify(completion), 400
-    _save_state(user_id, state)
-    xp_award = int(completion.get("xpAward", 0) or 0)
-    new_xp = award_xp(user_id, xp_award, update_streak=False)
-    completion["xp"] = new_xp
-    return jsonify(completion)
+    with state_lock(user_id):
+        state = _load_state(user_id)
+        completion = complete_chapter_test(state, chapter_id, results)
+        if not completion.get("success"):
+            return jsonify(completion), 400
+
+        ch_obj = _tb_content.get_chapter(chapter_id) or {}
+        ch_title = ch_obj.get("title") or chapter_id
+        _now_iso = datetime.datetime.utcnow().isoformat()
+        try:
+            _alog = state.get("activityLog") if isinstance(state.get("activityLog"), list) else []
+            _alog.insert(0, {
+                "type": "quiz",
+                "title": f"آزمون فصل «{ch_title}»",
+                "at": _now_iso,
+            })
+            state["activityLog"] = _alog[:500]
+            _qh = state.get("quizHistory") if isinstance(state.get("quizHistory"), list) else []
+            _ok_cnt = sum(1 for r in results if r.get("correct"))
+            _qh.append({
+                "at": _now_iso,
+                "total": len(results),
+                "correct": _ok_cnt,
+                "score20": round((_ok_cnt / len(results)) * 20, 2) if results else 0,
+                "source": "textbook_chapter",
+                "chapterId": chapter_id,
+                "title": ch_title,
+            })
+            state["quizHistory"] = _qh[-100:]
+        except Exception:
+            pass
+
+        tb_tests = ((state.get("learning") or {}).get("textbookTests") or {}).get(chapter_id) or {}
+        completion["progressEntry"] = {"learning": {"textbookTests": {chapter_id: tb_tests}}}
+
+        _save_state(user_id, state)
+        xp_award = int(completion.get("xpAward", 0) or 0)
+        new_xp = award_xp(user_id, xp_award, update_streak=False)
+        completion["xp"] = new_xp
+        try:
+            before = level_for_xp(max(0, new_xp - xp_award))
+            after = level_for_xp(new_xp)
+            completion["levelUp"] = bool(after["level"] > before["level"])
+            completion["levelInfo"] = after
+        except Exception:
+            completion["levelUp"] = False
+        return jsonify(completion)
 
 
 @app.route("/api/textbook/stats", methods=["GET"])
@@ -2891,12 +2981,11 @@ def _normalize_persian_tts(raw_text: str) -> str:
     درصد/بوحه/تبدیل مبنا، فاصله‌گذاری نیم‌فاصله قبل از اعداد — خطاهای
     تلفظ رایج صوتی فارسی را حذف می‌کند.
     """
-    import re as _re
     s = str(raw_text or "")
-    s = _re.sub(r"\[\[NAV:[a-z]+\]\]|\[\[ACTION:[a-z_]+\]\]", " ", s, flags=_re.I)
-    s = _re.sub(r"https?://\S+", " ", s)
-    s = _re.sub(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", r" \1 تقسیم بر \2 ", s)
-    s = _re.sub(r"\\sqrt\{([^{}]+)\}", r" رادیکال \1 ", s)
+    s = re.sub(r"\[\[NAV:[a-z]+\]\]|\[\[ACTION:[a-z_]+\]\]", " ", s, flags=re.I)
+    s = re.sub(r"https?://\S+", " ", s)
+    s = re.sub(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", r" \1 تقسیم بر \2 ", s)
+    s = re.sub(r"\\sqrt\{([^{}]+)\}", r" رادیکال \1 ", s)
     repls = (
         ("Δ", " دلتا "), ("\\Delta", " دلتا "), ("π", " پی "), ("\\pi", " پی "),
         ("√", " رادیکال "), ("≤", " کوچک‌تر یا مساوی "), ("≥", " بزرگ‌تر یا مساوی "),
@@ -2911,12 +3000,12 @@ def _normalize_persian_tts(raw_text: str) -> str:
     )
     for k, v in repls:
         s = s.replace(k, v)
-    s = _re.sub(r"[*_#`$\\{}\[\]()]+", " ", s)
+    s = re.sub(r"[*_#`$\\{}\[\]()]+", " ", s)
     # اعشار: 4.5 → «چهار ممیز پنج» (نقطهٔ بین ارقام، نه پایان جمله)
-    s = _re.sub(r"(\d)\.(\d)", r"\1 ممیز \2", s)
+    s = re.sub(r"(\d)\.(\d)", r"\1 ممیز \2", s)
     # درصد جابه‌جا شده: «50 درصد» برعکس نیست؛ ولی «درصد 50» را اصلاح کن
-    s = _re.sub(r"درصد\s+(\d+)", r"\1 درصد", s)
-    s = _re.sub(r"\s+", " ", s).strip()
+    s = re.sub(r"درصد\s+(\d+)", r"\1 درصد", s)
+    s = re.sub(r"\s+", " ", s).strip()
     return s[:650]
 
 
@@ -3211,8 +3300,7 @@ def learn_unit_test(unit_id):
 
     # راند ۴۳ — گیت پایه: آزمون یونیت هر پایه فقط برای همان پایه
     # (قبلاً کاربر پایهٔ ۷ سوال‌های آزمون g8/g9 را می‌گرفت)
-    import re as _re
-    _m = _re.match(r"^g([789])[-_]", unit_id or "")
+    _m = re.match(r"^g([789])[-_]", unit_id or "")
     if _m and user_id and _unit and not _unit.get("sampad"):
         try:
             _u = get_user_by_id(int(user_id))
@@ -3232,11 +3320,11 @@ def learn_unit_test(unit_id):
 
 @app.route("/api/learn/unit/<unit_id>/complete", methods=["POST"])
 def learn_unit_complete(unit_id):
-    from backend.learning_path import complete_unit_test
+    from backend.learning_path import complete_unit_test, level_for_xp
     from backend.gamification import award_xp, _load_state, _save_state
 
     data = _json_body()
-    user_id = _safe_int(data.get("user_id"), 0) or current_user_id()
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     results = data.get("results") or []
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
@@ -3261,8 +3349,7 @@ def learn_unit_complete(unit_id):
                 return jsonify({"success": False, "error": "آزمون ویژهٔ دانش‌آموزان سمپاد است 🏅"}), 403
 
     # راند ۴۳ — گیت پایه برای ثبت نتیجهٔ آزمون (قبلاً کاربر ۷ نتیجهٔ g8 را ثبت می‌کرد)
-    import re as _re
-    _m = _re.match(r"^g([789])[-_]", unit_id or "")
+    _m = re.match(r"^g([789])[-_]", unit_id or "")
     if _m and _unit_c and not _unit_c.get("sampad"):
         try:
             _u = get_user_by_id(int(user_id))
@@ -3283,20 +3370,42 @@ def learn_unit_complete(unit_id):
         if not completion.get("success"):
             return jsonify(completion), 400
 
+        unit_title = completion.get("unitTitle") or ((_unit_c or {}).get("title") or unit_id)
+        _now_iso = datetime.datetime.utcnow().isoformat()
         try:
             _alog = state.get("activityLog") if isinstance(state.get("activityLog"), list) else []
             _alog.insert(0, {
                 "type": "quiz",
-                "title": f"آزمون واحد {unit_id}",
-                "at": _dt.datetime.utcnow().isoformat(),
+                "title": f"آزمون فصل «{unit_title}»",
+                "at": _now_iso,
             })
             state["activityLog"] = _alog[:500]
+            _qh = state.get("quizHistory") if isinstance(state.get("quizHistory"), list) else []
+            _ok_cnt = sum(1 for r in results if r.get("correct"))
+            _qh.append({
+                "at": _now_iso,
+                "total": len(results),
+                "correct": _ok_cnt,
+                "score20": round((_ok_cnt / len(results)) * 20, 2) if results else 0,
+                "source": "unit_test",
+                "unitId": unit_id,
+                "title": unit_title,
+            })
+            state["quizHistory"] = _qh[-100:]
         except Exception:
             pass
         _save_state(user_id, state)
 
-        new_xp = award_xp(user_id, completion.get("xpAward", 0), update_streak=False)
+        xp_award = int(completion.get("xpAward", 0) or 0)
+        new_xp = award_xp(user_id, xp_award, update_streak=False)
         completion["xp"] = new_xp
+        try:
+            before = level_for_xp(max(0, new_xp - xp_award))
+            after = level_for_xp(new_xp)
+            completion["levelUp"] = bool(after["level"] > before["level"])
+            completion["levelInfo"] = after
+        except Exception:
+            completion["levelUp"] = False
         return jsonify(completion)
     finally:
         _rmw.release()
@@ -3955,11 +4064,25 @@ def admin_panel_health_route():
     if guard:
         return guard
     try:
-        from backend.health_monitor import check_database, check_proxy, get_health_snapshot
+        from backend.health_monitor import (
+            check_ai_chat,
+            check_ai_chat_config,
+            check_database,
+            check_proxy,
+            check_tts,
+            get_health_snapshot,
+        )
 
-        if request.args.get("live") == "1":
+        if request.args.get("deep") == "1":
             check_database(try_repair=True)
             check_proxy()
+            check_ai_chat(try_repair=False)
+            check_tts(probe_live=True)
+        elif request.args.get("live") == "1":
+            check_database(try_repair=False)
+            check_proxy()
+            check_ai_chat_config()
+            check_tts(probe_live=False)
         return jsonify({"success": True, **get_health_snapshot()})
     except Exception:
         app.logger.exception("admin/panel/health failed")

@@ -441,25 +441,25 @@ html[data-theme="light"] body .app .ch-lb-league-row td {
     color: var(--ink) !important;
 }
 html[data-theme="light"] body .app .league-rank-chip--promo {
-    color: #37551b !important;
+    color: #14532d !important;
     font-weight: 900;
 }
 html[data-theme="light"] body .app .league-rank-chip--demo {
-    color: #8f1d1d !important;
+    color: #991b1b !important;
 }
 /* ستون‌های صعود/سقوط — تینت روشن‌تر تا متن تیره بخواند */
 html[data-theme="light"] body .app .ch-lb-league-row--promo {
-    background: rgba(122, 182, 72, 0.16);
+    background: rgba(22, 163, 74, 0.14);
 }
 html[data-theme="light"] body .app .ch-lb-league-row--demo {
-    background: rgba(255, 75, 75, 0.10);
+    background: rgba(220, 38, 38, 0.10);
 }
 
-/* ── ۱۵٫۲) نشان بالای صفحه (اثبات‌ها/رقابت/…) — کرم روی فام روشن → جوهر ── */
+/* ── ۱۵٫۲) نشان بالای صفحه (اثبات‌ها/رقابت/…) — هماهنگ با ۱۲ پالت ── */
 html[data-theme="light"] body .app .page-badge {
-    color: #2f4a17 !important;
+    color: var(--sm-accent-ink, var(--ink)) !important;
     font-weight: 800;
-    background: rgba(122, 182, 72, 0.22) !important;
+    background: var(--sm-soft-bg, rgba(var(--primary-rgb, 109, 155, 201), 0.20)) !important;
 }
 
 /* ── ۱۵٫۳) مسیر یادگیری — قفل کرم روی گرهٔ روشن → کهربایی تیره ── */
@@ -532,3 +532,27 @@ html[data-theme="light"] {
 html[data-theme="light"] body .app .sieve-cell { color: #173049; background: rgba(var(--w), 0.55); }
 html[data-theme="light"] body .app .sieve-cell.prime { color: #065f46; background: rgba(34, 197, 94, 0.30); }
 html[data-theme="light"] body .app .sieve-cell.multiple { color: #7f1d1d; }
+
+/* ═══ زون‌های لیدربورد و ورودی‌های دوئل/گفت‌وگو در هر دو تم ═══ */
+.zone-label { opacity: 1 !important; }
+html[data-theme="light"] .zone-label--promo { color: #14532d !important; }
+html[data-theme="light"] .zone-label--demo { color: #991b1b !important; }
+html[data-theme="dark"] .zone-label--promo { color: #86efac !important; }
+html[data-theme="dark"] .zone-label--demo { color: #fca5a5 !important; }
+
+.soc-duel-bar input,
+.soc-duel-bar select,
+.soc-chat-send input,
+.soc-chat-tools__field select,
+.soc-chat-tools__field input {
+    background: var(--sm-surface-2, #ffffff);
+    color: var(--sm-ink, var(--ink));
+}
+html[data-theme="dark"] .soc-duel-bar input,
+html[data-theme="dark"] .soc-duel-bar select,
+html[data-theme="dark"] .soc-chat-send input,
+html[data-theme="dark"] .soc-chat-tools__field select,
+html[data-theme="dark"] .soc-chat-tools__field input {
+    background: var(--sm-surface-2, #1e293b);
+    color: #f8fafc;
+}

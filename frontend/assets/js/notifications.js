@@ -125,6 +125,7 @@
         backdropSelf.type = 'button';
         backdropSelf.className = 'notif-backdrop';
         backdropSelf.tabIndex = -1;
+        backdropSelf.hidden = true;
         backdropSelf.setAttribute('aria-label', 'بستن اعلان‌ها');
         backdropSelf.addEventListener('click', close);
 
@@ -160,14 +161,18 @@
 
     function positionPanel() {
         if (!panel) return;
-        const topbar = document.querySelector('.topbar');
-        const bottom = topbar ? topbar.getBoundingClientRect().bottom : 64;
-        panel.style.top = `${Math.round(Math.max(8, bottom + 8))}px`;
+        const anchor = (bell && bell.getBoundingClientRect().width > 0)
+            ? bell
+            : (document.querySelector('.top-bar') || document.querySelector('.topbar'));
+        const bottom = anchor ? anchor.getBoundingClientRect().bottom : 64;
+        const clampedTop = Math.min(Math.max(10, Math.round(bottom + 8)), Math.max(10, window.innerHeight - 160));
+        panel.style.top = `${clampedTop}px`;
     }
 
     function open() {
         if (!panel) buildPanel();
         if (isGuest()) { render([]); showEmpty(GUEST_TEXT); }
+        else if (!items.length) { showEmpty('در حال بارگیری اعلان‌ها…'); }
         positionPanel();
         backdropSelf.hidden = false;
         panel.hidden = false;

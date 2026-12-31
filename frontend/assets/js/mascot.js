@@ -344,6 +344,7 @@
                     { left: '$', right: '$', display: false },
                     { left: '\\(', right: '\\)', display: false },
                 ],
+                output: 'html',
                 throwOnError: false,
             });
         } catch (_) { /* noop */ }
@@ -371,7 +372,19 @@
     let chatMsgs = [];
     let chatConvId = null;
     let chatBusy = false;
-    let aiInfo = { checked: false, configured: true, model: '' };
+    let aiInfo = { checked: false, checkedAt: 0, userId: null, configured: true, model: '', allowed: true, exam_active: false };
+    const AI_STATUS_TTL_MS = 60000;
+    const CHAT_TIMEOUT_MS = 30000;
+
+    async function fetchWithTimeout(url, opts = {}, timeoutMs = CHAT_TIMEOUT_MS) {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+        try {
+            return await fetch(url, ctrl ? { ...opts, signal: ctrl.signal } : opts);
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    }
 
     /* ── راند ۱۱-ب: طوطیِ قابلِ کشیدن ──
        کاربر می‌تواند طوطی را با موس/لمس به هر نقطهٔ صفحه بکشد؛
@@ -618,7 +631,6 @@
                 <span>طوطی الان <b>صفحهٔ فعلی تو را می‌بیند</b> و می‌تواند بخش‌ها را برایت باز کند، تمرین بسازد و پاسخ را بلند بگوید.</span>
                 <button type="button" class="parrot-chat__livebar-btn" id="parrot-chat-eye" title="دیدن تصویر زندهٔ صفحه (اشتراک صفحه)">📷 تصویر</button>
                 <button type="button" class="parrot-chat__livebar-btn" id="parrot-chat-voice" title="پاسخ صوتی">🔊 صدا</button>
-            </div>
             </div>`;
         document.body.appendChild(chat);
 
@@ -762,16 +774,28 @@
     let chatConvUserId = null;
 
     async function checkAiStatus(userId) {
-        if (aiInfo.checked && aiInfo.userId === userId) return aiInfo;
+        const now = Date.now();
+        if (aiInfo.checked && aiInfo.userId === userId && aiInfo.checkedAt && (now - aiInfo.checkedAt) < AI_STATUS_TTL_MS) {
+            return aiInfo;
+        }
         try {
-            const res = await fetch(`/api/chat/status?user_id=${userId}`, {
+            const res = await fetchWithTimeout(`/api/chat/status?user_id=${userId}`, {
                 cache: 'no-store',
                 credentials: 'same-origin',
-            });
-            const d = await res.json();
-            aiInfo = { checked: true, userId, configured: !!d.configured, model: d.model || '', allowed: d.chat_allowed !== false, exam_active: !!d.exam_active };
+            }, 12000);
+            const d = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+            aiInfo = {
+                checked: true,
+                checkedAt: Date.now(),
+                userId,
+                configured: !!d.configured,
+                model: d.model || '',
+                allowed: d.chat_allowed !== false,
+                exam_active: !!d.exam_active,
+            };
         } catch (_) {
-            aiInfo = { checked: true, userId, configured: false, model: '', allowed: true, exam_active: false };
+            aiInfo = { checked: true, checkedAt: 0, userId, configured: false, model: '', allowed: true, exam_active: false };
         }
         return aiInfo;
     }
@@ -791,17 +815,31 @@
         if (devId) headers['X-Device-Id'] = devId;
         const body = { user_id: userId, title: `کمک طوطی${gt ? ' — پایه ' + gt : ''}` };
         if (devId) body.device_id = devId;
-        const res = await fetch('/api/chat/conversations', {
+        const res = await fetchWithTimeout('/api/chat/conversations', {
             method: 'POST',
             credentials: 'same-origin',
             headers,
             body: JSON.stringify(body),
-        });
-        const d = await res.json();
-        if (!d.success || !d.conversation) throw new Error('گفتگو ساخته نشد');
+        }, 15000);
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok || !d.success || !d.conversation) {
+            const err = new Error((d && d.error) || 'گفتگو ساخته نشد');
+            err.status = res.status;
+            throw err;
+        }
         chatConvId = d.conversation.id;
         chatConvUserId = userId;
         return chatConvId;
+    }
+
+    function friendlyHttpError(status, serverMsg) {
+        if (serverMsg && !/^<\s*!?doctype|^<\s*html/i.test(String(serverMsg).trim())) {
+            return serverMsg;
+        }
+        if (status === 401 || status === 403) return 'نشست شما منقضی شده یا دسترسی گفتگو محدود است؛ لطفاً دوباره وارد شوید.';
+        if (status === 429) return 'تعداد درخواست‌ها زیاد است؛ لطفاً چند لحظه صبر کنید و دوباره امتحان کنید.';
+        if (status === 502 || status === 503 || status === 504) return 'سرور هوش مصنوعی موقتاً در دسترس نیست (خطای موقت). لطفاً چند لحظه بعد دوباره تلاش کن.';
+        return 'خطا در ارتباط با هوش مصنوعی — لطفاً دوباره تلاش کن.';
     }
 
     async function sendChat() {
@@ -829,13 +867,16 @@
         setStatus('دارم فکر می‌کنم…');
         if (typeof Hoosha !== 'undefined') Hoosha.think(6000);
         const typingEl = showTyping();
+        let hadError = false;
         try {
             const st = await checkAiStatus(user.id);
             if (!st.configured) {
                 if (typingEl) typingEl.remove();
-                pushMsg('assistant', 'کلید هوش مصنوعی هنوز تنظیم نشده است. از مدیریت بخواه کلید API را در تنظیمات سرور وارد کند. 🔑');
-                chatBusy = false;
-                setStatus('آماده');
+                hadError = true;
+                aiInfo.checkedAt = 0;
+                pushMsg('assistant', 'کلید هوش مصنوعی هنوز تنظیم نشده است یا موقتاً در دسترس نیست. از مدیریت بخواه تنظیمات AI را بررسی کند. 🔑', { error: true });
+                if (typeof Hoosha !== 'undefined') Hoosha.sad(1200);
+                setStatus('کلید AI تنظیم نشده');
                 return;
             }
             let convId = await ensureConversation(user.id);
@@ -846,42 +887,59 @@
             if (devId) headers['X-Device-Id'] = devId;
             const payload = { user_id: user.id, content, page_context: pageCtx, exam_mode: inExam };
             if (devId) payload.device_id = devId;
-            let res = await fetch(`/api/chat/conversations/${convId}/messages`, {
+            let res = await fetchWithTimeout(`/api/chat/conversations/${convId}/messages`, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers,
                 body: JSON.stringify(payload),
-            });
+            }, CHAT_TIMEOUT_MS);
             if (res.status === 404) {
                 chatConvId = null;
                 chatConvUserId = null;
                 convId = await ensureConversation(user.id);
-                res = await fetch(`/api/chat/conversations/${convId}/messages`, {
+                res = await fetchWithTimeout(`/api/chat/conversations/${convId}/messages`, {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers,
                     body: JSON.stringify(payload),
-                });
+                }, CHAT_TIMEOUT_MS);
             }
-            const d = await res.json();
+            const d = await res.json().catch(() => ({}));
             if (typingEl) typingEl.remove();
             if (!res.ok || !d.success) {
-                pushMsg('assistant', esc((d && d.error) || 'خطا در ارتباط — دوباره تلاش کن.'), { error: true });
+                hadError = true;
+                const errText = friendlyHttpError(res.status, d && d.error);
+                pushMsg('assistant', esc(errText), { error: true });
+                if (typeof Hoosha !== 'undefined') Hoosha.sad(1200);
+                setStatus('خطا در پاسخ‌گویی');
+            } else if (d.ai_error) {
+                hadError = true;
+                aiInfo.checkedAt = 0;
+                const errReply = (d.assistant_message && d.assistant_message.content) || 'ارتباط با هوش مصنوعی موقتاً برقرار نشد. لطفاً دوباره امتحان کن.';
+                pushMsg('assistant', fmtReply(errReply), { error: true });
+                if (typeof Hoosha !== 'undefined') Hoosha.sad(1200);
+                setStatus('پاسخ ناموفق (موقت)');
             } else {
                 const reply = (d.assistant_message && d.assistant_message.content) || 'پاسخی دریافت نشد.';
                 chatMsgs.push({ role: 'assistant', content: reply });
-                pushMsg('assistant', fmtReply(reply), { error: Boolean(d.ai_error) });
-                if (!d.ai_error && typeof window.runAppAiTags === 'function') {
+                pushMsg('assistant', fmtReply(reply));
+                if (typeof window.runAppAiTags === 'function') {
                     try { window.runAppAiTags(reply); } catch (_) {}
                 }
-                if (!d.ai_error && typeof Hoosha !== 'undefined') Hoosha.happy(900);
+                if (typeof Hoosha !== 'undefined') Hoosha.happy(900);
             }
         } catch (err) {
+            hadError = true;
             if (typingEl) typingEl.remove();
-            pushMsg('assistant', 'ارتباط با هوش مصنوعی برقرار نشد. چند لحظه بعد دوباره امتحان کن. 🙏', { error: true });
+            const msg = (err && err.name === 'AbortError')
+                ? 'زمان پاسخ‌گویی هوش مصنوعی تمام شد (تایم‌اوت ۳۰ ثانیه). لطفاً دوباره امتحان کن. 🙏'
+                : friendlyHttpError(err && err.status, err && err.message && err.status ? err.message : '');
+            pushMsg('assistant', esc(msg), { error: true });
+            if (typeof Hoosha !== 'undefined') Hoosha.sad(1200);
+            setStatus('خطا در اتصال');
         } finally {
             chatBusy = false;
-            setStatus('آماده');
+            if (!hadError) setStatus('آماده');
             const inp = chat.querySelector('#parrot-chat-input');
             if (inp) inp.focus();
         }

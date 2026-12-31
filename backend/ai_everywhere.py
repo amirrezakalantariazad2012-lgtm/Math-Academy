@@ -278,8 +278,8 @@ _GRADE_FA = {"7": "هفتم", "8": "هشتم", "9": "نهم"}
 
 
 def _safe_student_name(raw: object) -> str:
-    s = re.sub(r"<[^>]*>?|[$\\{}<>`]", "", str(raw or ""))
-    return _norm_ws(s)[:40]
+    from backend.username_rules import safe_prompt_name
+    return safe_prompt_name(raw, default="")
 
 
 def _student_line(uid: int) -> str:

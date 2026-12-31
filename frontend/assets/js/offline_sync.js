@@ -3,7 +3,8 @@
  */
 (function () {
     const QUEUE_KEY = 'math_offline_queue';
-    const SYNC_INTERVAL_MS = 3000;
+    const SYNC_INTERVAL_MS = 45000;
+    let _lastSyncRev = null;
 
     function isOnline() {
         return typeof navigator === 'undefined' ? true : navigator.onLine !== false;
@@ -63,9 +64,10 @@
         }
     }
 
-    async function syncTick() {
+    async function syncTick(force) {
         updateNetworkBanner();
         if (!isOnline()) return;
+        if (!force && typeof document !== 'undefined' && document.hidden) return;
         let curUser = null;
         try { curUser = JSON.parse(sessionStorage.getItem('user') || 'null'); } catch { curUser = null; }
         if (!curUser || !curUser.id || curUser.id <= 0 || curUser.is_guest) return;
@@ -82,7 +84,11 @@
             if (res.ok) {
                 const data = await res.json().catch(() => ({}));
                 if (data?.success) {
-                    window.dispatchEvent(new CustomEvent('remote-sync-complete', { detail: data }));
+                    const rev = data.revision ?? data.updated_at ?? data.last_sync ?? JSON.stringify(data.counts || data.pending || '');
+                    if (_lastSyncRev !== null && rev !== _lastSyncRev) {
+                        window.dispatchEvent(new CustomEvent('remote-sync-complete', { detail: data }));
+                    }
+                    _lastSyncRev = rev;
                 }
             }
         } catch {
@@ -92,7 +98,7 @@
 
     window.addEventListener('online', () => {
         updateNetworkBanner();
-        syncTick();
+        syncTick(true);
     });
     window.addEventListener('offline', updateNetworkBanner);
 

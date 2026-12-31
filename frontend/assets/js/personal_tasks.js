@@ -177,48 +177,83 @@
         box.hidden = false;
         box.innerHTML = `
             <div class="pt-ai-head">
-                <strong>✨ پیشنهادهای هوش مصنوعی (${fa(aiSuggestions.length)} تسک)</strong>
-                <button type="button" class="tt-btn pt-add-all-btn" id="pt-add-all-ai">➕ افزودن همه به لیست من</button>
+                <strong>✨ پیشنهادهای هوش مصنوعی (${fa(aiSuggestions.length)} تسک) — پیش‌نمایش و ویرایش</strong>
+                <div class="pt-ai-head__actions">
+                    <button type="button" class="tt-btn pt-add-all-btn" id="pt-add-all-ai">➕ افزودن همه به لیست من</button>
+                    <button type="button" class="tt-btn ghost" id="pt-clear-ai">✕ بستن</button>
+                </div>
             </div>
             <div class="pt-ai-list">
                 ${aiSuggestions.map((s, idx) => `
                     <div class="pt-ai-item">
                         <div class="pt-ai-item__body">
-                            <div class="pt-ai-item__title">${esc(s.title)}</div>
+                            <input type="text" class="pt-ai-item__edit" data-edit-ai-idx="${idx}" value="${esc(s.title)}" aria-label="عنوان تسک پیشنهادی">
                             ${s.description ? `<div class="pt-ai-item__desc">${esc(s.description)}</div>` : ''}
-                            <div class="pt-ai-item__meta">🍅 ${fa(s.estimated_pomodoros)} دور × ${fa(s.focus_minutes)} دقیقه</div>
+                            <div class="pt-ai-item__meta">🍅 ${fa(s.estimated_pomodoros || 1)} دور × ${fa(s.focus_minutes || 25)} دقیقه</div>
                         </div>
-                        <button type="button" class="tt-btn tt-btn--outline" data-add-ai-idx="${idx}">➕ افزودن</button>
+                        <div class="pt-ai-item__actions">
+                            <button type="button" class="tt-btn ghost" data-add-ai-idx="${idx}">➕ افزودن</button>
+                            <button type="button" class="pt-del-btn" data-drop-ai-idx="${idx}" title="حذف پیشنهاد">🗑️</button>
+                        </div>
                     </div>
                 `).join('')}
             </div>
         `;
+        box.querySelectorAll('[data-edit-ai-idx]').forEach((inp) => {
+            inp.addEventListener('input', () => {
+                const idx = Number(inp.getAttribute('data-edit-ai-idx'));
+                if (aiSuggestions[idx]) aiSuggestions[idx].title = inp.value;
+            });
+        });
+        document.getElementById('pt-clear-ai')?.addEventListener('click', () => {
+            aiSuggestions = [];
+            renderSuggestions();
+        });
         document.getElementById('pt-add-all-ai')?.addEventListener('click', async () => {
+            const btnAll = document.getElementById('pt-add-all-ai');
+            if (btnAll) btnAll.disabled = true;
             try {
                 const grade = document.getElementById('pt-ai-grade')?.value || '8';
-                await addTasks(aiSuggestions.map((s) => ({ ...s, grade, ai_generated: 1 })));
+                const valid = aiSuggestions.filter((s) => String(s.title || '').trim());
+                await addTasks(valid.map((s) => ({ ...s, title: String(s.title).trim(), grade, ai_generated: 1 })));
                 aiSuggestions = [];
                 renderSuggestions();
                 renderList();
                 if (typeof showAppAlert === 'function') showAppAlert('همهٔ تسک‌های پیشنهادی به لیست شما اضافه شدند!', 'برنامه آماده است', 'success');
             } catch (err) {
+                if (btnAll) btnAll.disabled = false;
                 if (typeof showAppAlert === 'function') showAppAlert(err.message || 'خطا در افزودن تسک‌ها', 'خطا', 'error');
             }
         });
         box.querySelectorAll('[data-add-ai-idx]').forEach((btn) => {
             btn.addEventListener('click', async () => {
+                btn.disabled = true;
                 try {
                     const idx = Number(btn.getAttribute('data-add-ai-idx'));
                     const item = aiSuggestions[idx];
                     if (!item) return;
+                    const title = String(item.title || '').trim();
+                    if (!title) {
+                        if (typeof showAppAlert === 'function') showAppAlert('عنوان تسک نمی‌تواند خالی باشد.', 'توجه', 'warning');
+                        btn.disabled = false;
+                        return;
+                    }
                     const grade = document.getElementById('pt-ai-grade')?.value || '8';
-                    await addTasks([{ ...item, grade, ai_generated: 1 }]);
+                    await addTasks([{ ...item, title, grade, ai_generated: 1 }]);
                     aiSuggestions.splice(idx, 1);
                     renderSuggestions();
                     renderList();
                 } catch (err) {
+                    btn.disabled = false;
                     if (typeof showAppAlert === 'function') showAppAlert(err.message || 'خطا در افزودن تسک', 'خطا', 'error');
                 }
+            });
+        });
+        box.querySelectorAll('[data-drop-ai-idx]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.getAttribute('data-drop-ai-idx'));
+                aiSuggestions.splice(idx, 1);
+                renderSuggestions();
             });
         });
     }
@@ -355,6 +390,7 @@
 
         document.getElementById('pt-ai-gen-btn')?.addEventListener('click', async () => {
             const goal = document.getElementById('pt-ai-goal')?.value.trim() || '';
+            const suggBox = document.getElementById('pt-ai-suggestions');
             if (!goal) {
                 if (typeof showAppAlert === 'function') showAppAlert('ابتدا هدف یا مبحث مورد نظرت را بنویس.', 'هدف خالی است', 'warning');
                 return;
@@ -363,6 +399,10 @@
             const prev = btn.textContent;
             btn.disabled = true;
             btn.textContent = '⏳ در حال طراحی برنامه…';
+            if (suggBox) {
+                suggBox.hidden = false;
+                suggBox.innerHTML = '<div class="pt-ai-loading">⏳ هوش مصنوعی در حال طراحی پیشنهادهای مطالعه است…</div>';
+            }
             try {
                 const grade = document.getElementById('pt-ai-grade')?.value || '8';
                 const data = await api('/api/personal-tasks/ai-plan', {
@@ -375,18 +415,21 @@
                 });
                 const generated = Array.isArray(data.tasks) ? data.tasks : [];
                 if (generated.length) {
-                    await addTasks(generated.map((s) => ({ ...s, grade, ai_generated: 1 })));
-                    aiSuggestions = [];
+                    aiSuggestions = generated.map((s) => ({ ...s, grade, ai_generated: 1 }));
                     renderSuggestions();
-                    renderList();
-                    if (typeof showAppAlert === 'function') {
-                        showAppAlert(`${fa(generated.length)} تسک هوشمند ساخته و به لیست شما اضافه شد!`, 'برنامه آماده است ✨', 'success');
-                    }
                 } else {
                     aiSuggestions = [];
-                    renderSuggestions();
+                    if (suggBox) {
+                        suggBox.hidden = false;
+                        suggBox.innerHTML = '<div class="pt-ai-feedback pt-ai-feedback--warn">پیشنهادی ساخته نشد — هدف را با جزئیات بیشتری بنویسید.</div>';
+                    }
                 }
             } catch (err) {
+                aiSuggestions = [];
+                if (suggBox) {
+                    suggBox.hidden = false;
+                    suggBox.innerHTML = `<div class="pt-ai-feedback pt-ai-feedback--err">❌ ${esc(err.message || 'خطا در تولید برنامه')}</div>`;
+                }
                 if (typeof showAppAlert === 'function') showAppAlert(err.message, 'خطا', 'error');
             } finally {
                 btn.disabled = false;

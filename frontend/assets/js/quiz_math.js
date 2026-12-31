@@ -21,7 +21,9 @@
     }
 
     function persianDigitsToAscii(text) {
-        return String(text).replace(/[۰-۹]/g, ch => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)));
+        return String(text)
+            .replace(/[۰-۹]/g, ch => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)))
+            .replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)));
     }
 
     function parseFractionToken(raw) {
@@ -189,10 +191,16 @@
     function wrapInlineMathSnippets(text) {
         if (!text) return text;
         let s = String(text);
-        if (!/\\|\^\{|\d+\/\d/.test(s)) return s;
+        if (!/\\|\^\{|[0-9۰-۹٠-٩]+\s*\/\s*[0-9۰-۹٠-٩]+|\\pi/.test(s)) return s;
 
         const saved = [];
         s = protectDelimitedMath(s, saved);
+
+        // کسرهای نمادین شامل π (مثل ۳۲\pi /۳ یا 2\pi/3) پیش از بستنِ \pi تبدیل شوند
+        s = s.replace(
+            /(^|[^0-9۰-۹٠-٩\\/:])([0-9۰-۹٠-٩]*\s*\\pi(?:\s*[0-9۰-۹٠-٩]*)?)\s*\/\s*([0-9۰-۹٠-٩]+(?:\s*\\pi)?)(?![0-9۰-۹٠-٩\/])/g,
+            (m, pre, a, b) => `${pre}\\(\\frac{${persianDigitsToAscii(a).replace(/\s+/g, '')}}{${persianDigitsToAscii(b).replace(/\s+/g, '')}}\\)`
+        );
 
         s = s.replace(
             /(^|[\s:،؛.]|[^\u0600-\u06FF])([0-9a-zA-Z().+\-*/=±\\^_{}]+(?:\^\{[^}]+\}[0-9a-zA-Z().+\-*/=±\\^_{}]*)*)/g,
@@ -215,7 +223,7 @@
 
         // راند ۴۴: کسرهای ساده (۷/۱۴ یا 7/14) بیرون از $...$ هم به \frac تبدیل شوند تا در RTL جابجا نشوند
         s = s.replace(
-            /(^|[^0-9۰-۹\/:])([0-9۰-۹]+)\s*\/\s*([0-9۰-۹]+)(?![0-9۰-۹\/])/g,
+            /(^|[^0-9۰-۹٠-٩\/:])([0-9۰-۹٠-٩]+)\s*\/\s*([0-9۰-۹٠-٩]+)(?![0-9۰-۹٠-٩\/])/g,
             (m, pre, a, b) => `${pre}\\(\\frac{${persianDigitsToAscii(a)}}{${persianDigitsToAscii(b)}}\\)`
         );
 
@@ -228,8 +236,8 @@
         result = fixMisplacedCarets(result);
         result = result.replace(/`([^`]+)`/g, (match, inner) => `\\(${backtickContentToLatex(inner)}\\)`);
         result = normalizeMathDelimiters(result);
-        result = wrapBareLatexBlocks(result);
         result = wrapInlineMathSnippets(result);
+        result = wrapBareLatexBlocks(result);
         return result;
     }
 
@@ -239,9 +247,9 @@
         // راند ۲۱: «عدد سادهٔ داخل $…$» با فونت KaTeX رندر نشود (کوچک/ناهماهنگ) —
         // کسرها ($3/4$، \frac) و هر عبارتِ دارای حرف/بک‌اسلش مسیر KaTeX را می‌روند.
         const plainRe = /^[\d\u06F0-\u06F9\u0660-\u0669\s+\u2212×÷*.,،٫()%°=<>-]+$/;
-        if (!displayMode && plainRe.test(body) && /\d/.test(body)) {
-            const faBody = body.replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d]);
-            return `<span class="duo-num quiz-num-plain">${faBody}</span>`;
+        if (!displayMode && plainRe.test(body) && /[\d\u06F0-\u06F9\u0660-\u0669]/.test(body)) {
+            const faBody = persianDigitsToAscii(body).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d]);
+            return `<span class="duo-num quiz-num-plain" dir="ltr" style="unicode-bidi:isolate">${escapeHtml(faBody)}</span>`;
         }
         if (typeof katex === 'undefined') {
             // راند ۷: حتی فالبک هم bidi-ایزوله باشد تا علامت‌ها وارونه نشوند
@@ -250,7 +258,9 @@
                 ? window.bidiProtectEscapedHtml(esc) : esc;
         }
         try {
-            return katex.renderToString(body, {
+            const texBody = persianDigitsToAscii(body)
+                .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+            return katex.renderToString(texBody, {
                 throwOnError: false,
                 displayMode: !!displayMode,
                 strict: false,

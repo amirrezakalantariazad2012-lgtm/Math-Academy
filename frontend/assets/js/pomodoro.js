@@ -34,6 +34,7 @@
             customMinutes: 30,
             remaining: MODES.focus.minutes * 60,
             running: false,
+            endAt: null,
             sessions: 0,
             lastTick: Date.now(),
             pos: null,
@@ -43,10 +44,18 @@
     }
 
     let state = loadState();
-    if (state.running && state.lastTick) {
-        const elapsed = Math.floor((Date.now() - state.lastTick) / 1000);
-        state.remaining = Math.max(0, state.remaining - elapsed);
-        if (state.remaining === 0) state.running = false;
+    if (state.running) {
+        if (state.endAt) {
+            state.remaining = Math.max(0, Math.ceil((Number(state.endAt) - Date.now()) / 1000));
+        } else if (state.lastTick) {
+            const elapsed = Math.floor((Date.now() - state.lastTick) / 1000);
+            state.remaining = Math.max(0, state.remaining - elapsed);
+            state.endAt = Date.now() + state.remaining * 1000;
+        }
+        if (state.remaining === 0) {
+            state.running = false;
+            state.endAt = null;
+        }
     }
 
     function saveState() {
@@ -67,15 +76,30 @@
             try { await window.PersonalTasks.recordPomodoro(linkedTaskId); } catch {}
         }
         try {
-            const raw = sessionStorage.getItem('user') || localStorage.getItem('user');
-            const u = raw ? JSON.parse(raw) : null;
-            if (u && u.id > 0 && !u.is_guest) {
-                await fetch('/api/user/award-xp', {
+            const u = (typeof getCurrentUser === 'function' ? getCurrentUser() : null)
+                || JSON.parse(sessionStorage.getItem('user') || localStorage.getItem('user') || 'null');
+            if (u && u.id > 0 && !u.is_guest && !(typeof isGuestUser === 'function' && isGuestUser(u))) {
+                const res = await fetch('/api/user/award-xp', {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ user_id: u.id, xp: 15, reason: 'pomodoro_focus' }),
+                    body: JSON.stringify({
+                        user_id: u.id,
+                        amount: 15,
+                        reason: 'pomodoro_focus',
+                        activity_id: `pomo_${Date.now()}`,
+                    }),
                 });
+                const d = await res.json().catch(() => ({}));
+                if (res.ok && d && typeof d.xp === 'number') {
+                    if (typeof setCurrentUser === 'function') {
+                        setCurrentUser({ ...u, xp: d.xp });
+                    } else {
+                        u.xp = d.xp;
+                        sessionStorage.setItem('user', JSON.stringify(u));
+                    }
+                    window.dispatchEvent(new CustomEvent('hud:refresh'));
+                }
             }
         } catch {}
         if (typeof showAppAlert === 'function') {
@@ -91,12 +115,16 @@
 
     function tick() {
         if (!state.running) return;
+        if (!state.endAt) {
+            state.endAt = Date.now() + Math.max(0, state.remaining) * 1000;
+        }
+        state.remaining = Math.max(0, Math.ceil((state.endAt - Date.now()) / 1000));
         if (state.remaining > 0) {
-            state.remaining -= 1;
             saveState();
             updateUI();
         } else {
             state.running = false;
+            state.endAt = null;
             clearInterval(timerId);
             timerId = null;
             if (state.mode === 'focus' || state.mode === 'custom') {
@@ -113,6 +141,7 @@
 
     function ensureTimerLoop() {
         if (state.running && !timerId) {
+            if (!state.endAt) state.endAt = Date.now() + Math.max(0, state.remaining) * 1000;
             timerId = setInterval(tick, 1000);
         } else if (!state.running && timerId) {
             clearInterval(timerId);
@@ -298,13 +327,21 @@
         mini.addEventListener('click', () => { card.hidden = false; updateUI(); });
         document.getElementById('pomo-close')?.addEventListener('click', () => { card.hidden = true; updateUI(); });
         document.getElementById('pomo-start')?.addEventListener('click', () => {
-            state.running = !state.running;
+            if (state.running) {
+                if (state.endAt) state.remaining = Math.max(0, Math.ceil((state.endAt - Date.now()) / 1000));
+                state.running = false;
+                state.endAt = null;
+            } else {
+                state.running = true;
+                state.endAt = Date.now() + Math.max(1, state.remaining) * 1000;
+            }
             saveState();
             ensureTimerLoop();
             updateUI();
         });
         document.getElementById('pomo-reset')?.addEventListener('click', () => {
             state.running = false;
+            state.endAt = null;
             state.remaining = modeMinutes(state.mode) * 60;
             saveState();
             ensureTimerLoop();
@@ -315,6 +352,7 @@
             state.customMinutes = val;
             state.mode = 'custom';
             state.running = false;
+            state.endAt = null;
             state.remaining = val * 60;
             saveState();
             ensureTimerLoop();
@@ -326,11 +364,16 @@
                 if (!MODES[m]) return;
                 state.mode = m;
                 state.running = false;
+                state.endAt = null;
                 state.remaining = modeMinutes(m) * 60;
                 saveState();
                 ensureTimerLoop();
                 updateUI();
             });
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && state.running) tick();
         });
 
         ensureTimerLoop();
@@ -386,6 +429,7 @@
             state.mode = mins === 25 ? 'focus' : 'custom';
             state.remaining = mins * 60;
             state.running = true;
+            state.endAt = Date.now() + state.remaining * 1000;
             saveState();
             refreshTaskOptions();
             ensureTimerLoop();
