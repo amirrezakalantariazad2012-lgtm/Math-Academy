@@ -148,17 +148,29 @@ Math-Academy/
 
 PDFهای کتاب درسی در `data/textbooks/` برای هر پایه دو نسخه دارند: `math_g7_official.pdf` (کتاب رسمی) و `math_g7_sampad.pdf` (تکمیلی سمپاد) و به همین ترتیب برای پایه‌های هشتم و نهم. این فایل‌ها حجمشان زیاد است و برنامه آن‌ها را مستقیم از همین مسیر سرو می‌کند؛ اگر مخزن را بدون آن‌ها کپی کنید، بخش کتاب درسی کار نمی‌کند.
 
+## استقرار و آپدیت روی سرور
+
+راهنمای کامل فارسی: [`docs/fa/DEPLOY.md`](docs/fa/DEPLOY.md). خلاصه:
+
+```bash
+# آپدیت یک‌دستوری روی سرور (بکاپ DB ← git pull ← مهاجرت/سید ← ری‌استارت ← اثبات نسخه)
+bash deploy/update.sh
+curl -s http://127.0.0.1:18050/api/version   # نسخه/کامیت/اسکیما/محتوای در حال اجرا
+```
+
+آپدیت خودکار است و دادهٔ کاربر را پاک نمی‌کند: هنگام استارت‌آپ، مهاجرت‌های نسخه‌دار اسکیما (`backend/migrations.py`، جدول `schema_migrations`) و سید upsert بانک سؤال (`backend/seed.py`، مهر هش داخل خود دیتابیس) اجرا می‌شوند؛ سؤال تازه اضافه، سؤال موجود با همان id به‌روز و سؤال حذف‌شده بازنشسته (`quality=0`) می‌شود. فرانت هم با هش محتوای فایل‌ها کش‌باست می‌شود (`?v=<asset_version>` + Service Worker مهرشده)، پس کاربر بدون هارد-رفرش نسخهٔ تازه و توست «نسخهٔ جدید آماده است» را می‌بیند.
+
 ## استقرار با Docker
 
 ```bash
 cp .env.example .env
-# مقادیر واقعی را در .env بگذارید
-docker compose -f docker-compose.smartmath.yml up -d --build
+# مقادیر واقعی را در .env بگذارید (DATABASE_URL و اسرار فقط از .env می‌آیند)
+GIT_SHA=$(git rev-parse HEAD) docker compose -f docker-compose.smartmath.yml up -d --build
 ```
 
-ایمیج (`Dockerfile.smartmath`) بر پایهٔ `python:3.12-slim` است و برنامه را با Gunicorn روی پورت 8000 اجرا می‌کند. توجه کنید فایل compose فعلی برای سرور خود پروژه تنظیم شده: از `network_mode: host` استفاده می‌کند تا به PostgreSQL محلی همان سرور وصل شود. برای سرور دیگری باید شبکه، پورت و `DATABASE_URL` را با محیط خودتان هماهنگ کنید.
+ایمیج (`Dockerfile.smartmath`) بر پایهٔ `python:3.12-slim` است و برنامه را با Gunicorn روی پورت 8000 اجرا می‌کند؛ مهاجرت/سید هنگام استارت‌آپ خود برنامه انجام می‌شود. توجه کنید فایل compose فعلی برای سرور خود پروژه تنظیم شده: از `network_mode: host` استفاده می‌کند تا به PostgreSQL محلی همان سرور وصل شود. برای سرور دیگری باید شبکه و پورت را با محیط خودتان هماهنگ کنید. روی کل `data/` والیوم نگذارید (بانک سؤال آنجاست و قفل می‌شود)؛ فقط پوشه‌های آپلود والیوم دارند.
 
-اسکریپت `deploy_one.sh` هم برای بالا آوردن سریع روی یک سرور لینوکسی هست (`bash deploy_one.sh --check` برای بررسی پیش‌نیازها، `bash deploy_one.sh` برای اجرا، `bash deploy_one.sh --stop` برای توقف؛ پورت پیش‌فرض 5000 و با `SMARTMATH_PORT` قابل تغییر). جزئیات انتقال به سرور در `docs/fa/README_انتقال_سرور.md` آمده است.
+اسکریپت `deploy_one.sh` هم برای بالا آوردن سریع روی یک سرور لینوکسی هست (`bash deploy_one.sh --check` بررسی پیش‌نیازها، `bash deploy_one.sh` اجرا/آپدیت با بکاپ و مهاجرت، `bash deploy_one.sh --version` نسخهٔ در حال اجرا، `bash deploy_one.sh --stop` توقف؛ پورت پیش‌فرض 5000 و با `SMARTMATH_PORT` قابل تغییر؛ پیش‌فرض SQLite تک‌سرور است و با `APP_RUNTIME_MODE=server` + `DATABASE_URL` در `.env.deploy` به PostgreSQL وصل می‌شود).
 
 ## تست‌ها
 

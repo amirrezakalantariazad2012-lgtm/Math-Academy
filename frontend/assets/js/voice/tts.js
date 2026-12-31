@@ -3,7 +3,7 @@
  *
  * زنجیرهٔ محلی: متن ← espeak-ng (WASM، واج‌نگاری) ← نگاشت واج به شناسه با
  * phoneme_id_map خود مدل ← onnxruntime-web (WASM) ← پخش صدا.
- * مدل ۶۳ مگابایتی فقط با اجازهٔ کاربر دانلود و روی دستگاه کش می‌شود.
+ * مدل و موتورها از سرور خودِ آموزشگاه (هم‌دامنه) فقط با اجازهٔ کاربر دانلود و روی دستگاه کش می‌شوند؛ CDN/Hugging Face در کار نیست.
  * جایگزین شفاف: speechSynthesis مرورگر تا وقتی مدل دانلود نشده یا اگر خطا بدهد.
  */
 (function () {
@@ -12,7 +12,7 @@
     const CFG = window.ParrotVoiceConfig;
     const Cache = window.ParrotVoiceCache;
 
-    let ort = null, session = null, modelCfg = null, espeakFactory = null;
+    let ort = null, session = null, modelCfg = null, espeakFactory = null, espeakWasmBuf = null, espeakWasmUrl = null;
     let loadingPromise = null;
     let playToken = 0;
     let currentAudio = null;
@@ -74,6 +74,11 @@
         const key = voice + '|' + text;
         if (phonemeCache.has(key)) return phonemeCache.get(key);
         const es = await espeakFactory({
+            // باینری خودمیزبانِ سرهم‌شده؛ espeak از شبکه چیزی نمی‌گیرد.
+            // locateFile لازم است چون ماژول از Blob وارد شده و
+            // new URL('espeak-ng.wasm', import.meta.url) روی Blob می‌ترکد.
+            wasmBinary: espeakWasmBuf,
+            locateFile: () => espeakWasmUrl,
             arguments: ['--phonout', 'generated', '--sep=""', '-q', '--ipa=3', '-v', voice, '-f', 'input.txt'],
             preRun: [(mod) => { mod.FS.writeFile('input.txt', new TextEncoder().encode(text)); }],
             print: () => {}, printErr: () => {},
@@ -107,21 +112,29 @@
         if (session) return;
         if (loadingPromise) return loadingPromise;
         loadingPromise = (async () => {
-            const [modelBuf, cfgBuf] = await Promise.all([
-                Cache.getFile(CFG.tts.model, onProgress),
-                Cache.getFile({ url: CFG.tts.modelConfigUrl, bytes: 8000, labelFa: 'تنظیمات صدای طوطی' }, onProgress),
-            ]);
+            // همه‌چیز از سرور خودمان، تکه‌تکه و با چک‌سام (cache.js)؛
+            // ترتیبی دانلود می‌شود تا روی گوشی کم‌حافظه فشار نیاید.
+            const modelBuf = await Cache.getFile(CFG.tts.model, onProgress);
+            const cfgBuf = await Cache.getFile(CFG.tts.modelConfig, onProgress);
             modelCfg = JSON.parse(new TextDecoder().decode(cfgBuf));
-            if (onProgress) onProgress({ labelFa: 'موتور صدا (ONNX + espeak-ng)', loaded: 0, total: 0, stage: 'engine' });
+            const ortModuleUrl = await Cache.getBlobUrl(CFG.tts.ortModule, 'text/javascript', onProgress);
+            const ortGlueUrl = await Cache.getBlobUrl(CFG.tts.ortGlue, 'text/javascript', onProgress);
+            const ortWasmUrl = await Cache.getBlobUrl(CFG.tts.ortWasm, 'application/wasm', onProgress);
+            const espeakModuleUrl = await Cache.getBlobUrl(CFG.tts.espeakModule, 'text/javascript', onProgress);
+            espeakWasmBuf = await Cache.getFile(CFG.tts.espeakWasm, onProgress);
+            espeakWasmUrl = URL.createObjectURL(new Blob([espeakWasmBuf], { type: 'application/wasm' }));
+            if (onProgress) onProgress({ labelFa: 'آماده‌سازی موتور صدا روی دستگاه', loaded: 0, total: 0, stage: 'engine' });
             const [ortMod, espeakMod] = await Promise.all([
-                import(/* webpackIgnore: true */ CFG.tts.ortModuleUrl),
-                import(/* webpackIgnore: true */ CFG.tts.espeakModuleUrl),
+                import(/* webpackIgnore: true */ ortModuleUrl),
+                import(/* webpackIgnore: true */ espeakModuleUrl),
             ]);
             ort = ortMod.default || ortMod;
             espeakFactory = espeakMod.default || espeakMod;
-            ort.env.wasm.wasmPaths = CFG.tts.ortWasmBase;
-            ort.env.wasm.numThreads = (window.crossOriginIsolated && navigator.hardwareConcurrency)
-                ? Math.min(4, navigator.hardwareConcurrency) : 1;
+            // WASM سرهم‌شده از Blob داده می‌شود؛ ORT از شبکه چیزی نمی‌گیرد.
+            // تک‌نخی: چندنخی به هدرهای COOP/COEP سرور نیاز دارد.
+            ort.env.wasm.wasmPaths = { wasm: ortWasmUrl, mjs: ortGlueUrl };
+            ort.env.wasm.numThreads = 1;
+            ort.env.wasm.proxy = false;
             session = await ort.InferenceSession.create(modelBuf, { executionProviders: ['wasm'] });
         })();
         try { await loadingPromise; } catch (err) { loadingPromise = null; throw err; }
@@ -227,6 +240,7 @@
             onState('idle');
             return 'local';
         } catch (err) {
+            if (window.console) console.warn('Piper TTS failed, browser voice fallback:', err);
             onState('speaking-browser');
             const ok = await fallbackSpeak(text);
             onState('idle');

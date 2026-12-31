@@ -666,3 +666,23 @@
         margin-inline: 3px;
     }
 }
+/* QA راند ۴: کارت‌های هاب «دانشمندان» — استایلشان قبلاً فقط در prediction.css
+   بود که در این بخش لود نمی‌شود، پس صفحه خالی دیده می‌شد. حالا همین‌جا هستند. */
+.others-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    gap: 16px;
+}
+body .others-card {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+    padding: 24px 22px; border-radius: 20px; cursor: pointer;
+    border: 1px solid var(--ds-line, #e1e7dc);
+    background: var(--ds-surface, #fff); color: var(--ds-ink, #17211b);
+    box-shadow: var(--ds-shadow-1, 0 4px 16px rgba(0,0,0,.08));
+    font-family: inherit; text-align: right; min-height: 150px;
+    transition: transform .18s ease, border-color .18s ease;
+}
+body .others-card:hover { transform: translateY(-3px); border-color: var(--ds-brand, #4e9b2f); }
+.others-card__icon { font-size: 36px; line-height: 1; }
+.others-card__title { font-size: 18px; font-weight: 900; }
+.others-card__desc { font-size: 13.5px; color: var(--ds-ink-2, #4c5a50); line-height: 1.8; }

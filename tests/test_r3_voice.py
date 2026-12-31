@@ -56,7 +56,7 @@ def test_audio_never_leaves_device(voice_js):
     fetches = re.findall(r"fetch\(\s*([^,)]+)", voice_js)
     assert fetches, "expected the ask-endpoint fetch"
     for target in fetches:
-        assert "parrot/ask" in target or "CFG.askEndpoint" in target or "url" in target, target
+        assert "parrot/ask" in target or "CFG.askEndpoint" in target or "url" in target or "CFG.manifestUrl" in target or "partUrl" in target, target  # same-origin model parts (round 4)
     # No audio upload shapes anywhere in the voice module.
     for forbidden in ("FormData", "audio/webm", "audio/ogg",
                       "MediaRecorder", "/api/ai/stt", "/api/stt", "base64"):
@@ -87,11 +87,10 @@ def test_navigation_whitelist(voice_js):
 
 
 def test_model_downloads_pinned_and_checksummed(voice_js):
-    assert "TelegramMessenger/TinyASR/resolve/main/models/en-fa.tzf.gz" in voice_js
-    assert "026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411" in voice_js
-    assert "silero_vad.onnx.gz" in voice_js
-    assert "fa_IR-reza_ibrahim-medium.onnx" in voice_js
-    assert "2651a4faf8cd2ccc3c66d2bfee165a3513e7ad65aabea99773bb756aab7b51ec" in voice_js
+    # Round 4: models are self-hosted same-origin (HF is filtered for the
+    # user); pins live in the vendored manifest, verified in test_r4_voice.
+    assert "huggingface" not in voice_js
+    assert "/assets/vendor/voice/" in voice_js
     assert "sha256" in voice_js and "crypto.subtle.digest" in voice_js
     assert "caches.open" in voice_js  # Cache Storage on the user's device
 

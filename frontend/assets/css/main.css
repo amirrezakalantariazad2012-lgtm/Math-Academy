@@ -677,17 +677,6 @@ span { font-size: 14px; }
     animation: glow-breathe 3.5s ease-in-out infinite;
 }
 
-.web-open-btn {
-    margin-top: 10px;
-    border: 1px dashed rgba(var(--primary-dark-rgb), 0.35);
-    background: rgba(var(--w), 0.08);
-}
-
-.web-open-btn:hover {
-    background: rgba(174, 208, 234, 0.22);
-    border-color: rgba(174, 208, 234, 0.55);
-}
-
 /* logout button styling */
 .logout-btn {
     background: rgba(239, 68, 68, 0.2);

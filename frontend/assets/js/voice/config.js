@@ -1,10 +1,12 @@
 /**
- * voice/config.js — پیکربندی «طوطی زنده» (راند ۳، استریم B)
+ * voice/config.js — پیکربندی صدای طوطی (راند ۴، استریم D: خودمیزبان)
  *
- * همهٔ پردازش صدا روی دستگاه کاربر است:
- *  - STT: TinyASR (موتور Rust/WASM تلگرام) + بستهٔ en-fa — صدا هرگز به سرور نمی‌رود.
- *  - TTS: Piper fa_IR-reza_ibrahim (فارسی+انگلیسی) با onnxruntime-web + espeak-ng WASM.
- * مدل‌ها فقط با رضایت کاربر، تنبل و با نوار پیشرفت دانلود و در Cache Storage نگه داشته می‌شوند.
+ * همهٔ مدل‌ها و موتورها از سرور خودِ آموزشگاه گرفته می‌شوند (هم‌دامنه)،
+ * نه Hugging Face و نه CDN — چون در ایران فیلترند و STT کار نمی‌کرد.
+ * فایل‌های بزرگ‌تر از ۸ مگابایت در مخزن تکه‌تکه‌اند (محدودیت آپلود گیت‌هاب)؛
+ * فهرست تکه‌ها و چک‌سام‌ها در manifest.json کنارشان است و cache.js آن‌ها را
+ * با پیشرفت فارسی دانلود، به‌هم می‌چسباند، SHA-256 را بررسی و روی دستگاه
+ * کش می‌کند. دانلود فقط با رضایت کاربر و تنبل است؛ بعدش آفلاین کار می‌کند.
  * جزئیات، مجوزها و قرارداد بک‌اند: docs/voice.md
  */
 (function () {
@@ -12,55 +14,63 @@
     if (window.ParrotVoiceConfig) return;
 
     window.ParrotVoiceConfig = {
-        /* قرارداد بک‌اند (استریم AI می‌سازد؛ نبودش یعنی حالت آفلاین محلی):
-           POST /api/parrot/ask  {text, context:{page, grade, lang, history}}
+        /* قرارداد بک‌اند: POST /api/parrot/ask {text, context:{page, grade, lang, history}}
            -> {reply, action:{type:'navigate'|'start'|'read_aloud'|'none', target}} */
         askEndpoint: '/api/parrot/ask',
         askTimeoutMs: 30000,
 
+        /* تنها منبع مدل‌ها: سرور خودمان. هیچ نشانی بیرونی در زمان اجرا نیست. */
+        vendorBase: '/assets/vendor/voice/',
+        manifestUrl: '/assets/vendor/voice/manifest.json',
+        cacheName: 'parrot-voice-v2',
+        legacyCacheNames: ['parrot-voice-v1'],
+
         tinyasr: {
-            // موتور WASM از صفحهٔ رسمی پروژه (Apache-2.0)؛ تک‌نخی، چون چندنخی به
-            // crossOriginIsolated (هدرهای COOP/COEP روی سرور) نیاز دارد — docs/voice.md
-            wasmUrls: [
-                'https://dkaraush.github.io/tinyasr/web/tinyasr-relaxed.wasm',
-                'https://dkaraush.github.io/tinyasr/web/tinyasr.wasm',
+            // موتور WASM خودمیزبان (Apache-2.0)؛ اول relaxed-SIMD، اگر مرورگر
+            // پشتیبانی نکرد نسخهٔ معمولی. تک‌نخی (چندنخی به COOP/COEP نیاز دارد).
+            wasmSpecs: [
+                { key: 'tinyasr-wasm-relaxed', bytes: 881201, labelFa: 'موتور تشخیص گفتار (TinyASR WASM)' },
+                { key: 'tinyasr-wasm', bytes: 885977, labelFa: 'موتور تشخیص گفتار (TinyASR WASM)' },
             ],
-            // بستهٔ فارسی+انگلیسی رسمی (۳۰٬۱۱۱٬۶۳۱ بایت gz) + VAD سیلرو (۱٬۹۳۶٬۸۶۱ بایت gz)
+            // بستهٔ فارسی+انگلیسی رسمی (۳۰٬۱۱۱٬۶۳۱ بایت gz، ۴ تکه) + VAD سیلرو
             model: {
-                url: 'https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/en-fa.tzf.gz',
+                key: 'tinyasr-model-en-fa',
                 bytes: 30111631,
                 sha256: '026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411',
                 labelFa: 'مدل تشخیص گفتار فارسی و انگلیسی (TinyASR)',
             },
             vad: {
-                url: 'https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/silero_vad.onnx.gz',
+                key: 'silero-vad',
                 bytes: 1936861,
                 sha256: '4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13',
                 labelFa: 'تشخیص سکوت و پایان جمله (Silero VAD)',
             },
             sampleRate: 16000,
-            // سکوت بعد از متن قطعی = پایان نوبت کاربر
             endOfTurnSilenceMs: 1600,
             maxUtteranceMs: 45000,
         },
 
         tts: {
-            // Piper fa_IR-reza_ibrahim-medium: یک مدل، فارسی+انگلیسی، ۲۲۰۵۰ هرتز
+            // Piper fa_IR-reza_ibrahim-medium: یک مدل، فارسی+انگلیسی، ۲۲۰۵۰ هرتز (۸ تکه)
             model: {
-                url: 'https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/reza_ibrahim/medium/fa_IR-reza_ibrahim-medium.onnx',
+                key: 'piper-model',
                 bytes: 63221984,
                 sha256: '2651a4faf8cd2ccc3c66d2bfee165a3513e7ad65aabea99773bb756aab7b51ec',
                 labelFa: 'صدای طوطی فارسی و انگلیسی (Piper)',
             },
-            modelConfigUrl: 'https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/reza_ibrahim/medium/fa_IR-reza_ibrahim-medium.onnx.json',
-            // موتورها از CDN پین‌شده؛ کش HTTP مرورگر نگهشان می‌دارد
-            ortModuleUrl: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.mjs',
-            ortWasmBase: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/',
-            espeakModuleUrl: 'https://cdn.jsdelivr.net/npm/espeak-ng@1.0.2/dist/espeak-ng.js',
+            modelConfig: {
+                key: 'piper-model-config', bytes: 6481,
+                sha256: 'cf082030ba08b2fa75feab74fdcd924f3a3d17e48dbfd4a47b56db645245a6ad',
+                labelFa: 'تنظیمات صدای طوطی',
+            },
+            // موتورها هم خودمیزبان‌اند (قبلاً CDN بودند و در ایران باز نمی‌شدند)
+            ortModule: { key: 'ort-module', bytes: 48904, labelFa: 'موتور صدا (ONNX Runtime)' },
+            ortGlue: { key: 'ort-glue', bytes: 24618, labelFa: 'موتور صدا (ONNX Runtime)' },
+            ortWasm: { key: 'ort-wasm', bytes: 11246032, labelFa: 'موتور صدا (ONNX Runtime)' },
+            espeakModule: { key: 'espeak-module', bytes: 178386, labelFa: 'واج‌نگار صدای طوطی (espeak-ng)' },
+            espeakWasm: { key: 'espeak-wasm', bytes: 18485010, labelFa: 'واج‌نگار صدای طوطی (espeak-ng)' },
             maxCharsPerChunk: 220,
         },
-
-        cacheName: 'parrot-voice-v1',
 
         /* فهرست سفید ناوبری: نام منطقی -> صفحهٔ واقعی برنامه (window.navigateToPage) */
         pages: {

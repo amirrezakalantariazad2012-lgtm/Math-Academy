@@ -155,10 +155,9 @@
                 this.worker.onerror = (e) => this._onMessage({ data: { type: 'error', text: e.message || 'خطای موتور گفتار' } });
 
                 let wasm = null, lastErr = null;
-                for (const url of CFG.tinyasr.wasmUrls) {
+                for (const spec of CFG.tinyasr.wasmSpecs) {
                     try {
-                        const buf = await Cache.getFile(
-                            { url, bytes: 900000, labelFa: 'موتور تشخیص گفتار (TinyASR WASM)' }, onProgress);
+                        const buf = await Cache.getFile(spec, onProgress);
                         if (WebAssembly.validate(buf)) { wasm = buf; break; }
                     } catch (err) { lastErr = err; }
                 }

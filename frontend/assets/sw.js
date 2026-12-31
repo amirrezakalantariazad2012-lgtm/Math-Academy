@@ -18,13 +18,20 @@
  *     are never written to Cache Storage. Auth/private API is never intercepted.
  *   - POST/PUT/DELETE and cross-origin requests: never intercepted.
  *
- * Deploys: bump VERSION when you ship. Old caches are deleted on `activate`.
- * A new worker stays "waiting" until the page posts {type: 'SKIP_WAITING'}
- * (notifications.js does this automatically). On logout the page should post
- * {type: 'CLEAR_PRIVATE'} so the shell + content caches are dropped.
+ * Deploys (round 4): nobody bumps VERSION by hand anymore. The backend
+ * (backend/health.py) stamps this file with the frontend content hash
+ * (`r4-<asset_version>`) and serves it `no-store`, so ANY frontend change
+ * changes these bytes, the browser installs the new worker, `activate`
+ * deletes every old cache, and open pages get an "update ready" toast via
+ * /api/version — no hard refresh needed. HTML is served `no-cache` with
+ * asset URLs rewritten to `?v=<asset_version>`, so even before the new
+ * worker activates, navigations already reference the new assets.
+ * On logout the page posts {type: 'CLEAR_PRIVATE'} so the shell + content
+ * caches are dropped.
  */
 'use strict';
 
+/* Replaced at serve time with 'r4-<asset_version>' (backend/health.py). */
 const VERSION = 'v3';
 const PREFIX = 'math-app-';
 const SHELL_CACHE = `${PREFIX}shell-${VERSION}`;
@@ -90,6 +97,11 @@ self.addEventListener('activate', (event) => {
         await trimCache(ASSET_CACHE, ASSET_CACHE_MAX_ENTRIES);
         await trimCache(API_CACHE, API_CACHE_MAX_ENTRIES);
         await self.clients.claim();
+        // Tell open pages a new version is live; the page compares
+        // /api/version and shows the update toast (never auto-reloads,
+        // so an exam in progress is not interrupted).
+        const clients = await self.clients.matchAll({ type: 'window' });
+        clients.forEach((client) => client.postMessage({ type: 'UPDATE_READY', version: VERSION }));
     })());
 });
 

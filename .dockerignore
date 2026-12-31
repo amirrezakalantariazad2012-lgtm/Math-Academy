@@ -18,3 +18,10 @@ uploads
 *.bak*
 .bak*/
 docs/reports
+venv
+backups
+.deploy-sha
+.requirements.sha256
+data/uploads
+data/*.sha256
+*.log

@@ -1370,9 +1370,9 @@ function getPageTemplate(page) {
                     <div class="about-hero">
                         <div class="about-hero__glow" aria-hidden="true"></div>
                         <div class="about-hero__logo"><img src="/assets/img/logo.png?v=55" alt="نشان آموزشگاه ریاضی هوشمند"></div>
-                        <span class="about-hero__badge">پایه هشتم · فارسی RTL</span>
+                        <span class="about-hero__badge">پایه‌های هفتم تا نهم · فارسی RTL</span>
                         <h2>آموزشگاه ریاضی هوشمند</h2>
-                        <p>اپلیکیشن دسکتاپ برای یادگیری تعاملی ریاضی — طراحی و توسعه توسط محمد پارسا شریفی فرد و امیررضا کلانتری آزاد.</p>
+                        <p>برنامهٔ وب برای یادگیری تعاملی ریاضی پایه‌های هفتم، هشتم و نهم — طراحی و توسعه توسط محمد پارسا شریفی فرد و امیررضا کلانتری آزاد.</p>
                         <div class="about-hero__stats">
                             <div class="about-stat"><span class="about-stat__val" dir="ltr">۱۵۰۰+</span><span class="about-stat__lbl">درسنامه دوئولینگویی</span></div>
                             <div class="about-stat"><span class="about-stat__val" dir="ltr">۱۰٬۰۰۰+</span><span class="about-stat__lbl">بانک سوال</span></div>
@@ -1388,14 +1388,14 @@ function getPageTemplate(page) {
                             <li>
                                 <span class="about-sources__icon">📖</span>
                                 <div>
-                                    <strong>کتاب درسی ریاضی پایهٔ هشتم</strong>
+                                    <strong>کتاب‌های درسی ریاضی پایه‌های هفتم، هشتم و نهم</strong>
                                     <span>منتشرشده توسط وزارت آموزش و پرورش جمهوری اسلامی ایران</span>
                                 </div>
                             </li>
                             <li>
                                 <span class="about-sources__icon">📘</span>
                                 <div>
-                                    <strong>کتاب‌های تکمیلی پایهٔ هشتم</strong>
+                                    <strong>کتاب‌های تکمیلی همین پایه‌ها</strong>
                                     <span>منابع تکمیلی مصوب و مورد تأیید برای تقویت مفاهیم درسی</span>
                                 </div>
                             </li>
@@ -1406,14 +1406,14 @@ function getPageTemplate(page) {
                             <span class="about-card__badge">توسعه‌دهنده اصلی</span>
                             <div class="about-card__avatar">👨‍💻</div>
                             <h3>محمد پارسا شریفی فرد</h3>
-                            <p class="about-card__role">طراحی و توسعهٔ اپ · ریاضی پایه هشتم</p>
+                            <p class="about-card__role">طراحی و توسعهٔ برنامهٔ وب · ریاضی پایه‌های ۷ تا ۹</p>
                             <a class="about-card__email" href="mailto:mohammadparsasharififard@gmail.com">✉️ mohammadparsasharififard@gmail.com</a>
                         </article>
                         <article class="about-card about-card--lead">
                             <span class="about-card__badge">توسعه‌دهنده اصلی</span>
                             <div class="about-card__avatar">🧑‍💻</div>
                             <h3>امیررضا کلانتری آزاد</h3>
-                            <p class="about-card__role">طراحی و توسعهٔ اپ · ریاضی پایه هشتم</p>
+                            <p class="about-card__role">طراحی و توسعهٔ برنامهٔ وب · ریاضی پایه‌های ۷ تا ۹</p>
                             <a class="about-card__email" href="mailto:amirrezakalantariazad2012@gmail.com">✉️ amirrezakalantariazad2012@gmail.com</a>
                         </article>
                     </div>
@@ -1490,6 +1490,21 @@ function getPageTemplate(page) {
             contentHtml: `
                 <section class="page-section myplanner-module">
                     <div id="myplanner-root"></div>
+                </section>
+            `
+        },
+        lms: {
+            headerHtml: `
+                <div class="page-header-copy">
+                    <span class="page-badge">مدرسهٔ آنلاین</span>
+                    <h1>کلاس‌های من</h1>
+                    <p>کلاس‌ها، تکلیف‌ها، اطلاعیه‌ها و گزارش پیشرفت — برای دانش‌آموز، معلم و مدیر</p>
+                    <div class="page-breadcrumbs">خانه / مدرسهٔ آنلاین</div>
+                </div>
+            `,
+            contentHtml: `
+                <section class="page-section lms-module">
+                    <div id="lms-root"></div>
                 </section>
             `
         },
@@ -1576,6 +1591,9 @@ function animatePageSwap(page, pageData) {
 
         pageHeader.innerHTML = pageData.headerHtml;
         pageContent.innerHTML = pageData.contentHtml;
+        /* QA r4: صفحهٔ جدید از بالا باز شود؛ وگرنه اسکرول صفحهٔ قبلی
+           می‌ماند و بخش کوتاه (مثل مدرسهٔ آنلاین) خالی دیده می‌شود */
+        window.scrollTo(0, 0);
         pageHeader.classList.remove('fade-out');
         pageContent.classList.remove('fade-out');
         pageHeader.classList.add('fade-in');
@@ -1670,6 +1688,9 @@ function animatePageSwap(page, pageData) {
         if (page === 'teacherpanel' && typeof window.initTeacherPanel === 'function') {
             window.initTeacherPanel();
         }
+        if (page === 'lms' && typeof window.initLmsPanel === 'function') {
+            window.initLmsPanel();
+        }
         if (page === 'games' && typeof window.initGamesHub === 'function') {
             const guest = typeof isGuestUser === 'function' && isGuestUser();
             const guestBlock = document.getElementById('games-guest-block');
@@ -1721,6 +1742,27 @@ function openProfileRoute(tab) {
 }
 window.openProfileRoute = openProfileRoute;
 
+/* QA راند ۴: هر ناوبری واقعی، لایه‌های شناور (درس/کاربرگ/کشوی موبایل)
+   را می‌بندد تا روی صفحهٔ بعدی نمانند. */
+function closeTransientOverlays() {
+    try { if (window.WorksheetUI) window.WorksheetUI.close(); } catch (e) {}
+    try { if (typeof window.closeLessonPlayer === 'function') window.closeLessonPlayer(); } catch (e) {}
+    try { if (typeof window.closeTbReader === 'function') window.closeTbReader(); } catch (e) {}
+    try { /* اگر باندل درس لود نشده بود، گرهٔ شناور دستی برداشته شود */
+        document.querySelectorAll('#duo-player, #tb-reader, #duo-complete').forEach(n => n.remove());
+        if (!document.querySelector('.profile-modal:not([hidden])')) document.body.style.overflow = '';
+    } catch (e) {}
+    try {
+        document.body.classList.remove('mnav-drawer-open');
+        const bd = document.getElementById('mobile-nav-backdrop');
+        if (bd) { bd.setAttribute('aria-hidden', 'true'); bd.tabIndex = -1; bd.inert = true; }
+        const more = document.querySelector('#mobile-nav [data-mnav-page="__more__"]');
+        if (more) more.setAttribute('aria-expanded', 'false');
+    } catch (e) {}
+}
+window.closeTransientOverlays = closeTransientOverlays;
+window.addEventListener('hashchange', () => { closeTransientOverlays(); });
+
 function navigateToPage(page, options = {}) {
     if (!page) return;
 
@@ -1758,7 +1800,7 @@ function navigateToPage(page, options = {}) {
     }
     _pendingNavTarget = null;
 
-    const guestOnlyLocked = ['history', 'prediction', 'game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'review'];
+    const guestOnlyLocked = ['history', 'prediction', 'game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'review', 'lms'];
     if (
         guestOnlyLocked.includes(page)
         && typeof isGuestUser === 'function'
@@ -1802,6 +1844,7 @@ function navigateToPage(page, options = {}) {
         window.stopChatStatusPolling();
     }
 
+    closeTransientOverlays();
     currentPage = page;
     document.body.dataset.activePage = page;  // 2.10: mascot auto-hides on dense pages
     if (page === 'quiz' && typeof window.hideExamLockNotice === 'function') {
@@ -1832,7 +1875,7 @@ function pageHash(page) { return '#/' + (SPA_PAGE_HASH[page] || page); }
 const SPA_KNOWN_PAGES = new Set([
     'home', 'learn', 'review', 'mathlab', 'quiz', 'proofs', 'solver', 'prediction',
     'others', 'challenges', 'games', 'game', 'about', 'help',
-    'adminpanel', 'tasks', 'myplanner', 'teacherpanel', 'olympiad', 'profile',
+    'adminpanel', 'tasks', 'myplanner', 'teacherpanel', 'olympiad', 'profile', 'lms',
 ]);
 function resolveInitialRoute() {
     const hm = (location.hash || '').match(/^#\/([a-z0-9_-]+)/i);
@@ -1869,6 +1912,7 @@ function onPopState(ev) {
         window.closeProfileModal();
     }
     if (target === currentPage) {
+        closeTransientOverlays();
         // state نیست و هش همین پنل است → Back نهایی؛ یک entry نگه‌دارنده اضافه می‌کنیم
         // تا دفعهٔ بعد Back دوباره داخل برنامه بماند.
         try {
@@ -1897,7 +1941,7 @@ function initHistoryNavigation(initialRoute) {
         return;
     }
     if (initial && initial !== currentPage) {
-        const guestOnlyLocked = ['game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'prediction', 'history', 'review'];
+        const guestOnlyLocked = ['game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'prediction', 'history', 'review', 'lms'];
         if (!guestOnlyLocked.includes(initial) || (typeof isGuestUser === 'function' && !isGuestUser())) {
             try { navigateToPage(initial, { force: true }); } catch (e) {}
         } else {
@@ -1983,7 +2027,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const targetPage = (!initialRoute && savedPage && savedPage !== 'home' && savedPage !== 'profile')
         ? savedPage : null;
     if (targetPage && targetPage !== currentPage) {
-        const guestOnlyLocked = ['game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'prediction', 'history', 'review'];
+        const guestOnlyLocked = ['game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'prediction', 'history', 'review', 'lms'];
         if (!guestOnlyLocked.includes(targetPage) || (typeof isGuestUser === 'function' && !isGuestUser())) {
             currentPage = '';
             navigateToPage(targetPage, { force: true });

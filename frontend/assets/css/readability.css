@@ -30,7 +30,6 @@ html[data-theme="light"] body .app .sidebar .user-name,
 html[data-theme="light"] body .app .sidebar .user-grade,
 html[data-theme="light"] body .app .sidebar #date,
 html[data-theme="light"] body .app .sidebar .clock-box,
-html[data-theme="light"] body .app .sidebar .web-open-btn,
 html[data-theme="light"] body .app .sidebar .theme-toggle-btn {
     color: var(--ink);
 }

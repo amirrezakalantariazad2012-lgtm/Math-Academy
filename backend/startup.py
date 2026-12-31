@@ -86,7 +86,6 @@ def get_startup_progress() -> dict:
 
 def _set_phase(name: str) -> None:
     global _phase
-    global _phase
     prev = _phase
     _phase = name
     if prev != name:
@@ -134,6 +133,15 @@ def _run_startup_once() -> None:
     logger.info('startup: calling init_db')
     init_db()
     logger.info('startup: init_db complete')
+
+    # راند ۴: مهاجرت‌های نسخه‌دار اسکیما (idempotent، SQLite+PostgreSQL) +
+    # مهر نسخه در دیتابیس. بعد از هر آپدیت روی سرور، همین‌جا اسکیما جلو
+    # می‌رود و در لاگ و /api/version دیده می‌شود.
+    from backend.migrations import run_migrations
+    from backend.version import version_payload
+    _mig = run_migrations()
+    logger.info('startup: migrations %s', _mig)
+    logger.info('startup: version %s', version_payload())
 
     # Diagnostic: Check database state
     try:
@@ -205,8 +213,10 @@ def _run_startup_once() -> None:
     from backend.seed import seed_questions
 
     logger.info('startup: calling seed_questions')
-    seed_questions()
-    logger.info('startup: seed_questions complete')
+    _seeded_total = seed_questions()
+    from backend.seed import seed_status
+    logger.info('startup: seed_questions complete total=%s status=%s',
+                _seeded_total, seed_status())
 
     # ═══ راند ۳۸: بانک سؤال چندنوعی (درست/غلط، جای‌خالی، عددی، مرتب‌سازی، جورکردنی)
     # per-grade با learningObjective — بعد از seed_questions (نیاز به topics) و idempotent ═══

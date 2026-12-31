@@ -33,7 +33,7 @@
         learn: {
             css: ['/assets/css/learn.css?v=90', '/assets/css/textbook.css?v=90'],
             js: ['/assets/js/geometry_render.js', '/assets/js/figure_auto.js?v=57',
-                 '/assets/js/learn_figures.js?v=90', '/assets/js/learn.js?v=95'],
+                 '/assets/js/learn_figures.js?v=90', '/assets/js/learn.js?v=103'],
             needs: ['math'],
         },
         review: {
@@ -56,18 +56,13 @@
             needs: ['math'],
         },
         proofs: {
-            css: ['/assets/css/mathlab.css', '/assets/css/proofs_studio.css?v=61'],
-            js: ['/assets/js/quiz_math.js?v=86', '/assets/js/proofs_enhanced.js?v=86',
-                 '/assets/js/proofs_g7.js?v=61', '/assets/js/proofs_g9.js?v=61',
-                 '/assets/js/mathlab.js?v=90', '/assets/js/mathlab_scenes.js',
-                 '/assets/js/proofs_lab_g7.js', '/assets/js/proofs_lab_g8.js',
-                 '/assets/js/proofs_lab_g9.js', '/assets/js/proofs_lab_sampad.js',
-                 '/assets/js/mathlab_curated.js', '/assets/js/mathlab_explore.js?v=58',
-                 '/assets/js/proof_teacher.js?v=61', '/assets/js/proofs_interact.js',
-                 '/assets/js/proofs_challenge.js?v=86', '/assets/js/proofs_studio.js?v=86',
-                 '/assets/js/proofs_discovery.js', '/assets/js/geometry_render.js',
-                 '/assets/js/figure_auto.js?v=57'],
+            css: ['/assets/css/proofs.css?v=103'],
+            js: ['/assets/js/quiz_math.js?v=86', '/assets/js/proof_player.js?v=103'],
             needs: ['math'],
+        },
+        lms: {
+            css: ['/assets/css/lms.css?v=103'],
+            js: ['/assets/js/lms.js?v=103'],
         },
         solver: {
             css: ['/assets/css/hybrid_solver.css'],
@@ -97,7 +92,7 @@
         },
         help: {
             css: ['/assets/css/help.css'],
-            js: ['/assets/js/help.js?v=89'],
+            js: ['/assets/js/help.js?v=103'],
         },
         about: {
             css: ['/assets/css/about.css?v=55'],
@@ -108,21 +103,21 @@
             js: ['/assets/js/prediction.js'],
         },
         tasks: {
-            css: [],
-            js: ['/assets/js/teacher_tasks.js?v=90'],
+            css: ['/assets/css/lms.css?v=103'],
+            js: ['/assets/js/teacher_tasks.js?v=90', '/assets/js/lms.js?v=103'],
         },
         teacherpanel: {
-            css: [],
-            js: ['/assets/js/teacher_tasks.js?v=90'],
+            css: ['/assets/css/lms.css?v=103'],
+            js: ['/assets/js/teacher_tasks.js?v=90', '/assets/js/lms.js?v=103'],
         },
         myplanner: {
             css: [],
             js: ['/assets/js/personal_tasks.js?v=90'],
         },
         adminpanel: {
-            css: ['/assets/css/admin.css'],
-            js: ['/assets/js/admin.js?v=90', '/assets/js/admin_questions.js?v=57',
-                 '/assets/js/admin_olympiad.js?v=47'],
+            css: ['/assets/css/admin.css', '/assets/css/lms.css?v=103'],
+            js: ['/assets/js/admin.js?v=103', '/assets/js/admin_questions.js?v=57',
+                 '/assets/js/admin_olympiad.js?v=47', '/assets/js/lms.js?v=103'],
         },
         olympiad: {
             css: ['/assets/css/olympiad.css?v=46a'],

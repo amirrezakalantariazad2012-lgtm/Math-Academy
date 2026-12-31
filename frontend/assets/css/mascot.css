@@ -501,3 +501,13 @@ html[data-theme="dark"] .parrot-chat {
     .parrot-chat__mic { width: 40px; }
     .parrot-chat__livebar { font-size: 12px; }
 }
+/* QA راند ۴: طوطی روی موبایل کوچک‌تر و بالای نوار پایین می‌نشیند تا
+   کی‌پد/اسلایدر/کارت‌ها را نپوشاند (موقعیت کشیده‌شده با clamp محدود می‌شود). */
+@media (max-width: 720px) {
+    .hoosha {
+        width: 64px; height: 79px;
+        bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+        inset-inline-end: 10px;
+    }
+    .parrot-chat { bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
+}

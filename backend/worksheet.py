@@ -98,7 +98,18 @@ def _allowed_topics(grade: str, is_sampad: bool, is_staff: bool) -> list[int]:
 
 
 def _clean_option(opt: str) -> str:
-    return re.sub(r"^\s*(?:الف|[بجد])\s*\)\s*", "", str(opt or "")).strip()
+    # پیشوند گزینه در بانک یکدست نیست: «الف)»، «(الف)»، «الف -»، «الف.»
+    return re.sub(
+        r"^\s*\(?\s*(?:الف|[بجد])\s*\)?\s*[).\-ـ:]\s*",
+        "", str(opt or "")).strip()
+
+
+def _clean_text(text: str) -> str:
+    """شمارهٔ پیشوندی بانک («۱. …»/«1) …») حذف می‌شود تا شماره فقط یک بار
+    (از رندر کاربرگ/کلید) بیاید و «۱. ۱» ساخته نشود."""
+    return re.sub(
+        r"^\s*(?:سؤال|سوال)?\s*[0-9۰-۹]+\s*[.)\-ـ:]\s*",
+        "", str(text or "")).strip()
 
 
 def _norm_text(s: str) -> str:
@@ -361,12 +372,12 @@ def worksheet_generate():
         questions.append({
             "n": i, "id": q["id"], "topic_id": q["topic_id"],
             "topic_title": q["topic_title"], "difficulty": q["difficulty"],
-            "text": q["text"], "options": options,
+            "text": _clean_text(q["text"]), "options": options,
         })
         answer_key.append({
             "n": i, "id": q["id"], "correct": q["correct"],
             "correct_text": options[LETTERS.index(q["correct"])],
-            "explanation": q["explanation"],
+            "explanation": _clean_text(q["explanation"]),
         })
     return jsonify({
         "success": True, "title": title, "grade": grade,

@@ -14,7 +14,6 @@
                     <li>روی <strong>نام خود در سایدبار</strong> بزنید تا پروفایل، پایه تحصیلی و عکس را ویرایش کنید.</li>
                     <li>از <strong>صفحه اصلی</strong> روی هر فصل بزنید — منویی باز می‌شود که مسیرهای اثبات، حل هوشمند و آزمون را نشان می‌دهد.</li>
                     <li>با <strong>جستجوی بالای صفحه</strong> می‌توانید هر مبحث، فصل یا ابزار را پیدا کرده و مستقیم به آن بروید.</li>
-                    <li>دکمه <strong>🌐 نسخه وب</strong> همان اپ را در مرورگر باز می‌کند.</li>
                 </ul>
                 <div class="help-tip"><strong>نکته:</strong> با حساب مهمان فقط بخش‌های محدودی فعال است؛ برای آزمون، سوابق، پیش‌بینی، چت بات و هوش مصنوعی ثبت‌نام کنید یا وارد شوید.</div>
                 <div class="help-tip"><strong>اینترنت:</strong> سرویس‌های هوش مصنوعی و صدای فارسی از طریق سرور امن متصل هستند؛ نیازی به تنظیم پیچیدهٔ سیستم کاربر نیست.</div>
@@ -413,13 +412,12 @@
             id: 'ui',
             icon: '⚙️',
             title: 'رابط کاربری و میانبرها',
-            lead: 'تم، تمام‌صفحه، منو و نسخه وب',
+            lead: 'تم، تمام‌صفحه و منو',
             body: `
                 <ul class="help-list">
                     <li><strong>🌙 تم تیره:</strong> در منو — تم روشن/تیره را عوض می‌کند و در مرورگر ذخیره می‌شود.</li>
                     <li><strong>☰ منو:</strong> منوی سمت راست را جمع یا باز می‌کند.</li>
                     <li><strong>⛶ تمام صفحه:</strong> اپ را تمام‌صفحه می‌کند (در دسکتاپ و مرورگر).</li>
-                    <li><strong>🌐 نسخه وب:</strong> همان آدرس اپ را در مرورگر پیش‌فرض باز می‌کند.</li>
                     <li><strong>🚪 خروج:</strong> پایان نشست؛ برای ادامه دوباره وارد شوید.</li>
                     <li><strong>Esc:</strong> در بسیاری از بخش‌ها تمام‌صفحه را می‌بندد یا از حالت تمام‌صفحه خارج می‌شود.</li>
                     <li>ساعت و تاریخ شمسی در پایین منو نمایش داده می‌شود.</li>
@@ -605,23 +603,45 @@
             .replace(/>/g, '&gt;');
     }
 
+    /* راند ۴: آیکون SVG یکدست به‌جای ایموجی در کروم راهنما */
+    const SECTION_ICON = {
+        start: 'route', myplanner: 'calendar', livegemini: 'message',
+        proofs_discovery: 'ruler', ui: 'palette', notifications: 'bell',
+    };
+    function hIco(name, cls) {
+        return (typeof window.DSIcon === 'function') ? window.DSIcon(name, cls) : '';
+    }
+    function sectionIcon(s) {
+        const byEmoji = {
+            '🚀': 'route', '📅': 'calendar', '🎙️': 'message', '📐': 'ruler',
+            '❄️': 'gem', '✨': 'sparkles', '🎮': 'gamepad', '👨‍🏫': 'users',
+            '🏠': 'home', '🔎': 'eye', '📝': 'pencil', '🧠': 'calculator',
+            '📊': 'chart', '🎯': 'target', '🏆': 'trophy', '💬': 'message',
+            '📡': 'globe', 'ℹ️': 'info', '📦': 'book', '👤': 'users',
+            '🔐': 'lock', '⚙️': 'palette', '🔔': 'bell', '⚔️': 'shield',
+            '📎': 'clipboard', '🥇': 'medal', '📱': 'timer', '⌨️': 'calculator',
+            '🗝️': 'lock',
+        };
+        return hIco(SECTION_ICON[s.id] || byEmoji[s.icon] || 'info');
+    }
+
     function renderHelpContent() {
         const list = activeSections();
         const sectionBody = (s) => String(s.body || '').replace(/__APP_VERSION__/g, escapeHtml(appVersion()));
 
         const toc = list.map(s =>
-            `<a class="help-toc__link" href="#help-${s.id}" data-help-jump="${s.id}">${s.icon} ${escapeHtml(s.title)}</a>`
+            `<a class="help-toc__link" href="#help-${s.id}" data-help-jump="${s.id}">${sectionIcon(s)} ${escapeHtml(s.title)}</a>`
         ).join('');
 
         const sections = list.map(s => `
             <article class="help-section${s.open ? ' is-open' : ''}" id="help-${s.id}" data-help-section>
                 <button type="button" class="help-section__head" aria-expanded="${s.open ? 'true' : 'false'}">
-                    <span class="help-section__icon" aria-hidden="true">${s.icon}</span>
+                    <span class="help-section__icon" aria-hidden="true">${sectionIcon(s)}</span>
                     <span class="help-section__titles">
                         <span class="help-section__title">${escapeHtml(s.title)}</span>
                         <span class="help-section__lead">${escapeHtml(s.lead)}</span>
                     </span>
-                    <span class="help-section__chevron" aria-hidden="true">▼</span>
+                    <span class="help-section__chevron" aria-hidden="true"><svg class="ds-ico ds-ico--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
                 </button>
                 <div class="help-section__body">${sectionBody(s)}</div>
             </article>
@@ -629,15 +649,15 @@
 
         return `
             <div class="help-hero">
-                <div class="help-hero__icon">📖</div>
+                <div class="help-hero__icon">${hIco('book')}</div>
                 <h2>راهنمای کامل آموزشگاه ریاضی هوشمند</h2>
                 <p>همهٔ بخش‌ها، امکانات و نکات کاربردی در یک جا — برای یادگیری راحت‌تر از اپ. روی هر عنوان بزنید تا جزئیات باز شود، یا از جستجو و فهرست سریع استفاده کنید.</p>
-                <p class="help-hero__note">🌐 چت بات و هوش مصنوعی: اینترنت پایدار <strong>بدون فیلترشکن (VPN)</strong>.</p>
+                <p class="help-hero__note">چت بات و هوش مصنوعی: اینترنت پایدار <strong>بدون فیلترشکن (VPN)</strong>.</p>
                 <div class="help-hero__meta">
-                    <span class="help-hero__pill">📚 ${toFaDigits(list.length)} بخش</span>
-                    <span class="help-hero__pill">🎯 پایه‌های هفتم، هشتم و نهم</span>
-                    <span class="help-hero__pill">💡 نکات کاربردی</span>
-                    <span class="help-hero__pill">🔄 نسخهٔ ${escapeHtml(appVersion())}</span>
+                    <span class="help-hero__pill">${toFaDigits(list.length)} بخش</span>
+                    <span class="help-hero__pill">پایه‌های هفتم، هشتم و نهم</span>
+                    <span class="help-hero__pill">نکات کاربردی</span>
+                    <span class="help-hero__pill">نسخهٔ ${escapeHtml(appVersion())}</span>
                 </div>
             </div>
             <div class="help-toolbar">
@@ -645,10 +665,10 @@
                     <input type="search" class="help-search" placeholder="جستجو در راهنما… (مثلاً آزمون، چت، اثبات)" aria-label="جستجو در راهنما" data-help-search>
                 </div>
                 <div class="help-toolbar__btns">
-                    <button type="button" class="help-toolbar__btn" data-help-restart-tour title="تور راهنما را از اول ببین">🔄 شروع دوبارهٔ تور</button>
-                    <button type="button" class="help-toolbar__btn" data-help-start-tour style="background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border-color:transparent">🧭 شروع تور راهنمای تعاملی</button>
-                    <button type="button" class="help-toolbar__btn" data-help-expand-all>📂 باز کردن همه</button>
-                    <button type="button" class="help-toolbar__btn" data-help-collapse-all>📁 بستن همه</button>
+                    <button type="button" class="help-toolbar__btn" data-help-restart-tour title="تور راهنما را از اول ببین">شروع دوبارهٔ تور</button>
+                    <button type="button" class="help-toolbar__btn" data-help-start-tour style="background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border-color:transparent">شروع تور راهنمای تعاملی</button>
+                    <button type="button" class="help-toolbar__btn" data-help-expand-all>باز کردن همه</button>
+                    <button type="button" class="help-toolbar__btn" data-help-collapse-all>بستن همه</button>
                 </div>
             </div>
             <div class="help-no-results" data-help-no-results>نتیجه‌ای یافت نشد — عبارت دیگری امتحان کنید.</div>
@@ -670,11 +690,11 @@
                 </div>
             </div>
             <div class="help-actions">
-                <button type="button" class="help-action-btn" data-help-goto="home">🏠 رفتن به صفحه اصلی</button>
-                <button type="button" class="help-action-btn" data-help-goto="about">ℹ️ درباره ما</button>
-                <button type="button" class="help-action-btn" data-help-goto="quiz">📝 رفتن به آزمون</button>
-                <button type="button" class="help-action-btn" data-help-goto="challenges">🏆 چالش و لیدربورد</button>
-                <button type="button" class="help-action-btn" data-help-goto="solver">🧠 رفتن به حل هوشمند</button>
+                <button type="button" class="help-action-btn" data-help-goto="home">رفتن به صفحه اصلی</button>
+                <button type="button" class="help-action-btn" data-help-goto="about">درباره ما</button>
+                <button type="button" class="help-action-btn" data-help-goto="quiz">رفتن به آزمون</button>
+                <button type="button" class="help-action-btn" data-help-goto="challenges">چالش و لیدربورد</button>
+                <button type="button" class="help-action-btn" data-help-goto="solver">رفتن به حل هوشمند</button>
             </div>
         `;
     }

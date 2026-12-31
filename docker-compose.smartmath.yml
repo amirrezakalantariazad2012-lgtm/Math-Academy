@@ -1,21 +1,41 @@
-# smart-math academy — compose (فیکس ۲۰۲۶-۱۲-۰۸)
-# دیتابیس همان PostgreSQL لوکال سرور است (host network لازم نیست؛
-# برای دسترسی به 127.0.0.1:5432 از network_mode: host استفاده می‌شود)
+# smart-math academy — compose (راند ۴: دیپلوی/سینک)
+# دیتابیس همان PostgreSQL لوکال سرور است؛ برای دسترسی به 127.0.0.1:5432
+# از network_mode: host استفاده می‌شود.
 # ⚠ این استک فعلاً با پورت 18060 بالا می‌آید تا با سرویس systemd
 #    روی 18050 تداخل نداشته باشد. برای سوییچ دائمی، سرویس systemd را
 #    stop کنید و پورت را 18050 کنید.
+#
+# همهٔ اسرار فقط از .env می‌آیند (DATABASE_URL، SECRET_KEY، JWT_SECRET،
+# ADMIN_PASSWORD، GEMINI_API_KEY). قبلاً DATABASE_URL داخل همین فایل
+# هاردکد بود و روی .env سایه می‌انداخت — یعنی برنامه ممکن بود به
+# دیتابیس دیگری وصل شود و «آپدیت اعمال نشود». آن خط حذف شد؛ رمز
+# قدیمیِ داخل گیت را حتماً بچرخانید (rotate).
 services:
   smart-math:
     image: smart-math:latest
     build:
       context: .
       dockerfile: Dockerfile.smartmath
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
     container_name: smart-math-app
     network_mode: host   # برای اتصال به PostgreSQL لوکال و tailscale
     environment:
-      - DATABASE_URL=${DATABASE_URL}
-      - AI_PROXY_URL=socks5h://127.0.0.1:10808
+      - APP_RUNTIME_MODE=server
+      - FAIL_ON_DB_FAILURE=1
+      - AI_PROXY_URL=${AI_PROXY_URL:-socks5h://127.0.0.1:10808}
     env_file:
       - .env
     restart: unless-stopped
     ports: []
+    # فقط پوشه‌های آپلود ماندگارند. روی کل data/ والیوم نگذارید:
+    # بانک سؤال داخل data است و والیوم آن را روی نسخهٔ قدیمی قفل می‌کند.
+    volumes:
+      - smart-math-uploads:/app/data/uploads
+      - smart-math-attachments:/app/data/task_attachments
+      - smart-math-submissions:/app/data/task_submissions
+
+volumes:
+  smart-math-uploads:
+  smart-math-attachments:
+  smart-math-submissions:

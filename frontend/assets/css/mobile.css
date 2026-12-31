@@ -24,7 +24,8 @@
         max-width: 100vw !important;
     }
     #page-content {
-        padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+        /* QA راند ۴: جا برای نوار پایین + طوطی کوچک‌شده تا محتوا زیرشان نماند */
+        padding-bottom: calc(164px + env(safe-area-inset-bottom, 0px)) !important;
         /* راند ۴۷: clip به‌جای hidden — هم چپ‌به‌راست را می‌بُرد، هم نوار چسبان آزمون را بلاک نمی‌کند */
         overflow-x: hidden;
         overflow-x: clip;
@@ -210,6 +211,25 @@
     #page-header .page-badge {
         display: none !important;
     }
+    /* QA r4: هدر اثبات‌ها/حل‌گر روی موبایل ستون باریک می‌شد
+       (max-width: calc(100% - 260px) در main.css برای دسکتاپ است) */
+    .page-header-copy.proofs-page-header > div:first-child,
+    .page-header-copy.solver-page-header > div:first-child {
+        max-width: 100% !important;
+        width: 100%;
+    }
+    .page-header-copy.proofs-page-header,
+    .page-header-copy.solver-page-header {
+        flex-direction: column;
+        gap: 8px;
+    }
+    /* QA r4: placeholder جستجوی هدر روی موبایل بریده می‌شد */
+    #global-search-input {
+        font-size: 13px !important;
+    }
+    #global-search-input::placeholder {
+        font-size: 12.5px;
+    }
 
     /* ── touch ergonomics ────────────────────────────────────────────── */
     .card {
@@ -273,10 +293,10 @@
     .sidebar .user-info,
     .sidebar .user-meta-row,
     .sidebar .user-meta-row * { font-size: 11px !important; }
-    /* «نسخه وب» و «خروج» کنار هم در یک ردیف */
+    /* راند ۴: پانوشت کشو — فقط «خروج»، تمام‌عرض */
     .mnav-foot {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: 1fr;
         gap: 8px;
         margin-top: 8px;
     }

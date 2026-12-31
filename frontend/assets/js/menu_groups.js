@@ -16,6 +16,8 @@
         review: 'مرور فاصله‌دار اشتباه‌ها و تسلط',
         mathlab: 'نمودار، مثلث و کسر تعاملی',
         tasks: 'تکلیف‌هایی که معلم برایت گذاشته',
+        lms: 'کلاس، جزوه و اطلاعیه‌های مدرسه',
+        worksheet: 'برگهٔ تمرین آمادهٔ چاپ با کلید پاسخ',
         myplanner: 'برنامهٔ درس و یادآوری‌ها',
         quiz: 'آزمون هوشمند و تمرین جبرانی',
         proofs: 'اثبات‌های گام‌به‌گام کتاب',
@@ -34,8 +36,8 @@
 
     /* گروه هر صفحه؛ هر چه اینجا نباشد و دکمهٔ ناوبری باشد به «بیشتر» می‌رود */
     const PAGE_GROUP = {
-        learn: 'learn', review: 'learn', tasks: 'learn', myplanner: 'learn',
-        quiz: 'assess', proofs: 'assess', prediction: 'assess', challenges: 'assess', olympiad: 'assess',
+        learn: 'learn', review: 'learn', tasks: 'learn', lms: 'learn', myplanner: 'learn',
+        quiz: 'assess', proofs: 'assess', prediction: 'assess', challenges: 'assess', olympiad: 'assess', worksheet: 'assess',
         solver: 'tools', mathlab: 'tools', games: 'tools', game: 'tools',
         others: 'more', help: 'more', about: 'more',
         teacherpanel: 'manage', adminpanel: 'manage',
@@ -45,7 +47,6 @@
     /* توضیح دکمه‌های بدون data-page (پانوشت منو) بر اساس id */
     const ID_CAPTIONS = {
         'install-app-btn': 'نصب برنامه روی صفحهٔ اصلی گوشی',
-        'open-web-btn': 'باز کردن همین برنامه در مرورگر',
     };
 
     const PREF_IDS = ['theme-toggle', 'open-theme-gallery', 'sound-toggle', 'pomo-toggle-btn', 'live-gemini-btn'];
@@ -102,7 +103,6 @@
 
         bar.querySelectorAll('.menu-btn').forEach((btn) => {
             if (btn.classList.contains('logout-btn')) return;
-            if (btn.classList.contains('web-open-btn')) { addCaption(btn); return; }
             const page = btn.dataset.page || '';
             let target = null;
             if (page) {

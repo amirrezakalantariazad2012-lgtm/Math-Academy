@@ -196,6 +196,10 @@ app.register_blueprint(parrot_bp)
 from backend.teacher_tasks import teacher_tasks_bp
 app.register_blueprint(teacher_tasks_bp)
 
+# راند ۴: مدرسهٔ آنلاین (LMS) — معلم/کلاس/تکلیف/نمره
+from backend.lms import register_lms
+register_lms(app)
+
 from backend.personal_tasks import personal_tasks_bp
 app.register_blueprint(personal_tasks_bp)
 
@@ -313,6 +317,7 @@ _EARLY_API_PREFIXES = (
 _PUBLIC_API_PREFIXES = (
     "/api/ready",
     "/api/health",
+    "/api/version",  # راند ۴: نسخه/سلامت دیپلوی (بدون دادهٔ حساس، عمومی)
     "/api/auth/",
     "/api/math/compute",
     "/api/quiz/topics",
@@ -515,7 +520,7 @@ def startup_gate():
     path = request.path or ""
     if path in _STARTUP_OPEN_PATHS or path.startswith("/assets/"):
         return None
-    if path == "/api/ready":
+    if path in ("/api/ready", "/api/health", "/api/version"):
         return None
     if is_db_ready() and any(path.startswith(p) or path == p for p in _EARLY_API_PREFIXES):
         return None
@@ -3321,7 +3326,7 @@ def ai_live_assist_route():
             "reply": (
                 f"الان در بخش «{page}» (پایه {grade}) هستید.\n"
                 "هوش مصنوعی هنوز فعال نشده است (کلید Gemini روی سرور تنظیم نشده)؛ بقیهٔ برنامه سالم کار می‌کند.\n\n"
-                + (f"خلاصهٔ صفحهٔ فعلی:\n{dom_ctx[:400]}" if dom_ctx else "")
+                + (("خلاصهٔ صفحهٔ فعلی:\n" + __import__("backend.parrot", fromlist=["format_reply_markdown"]).format_reply_markdown(dom_ctx)) if dom_ctx else "")
             ),
         })
 

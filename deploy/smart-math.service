@@ -5,6 +5,11 @@ Wants=network-online.target
 
 [Service]
 Environment=AI_PROXY_URL=socks5h://127.0.0.1:10808
+# راند ۴: حالت سرور صریح (بدون آن برنامه ممکن است SQLite محلی بگیرد و
+# دیتابیس اصلی سینک نشود) + اگر دیتابیس هنگام بوت در دسترس نیست، پروسه
+# با خطا خارج شود تا systemd دوباره تلاش کند و خرابی دیده شود.
+Environment=APP_RUNTIME_MODE=server
+Environment=FAIL_ON_DB_FAILURE=1
 Type=simple
 User=mp
 Group=mp

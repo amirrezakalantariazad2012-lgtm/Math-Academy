@@ -15,7 +15,7 @@ body.profile-modal-open { overflow: hidden; }
 .profile-modal {
     position: fixed;
     inset: 0;
-    z-index: 6000;
+    z-index: 9850; /* QA راند ۴: بالای نوار پایین موبایل (9400) */
     display: flex;
     align-items: center;
     justify-content: center;

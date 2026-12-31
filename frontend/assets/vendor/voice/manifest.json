@@ -1,0 +1,216 @@
+{
+ "version": 1,
+ "base": "/assets/vendor/voice/",
+ "partSize": 8000000,
+ "note": "Self-hosted voice assets (round 4). Files >8MB are split into <=8MB parts; client fetches parts same-origin, concatenates, verifies sha256. See docs/voice.md.",
+ "files": {
+  "tinyasr-wasm-relaxed": {
+   "name": "tinyasr-relaxed.wasm",
+   "bytes": 881201,
+   "sha256": "02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d",
+   "labelFa": "موتور تشخیص گفتار (TinyASR WASM)",
+   "parts": [
+    {
+     "file": "tinyasr-relaxed.wasm",
+     "bytes": 881201,
+     "sha256": "02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d"
+    }
+   ]
+  },
+  "tinyasr-wasm": {
+   "name": "tinyasr.wasm",
+   "bytes": 885977,
+   "sha256": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7",
+   "labelFa": "موتور تشخیص گفتار (TinyASR WASM)",
+   "parts": [
+    {
+     "file": "tinyasr.wasm",
+     "bytes": 885977,
+     "sha256": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7"
+    }
+   ]
+  },
+  "tinyasr-model-en-fa": {
+   "name": "en-fa.tzf.gz",
+   "bytes": 30111631,
+   "sha256": "026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411",
+   "labelFa": "مدل تشخیص گفتار فارسی و انگلیسی (TinyASR)",
+   "parts": [
+    {
+     "file": "en-fa.tzf.gz.part00",
+     "bytes": 8000000,
+     "sha256": "399e612561cd5bd8c5401856a19976171bf06570841d8bca75f48705b9f56cef"
+    },
+    {
+     "file": "en-fa.tzf.gz.part01",
+     "bytes": 8000000,
+     "sha256": "c27bd6e9d6a292a334d3d658a3089f66efb6cb7469dcbd2c2abcbfe3f6b98f48"
+    },
+    {
+     "file": "en-fa.tzf.gz.part02",
+     "bytes": 8000000,
+     "sha256": "96e9cb7384b7af04c81ea17e295a72c7ce87dfc97a8cee4a8c4b304444564215"
+    },
+    {
+     "file": "en-fa.tzf.gz.part03",
+     "bytes": 6111631,
+     "sha256": "e5686a0b96415219284676272b916f780432f152db7ba858627e4f111193cff6"
+    }
+   ]
+  },
+  "silero-vad": {
+   "name": "silero_vad.onnx.gz",
+   "bytes": 1936861,
+   "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+   "labelFa": "تشخیص سکوت و پایان جمله (Silero VAD)",
+   "parts": [
+    {
+     "file": "silero_vad.onnx.gz",
+     "bytes": 1936861,
+     "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+    }
+   ]
+  },
+  "piper-model": {
+   "name": "fa_IR-reza_ibrahim-medium.onnx",
+   "bytes": 63221984,
+   "sha256": "2651a4faf8cd2ccc3c66d2bfee165a3513e7ad65aabea99773bb756aab7b51ec",
+   "labelFa": "صدای طوطی فارسی و انگلیسی (Piper)",
+   "parts": [
+    {
+     "file": "fa_IR-reza_ibrahim-medium.onnx.part00",
+     "bytes": 8000000,
+     "sha256": "ecc07dab87c1b661a9d7fce91b3419d79052b637fff8512a220c8f79ca1d7da7"
+    },
+    {
+     "file": "fa_IR-reza_ibrahim-medium.onnx.part01",
+     "bytes": 8000000,
+     "sha256": "df19fe6efb5304ca8f25070a533126593a3be80e67c6a123049d3b6ed4883432"
+    },
+    {
+     "file": "fa_IR-reza_ibrahim-medium.onnx.part02",
+     "bytes": 8000000,
+     "sha256": "65797a01d4e56ac95cc280c4585d83bd37afd9c4c2a73e2db5c60616eac5a8a9"
+    },
+    {
+     "file": "fa_IR-reza_ibrahim-medium.onnx.part03",
+     "bytes": 8000000,
+     "sha256": "d5bf3a48129c9201924c2bdf2b68579da0836d3dcb8b3bd57c0e6ad41e41002b"
+    },
+    {
+     "file": "fa_IR-reza_ibrahim-medium.onnx.part04",
+     "bytes": 8000000,
+     "sha256": "ef4e3377e59365e8aed23daf2aef8fc029a433453d660a90758c2b77cf8f90d0"
+    },
+    {
+     "file": "fa_IR-reza_ibrahim-medium.onnx.part05",
+     "bytes": 8000000,
+     "sha256": "2e042443a7e7e3e04af186c07429e0e10bf7db03a29be55fde9ea51371f48e9d"
+    },
+    {
+     "file": "fa_IR-reza_ibrahim-medium.onnx.part06",
+     "bytes": 8000000,
+     "sha256": "fd6294a6ff15bdd9c091d9c434b5f20c35e749da8d71fe2b105a509e7857c815"
+    },
+    {
+     "file": "fa_IR-reza_ibrahim-medium.onnx.part07",
+     "bytes": 7221984,
+     "sha256": "be1ae0890bfc4b999716f36270110ca1c05465e433b3e03b8e5d3fc786e3bfc2"
+    }
+   ]
+  },
+  "piper-model-config": {
+   "name": "fa_IR-reza_ibrahim-medium.onnx.json",
+   "bytes": 6481,
+   "sha256": "cf082030ba08b2fa75feab74fdcd924f3a3d17e48dbfd4a47b56db645245a6ad",
+   "labelFa": "تنظیمات صدای طوطی",
+   "parts": [
+    {
+     "file": "fa_IR-reza_ibrahim-medium.onnx.json",
+     "bytes": 6481,
+     "sha256": "cf082030ba08b2fa75feab74fdcd924f3a3d17e48dbfd4a47b56db645245a6ad"
+    }
+   ]
+  },
+  "ort-module": {
+   "name": "ort.wasm.min.mjs",
+   "bytes": 48904,
+   "sha256": "f53ed4792e758e7232f779d479eb8931b97ff3ab2e3b9a33ee00d1251ffdaad6",
+   "labelFa": "موتور صدا (ONNX Runtime)",
+   "parts": [
+    {
+     "file": "ort.wasm.min.mjs",
+     "bytes": 48904,
+     "sha256": "f53ed4792e758e7232f779d479eb8931b97ff3ab2e3b9a33ee00d1251ffdaad6"
+    }
+   ]
+  },
+  "ort-glue": {
+   "name": "ort-wasm-simd-threaded.mjs",
+   "bytes": 24618,
+   "sha256": "745eb7c0ce6f18a6aa521971b2877babc7ffb27eecb58ab3bc6e5ef4692672e8",
+   "labelFa": "موتور صدا (ONNX Runtime)",
+   "parts": [
+    {
+     "file": "ort-wasm-simd-threaded.mjs",
+     "bytes": 24618,
+     "sha256": "745eb7c0ce6f18a6aa521971b2877babc7ffb27eecb58ab3bc6e5ef4692672e8"
+    }
+   ]
+  },
+  "ort-wasm": {
+   "name": "ort-wasm-simd-threaded.wasm",
+   "bytes": 11246032,
+   "sha256": "207d02be4591c156b0a98f024f3d58005b5b04c92274d759fb390338c63559ea",
+   "labelFa": "موتور صدا (ONNX Runtime)",
+   "parts": [
+    {
+     "file": "ort-wasm-simd-threaded.wasm.part00",
+     "bytes": 8000000,
+     "sha256": "8cac392085577f6c93e6059304c84a99270e512b5e3bd833a5589ade2f6f7d25"
+    },
+    {
+     "file": "ort-wasm-simd-threaded.wasm.part01",
+     "bytes": 3246032,
+     "sha256": "222d9a0c06640f0c8b11ea8e558c42d5d47a732e636f9dda2a072d7801a7f78d"
+    }
+   ]
+  },
+  "espeak-module": {
+   "name": "espeak-ng.js",
+   "bytes": 178386,
+   "sha256": "406c6655a6cacf34d84fc69dc4478c81b71518809080ce2d05df1b706d76429d",
+   "labelFa": "واج‌نگار صدای طوطی (espeak-ng)",
+   "parts": [
+    {
+     "file": "espeak-ng.js",
+     "bytes": 178386,
+     "sha256": "406c6655a6cacf34d84fc69dc4478c81b71518809080ce2d05df1b706d76429d"
+    }
+   ]
+  },
+  "espeak-wasm": {
+   "name": "espeak-ng.wasm",
+   "bytes": 18485010,
+   "sha256": "10d24bb7e4124e983aa9cd8cd96c52c8ea4b607d81956ec70846684e2827d532",
+   "labelFa": "واج‌نگار صدای طوطی (espeak-ng)",
+   "parts": [
+    {
+     "file": "espeak-ng.wasm.part00",
+     "bytes": 8000000,
+     "sha256": "7b807d7d05aef57cdfca777dc2e50e88d5d268d3520837892389ce87c8718f34"
+    },
+    {
+     "file": "espeak-ng.wasm.part01",
+     "bytes": 8000000,
+     "sha256": "3dabec6e40b85cf38c638d78fe4ae22684e7e7334e46e984a715476d780d129f"
+    },
+    {
+     "file": "espeak-ng.wasm.part02",
+     "bytes": 2485010,
+     "sha256": "06fe53af56dd457b3896b2a17456db101cc38ca8780b52958099ecbc3bf358ce"
+    }
+   ]
+  }
+ }
+}

@@ -1,10 +1,11 @@
 /**
  * live_gemini.js — موتور «طوطی زنده»: دیدن صفحه، گفتار به متن، پاسخ صوتی و فرمان‌های برنامه
  *
- * راند ۵۷: دیگر دکمهٔ معلق و پنل جداگانه ندارد — همه‌چیز داخل پنل «طوطیِ دانا»
- * (mascot.js) دیده می‌شود. این فایل فقط سرویس است: window.LiveGemini
+ * دیگر دکمهٔ معلق، ورودی منو و پنل جداگانه ندارد — همه‌چیز داخل پنل
+ * «طوطیِ دانا» (mascot.js) است. این فایل فقط سرویس است: window.LiveGemini
  *   ask(text, history)          → پاسخ هوشمند با دانستن صفحهٔ فعلی (+ اجرای فرمان‌ها)
- *   startListening({onText, onStatus, onState}) → ضبط صدا → گفتار به متن سمت سرور
+ *   startListening({onText, onStatus, onState}) → TinyASR روی دستگاه
+ *     (مدل از سرور خودِ آموزشگاه، voice/parrot.js)؛ صدا هرگز آپلود نمی‌شود
  *   stopListening() / toggleScreen() / screenOn() / setSpeak() / speak()
  */
 (function () {
@@ -96,6 +97,7 @@
             currentTtsAbort = null;
         }
         try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch {}
+        try { if (window.ParrotTTS) window.ParrotTTS.stop(); } catch {}
     }
 
     function speakWithBrowser(text, lang) {
@@ -117,6 +119,11 @@
         const clean = String(text).replace(/[*#`$\\{}]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600);
         if (!clean) return;
         stopCurrentAudio();
+        /* صدای محلی Piper اگر قبلاً دانلود شده آماده باشد، همان می‌خواند */
+        if (window.ParrotTTS && window.ParrotTTS.localReady) {
+            await window.ParrotTTS.speak(clean);
+            return;
+        }
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         currentTtsAbort = ctrl;
         try {
@@ -324,25 +331,14 @@
     }
     window.runAppAiTags = runTagCommands;
 
-    /* ── گفتار به متن: ضبط با MediaRecorder → سرور (/api/ai/stt) ──
-       اگر سرور ارائه‌دهندهٔ گفتار نداشت، تشخیص گفتار مرورگر پشتیبان است. */
-    async function transcribe(blob) {
-        const fd = new FormData();
-        fd.append('audio', blob, 'speech.webm');
-        const res = await fetch('/api/ai/stt', { method: 'POST', body: fd, credentials: 'same-origin' });
-        const d = await res.json().catch(() => ({}));
-        if (!res.ok || !d.success || !d.text) {
-            const err = new Error(d.error || 'empty');
-            err.fallback = d.fallback !== false;
-            throw err;
-        }
-        return String(d.text).trim();
-    }
-
+    /* ── گفتار به متن روی دستگاه (راند ۴) ──
+       TinyASR با مدلی که از سرور خودِ آموزشگاه دانلود شده (voice/*)؛
+       صدای میکروفون نه به سرور آموزشگاه می‌رود نه جای دیگر. اگر بخش صدا
+       بارگذاری نشده باشد، تشخیص گفتار مرورگر با برچسب شفاف جایگزین است. */
     function startListeningBrowser({ onText, onStatus, onState }) {
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) {
-            if (onStatus) onStatus('نه سرور و نه این مرورگر تشخیص گفتار ندارند؛ سؤالت را تایپ کن.');
+            if (onStatus) onStatus('این مرورگر تشخیص گفتار ندارد؛ سؤالت را تایپ کن.');
             return false;
         }
         stopCurrentAudio();
@@ -351,7 +347,7 @@
         rec.interimResults = false;
         listening = true;
         if (onState) onState(true);
-        if (onStatus) onStatus('🎤 دارم گوش می‌دهم… صحبت کن');
+        if (onStatus) onStatus('🎤 دارم گوش می‌دهم… صحبت کن (تشخیص مرورگر، ممکن است آنلاین باشد)');
         rec.onresult = (ev) => {
             const t = ev.results?.[0]?.[0]?.transcript || '';
             if (t && onText) onText(t);
@@ -370,49 +366,22 @@
     async function startListening(opts) {
         const { onText, onStatus, onState } = opts || {};
         if (listening) { stopListening(); return; }
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-            startListeningBrowser({ onText, onStatus, onState });
-            return;
-        }
-        let stream = null;
-        try {
-            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        } catch {
-            if (onStatus) onStatus('دسترسی میکروفون داده نشد — مجوز مرورگر را فعال کن.');
-            return;
-        }
-        const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
-            .find((m) => MediaRecorder.isTypeSupported(m)) || '';
-        const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-        const chunks = [];
-        let tooLong = null;
-        listening = true;
-        if (onState) onState(true);
-        if (onStatus) onStatus('🎤 دارم گوش می‌دهم… صحبت کن (دوباره بزن تا تمام شود)');
-        rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
-        rec.onstop = async () => {
-            stream.getTracks().forEach((t) => t.stop());
-            clearTimeout(tooLong);
-            listening = false;
-            stopRecorder = null;
-            if (onState) onState(false);
-            const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-            if (!blob.size) { if (onStatus) onStatus('صدایی ضبط نشد؛ دوباره امتحان کن.'); return; }
-            if (onStatus) onStatus('⏳ دارم حرفت را می‌نویسم…');
+        stopCurrentAudio();
+        if (window.ParrotLive && window.ParrotLive.listenOnce) {
+            listening = true;
             try {
-                const text = await transcribe(blob);
-                if (onStatus) onStatus('نوشته شد ✓');
-                if (text && onText) onText(text);
-            } catch (err) {
-                // سرور تشخیص گفتار ندارد → تشخیص مرورگر برای دفعهٔ بعد
-                if (onStatus) onStatus(err && err.fallback === false
-                    ? 'سرور تشخیص گفتار ندارد (کلید ارائه‌دهندهٔ صوت ثبت نشده) — تایپ کن.'
-                    : 'تبدیل نشد؛ دوباره بزن یا سؤالت را تایپ کن.');
+                await window.ParrotLive.listenOnce({
+                    onText,
+                    onStatus,
+                    onState: (on) => { listening = on; if (onState) onState(on); },
+                });
+            } finally {
+                listening = false;
+                if (onState) onState(false);
             }
-        };
-        rec.start();
-        tooLong = setTimeout(() => { try { rec.stop(); } catch (_) { /* noop */ } }, 20000);   // حداکثر ۲۰ ثانیه
-        stopRecorder = () => { try { rec.stop(); } catch (_) { /* noop */ } };
+            return;
+        }
+        startListeningBrowser({ onText, onStatus, onState });
     }
 
     function stopListening() {
@@ -480,23 +449,6 @@
     };
     window.toggleLiveGemini = () => window.openLiveGemini();
 
-    function mountLiveEntry() {
-        const pomoBtn = document.getElementById('pomo-toggle-btn') || document.getElementById('sound-toggle');
-        let btn = document.getElementById('live-gemini-btn');
-        if (!btn && pomoBtn) {
-            btn = document.createElement('button');
-            btn.type = 'button';
-            btn.id = 'live-gemini-btn';
-            btn.className = 'menu-btn theme-toggle-btn';
-            btn.textContent = '🎙️ طوطی زنده (صدا + دیدن صفحه)';
-            pomoBtn.insertAdjacentElement('afterend', btn);
-        }
-        btn?.addEventListener('click', () => window.openLiveGemini());
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', mountLiveEntry);
-    } else {
-        mountLiveEntry();
-    }
+    /* راند ۴: ورودی جداگانهٔ «طوطی زنده» در منو حذف شد؛ حالت زنده و صدا
+       فقط داخل پنل طوطی دانا هستند (دکمهٔ 👁️ و 🎙️ همان پنل). */
 })();

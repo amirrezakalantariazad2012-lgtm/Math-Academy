@@ -157,17 +157,166 @@ def _sanitize_context(raw) -> dict:
         str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")).strip()
     section = str(ctx.get("section") or "").strip().lower()
     lesson = re.sub(r"\s+", " ", str(ctx.get("lesson") or "")).strip()[:120]
+    # متن صفحه/درس برای «خلاصه‌سازی» — سقف‌دار؛ هرگز عیناً به کاربر برنمی‌گردد
+    lesson_text = str(ctx.get("lesson_text") or ctx.get("page_text") or "").strip()[:3000]
     return {
         "grade": grade if grade in ("7", "8", "9") else "",
         "section": section if section in SECTIONS else "",
         "lesson": lesson,
+        "lesson_text": lesson_text,
     }
+
+
+
+# ═══════════ فرمت پاسخ طوطی (راند ۴) ═══════════
+# اسکرین‌شات کاربر: پنل طوطی فهرست خام درس‌ها را مثل دیوار متن می‌ریخت.
+# سه لایهٔ دفاع: (۱) پرامپت ساخت‌یافته، (۲) رندر سرور از JSON ساخت‌یافته،
+# (۳) ضد-دیوار قطعی روی هر متن خام (حتی فالبک کانتکست صفحه).
+
+LESSON_CHIPS = ["این درس رو خلاصه کن", "از این درس یک سوال بده",
+                "کدام قسمتش مهم‌تره؟", "تمرین عملی از همین درس بده"]
+GENERAL_CHIPS = ["یک مثال دیگر بده", "ساده‌تر توضیح بده", "از من سؤال بپرس"]
+
+_LESSON_INTENT_WORDS = ("خلاصه", "این درس", "همین درس", "مهم تر", "مهمتر",
+                        "قسمتش", "تمرین عملی", "یک سوال بده", "سوال بده")
+_OUTLINE_MARKERS = ("کارگاه", "داستان استدلال", "مثال حل شده", "حل شده مثال",
+                    "فصل:", "زنجیره دلیل", "آزمون فصل", "سوال طلایی")
+
+
+def is_lesson_intent(text: str, ctx: dict | None = None) -> bool:
+    norm = normalize_fa(text)
+    if any(w in norm for w in _LESSON_INTENT_WORDS):
+        return True
+    return bool(ctx and ctx.get("lesson") and
+                any(w in norm for w in ("توضیح", "یاد بده", "چیه", "یعنی چه")))
+
+
+def _clean_lines(text: str) -> list[str]:
+    lines, seen = [], set()
+    for raw in str(text or "").replace("\r", "\n").split("\n"):
+        line = re.sub(r"\s+", " ", raw).strip(" •-–—\t")
+        if len(line) < 3 or line in seen:
+            continue
+        seen.add(line)
+        lines.append(line)
+    return lines
+
+
+def is_text_wall(text: str) -> bool:
+    """دیوار متن = خط‌های زیادِ بی‌جمله (فهرست خام درس/صفحه)، نه حل ریاضی."""
+    raw = str(text or "")
+    if "```" in raw or raw.count("$") >= 4:
+        return False  # حل/فرمول را دست نمی‌زنیم
+    lines = _clean_lines(raw)
+    if len(lines) >= 7:
+        short = sum(1 for l in lines if len(l) <= 70 and not l.endswith(("。", ".", "؟", "!", "؛")))
+        markers = sum(1 for l in lines if any(m in l for m in _OUTLINE_MARKERS))
+        if short >= len(lines) * 0.7 or markers >= 2:
+            return True
+    # یک پاراگراف غول‌پیکر بدون شکست و بدون جمله‌بندی هم دیوار است
+    return len(raw) > 900 and raw.count("\n") < 2 and raw.count("۔") + raw.count(".") < 3
+
+
+def structure_wall(text: str, title: str = "") -> str:
+    """دیوار خام → کارت ساخت‌یافته: عنوان + حداکثر ۵ نکته + قدم بعدی."""
+    lines = _clean_lines(text)
+    # خط‌های فهرستیِ تکراریِ «کارگاه/داستان» را فشرده کن؛ مفهوم‌ها را نگه دار
+    concepts = [l for l in lines if not any(m in l for m in _OUTLINE_MARKERS)]
+    picked = (concepts or lines)[:5]
+    head = title.strip() or "خلاصهٔ این بخش"
+    out = [f"## 🦜 {head}", "", "**نکته‌های کلیدی:**"]
+    out += [f"- {l[:110]}" for l in picked]
+    if len(lines) > len(picked):
+        out += ["", f"این بخش {len(lines)} زیرمبحث دارد؛ مهم‌ترین‌ها را بالا آوردم تا شلوغ نشود."]
+    out += ["", "**قدم بعدی:** بگو کدام نکته را با مثال باز کنم، یا «از این درس یک سوال بده» را بزن."]
+    return "\n".join(out)
+
+
+def format_reply_markdown(text: str, title: str = "") -> str:
+    """هر پاسخ طوطی قبل از نمایش از اینجا رد می‌شود: مارک‌داون تمیز، بی‌دیوار."""
+    raw = str(text or "").strip()
+    if not raw:
+        return raw
+    if is_text_wall(raw):
+        return structure_wall(raw, title)
+    # شماره‌گذاری چسبیده در یک خط («۱) … ۲) …») → فهرست واقعی
+    raw = re.sub(r"\s+(?=[۰-۹0-9]{1,2}[).]\s)", "\n", raw)
+    # پاراگراف بلندِ بی‌شکست → پاراگراف‌های جمله‌ای خوانا
+    blocks = []
+    for block in re.split(r"\n{2,}", raw):
+        block = block.strip()
+        if len(block) > 420 and "\n" not in block and not block.startswith(("#", "-", "*", ">")):
+            sentences = re.split(r"(?<=[.!؟])\s+", block)
+            chunk = ""
+            for sent in sentences:
+                if len(chunk) + len(sent) > 300 and chunk:
+                    blocks.append(chunk.strip())
+                    chunk = sent
+                else:
+                    chunk = f"{chunk} {sent}".strip()
+            if chunk:
+                blocks.append(chunk.strip())
+        elif block:
+            blocks.append(block)
+    return "\n\n".join(blocks)[:4000]
+
+
+def structured_to_markdown(structured: dict) -> str:
+    """JSON ساخت‌یافتهٔ مدل → مارک‌داون زیبا (عنوان/نکته/مثال/قدم بعدی)."""
+    title = _one_line(structured.get("title"), 90)
+    points = [_one_line(p, 220) for p in (structured.get("key_points") or [])][:5]
+    points = [p for p in points if p]
+    example = str(structured.get("example") or "").strip()[:600]
+    intro = _one_line(structured.get("intro"), 300)
+    out = []
+    if title:
+        out += [f"## 🦜 {title}", ""]
+    if intro:
+        out += [intro, ""]
+    if points:
+        out += ["**نکته‌های کلیدی:**"] + [f"- {p}" for p in points] + [""]
+    if example:
+        out += ["**مثال:**", example, ""]
+    return "\n".join(out).strip()
+
+
+def _one_line(value, limit: int) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip()[:limit]
+
+
+def speakable_text(markdown_text: str) -> str:
+    """نسخهٔ صوتی: بدون نشانه‌های مارک‌داون/ایموجیِ تیتر."""
+    s = str(markdown_text or "")
+    s = re.sub(r"^#{1,6}\s*", "", s, flags=re.M)
+    s = s.replace("**", "").replace("🦜", "")
+    s = re.sub(r"^\s*[-*•]\s+", "", s, flags=re.M)
+    s = re.sub(r"\$([^$]+)\$", r"\1", s)
+    return re.sub(r"\s+", " ", s).strip()[:1200]
+
+
+def _chips_for(text: str, ctx: dict, structured: dict | None = None) -> list[str]:
+    chips = []
+    for c in ((structured or {}).get("next_steps") or []):
+        c = _one_line(c, 60)
+        if c and c not in chips:
+            chips.append(c)
+    pool = LESSON_CHIPS if (is_lesson_intent(text, ctx) or ctx.get("section") == "learn") else GENERAL_CHIPS
+    for c in pool:
+        if len(chips) >= 4:
+            break
+        if c not in chips:
+            chips.append(c)
+    return chips[:4]
 
 
 _SCHEMA = {
     "type": "OBJECT",
     "properties": {
         "reply": {"type": "STRING"},
+        "title": {"type": "STRING"},
+        "key_points": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "example": {"type": "STRING"},
+        "next_steps": {"type": "ARRAY", "items": {"type": "STRING"}},
         "action_type": {"type": "STRING", "enum": list(ACTION_TYPES)},
         "target": {"type": "STRING"},
     },
@@ -175,20 +324,35 @@ _SCHEMA = {
 }
 
 
+def _result(reply: str, action: dict, source: str, *, text: str = "",
+            ctx: dict | None = None, structured: dict | None = None) -> dict:
+    ctx = ctx or {}
+    md = format_reply_markdown(reply, title=(structured or {}).get("title") or ctx.get("lesson") or "")
+    return {
+        "reply": md,
+        "speak_text": speakable_text(md),
+        "structured": structured or {},
+        "chips": _chips_for(text, ctx, structured),
+        "action": action,
+        "source": source,
+    }
+
+
 def ask_parrot(text: str, context: dict | None = None) -> dict:
     """هستهٔ طوطی — جدا از Flask تا تست‌پذیر باشد."""
     clean = str(text or "").strip()[:2000]
     ctx = _sanitize_context(context)
     if not clean:
-        return {"reply": "چیزی نشنیدم؛ دوباره بگو؟ 🦜",
-                "action": {"type": "none", "target": ""}, "source": "command"}
+        return _result("چیزی نشنیدم؛ دوباره بگو؟ 🦜",
+                       {"type": "none", "target": ""}, "command", ctx=ctx)
     cmd = deterministic_command(clean)
     if cmd:
-        return {**cmd, "action": validate_action(cmd["action"]["type"], cmd["action"]["target"]),
-                "source": "command"}
+        return _result(cmd["reply"],
+                       validate_action(cmd["action"]["type"], cmd["action"]["target"]),
+                       "command", text=clean, ctx=ctx)
     if not gemini_api.is_configured():
-        return {"reply": gemini_api.MSG_NO_KEY,
-                "action": {"type": "none", "target": ""}, "source": "offline"}
+        return _result(gemini_api.MSG_NO_KEY,
+                       {"type": "none", "target": ""}, "offline", text=clean, ctx=ctx)
 
     ctx_lines = []
     if ctx["grade"]:
@@ -197,36 +361,63 @@ def ask_parrot(text: str, context: dict | None = None) -> dict:
         ctx_lines.append(f"بخش فعلی برنامه: {ctx['section']} ({_SECTION_FA[ctx['section']]})")
     if ctx["lesson"]:
         ctx_lines.append(f"درس فعلی: {ctx['lesson']}")
+    lesson_block = ""
+    if ctx["lesson_text"]:
+        lesson_block = (
+            "\n\n--- متن درس/صفحهٔ فعلی (فقط برای خلاصه‌سازی و فهم؛ "
+            "هرگز عین متن یا فهرست سرفصل‌ها را کپی نکن) ---\n"
+            + ctx["lesson_text"] + "\n--- پایان متن درس ---")
     system = (
-        "تو «طوطی دانا» هستی، دستیار صوتی «آموزشگاه ریاضی هوشمند» برای پایه‌های هفتم تا نهم. "
-        "فقط فارسی، کوتاه و مناسب خواندن با صدای بلند جواب بده (حداکثر حدود ۸۰ کلمه، بدون جدول و فهرست طولانی). "
+        "تو «طوطی دانا» هستی، دستیار «آموزشگاه ریاضی هوشمند» برای پایه‌های هفتم تا نهم. "
+        "فقط فارسیِ روان و صمیمی جواب بده. پاسخ همیشه ساخت‌یافته است، نه دیوار متن: "
+        "title کوتاه، reply یک مقدمهٔ یک‌جمله‌ای، key_points حداکثر ۴ نکتهٔ کوتاه و مشخص، "
+        "example یک مثال عددی کوچک با LaTeX داخل $...$ (اگر سؤال مفهومی/درسی است)، "
+        "next_steps حداکثر ۳ پیشنهاد کوتاه به‌صورت چیپ (مثل «یک مثال دیگر بده»). "
+        "اگر کاربر خلاصهٔ درس خواست: مفهوم اصلی + نکته‌های کلیدی + یک مثال؛ "
+        "فهرست خام سرفصل‌ها/کارگاه‌ها را هرگز ردیف نکن. "
         "در ریاضی دقیق باش و متناسب با سرفصل همان پایه راهنمایی کن؛ روش سقراطی: اول راهنمای کوچک بده، "
         "جواب کامل فقط اگر دانش‌آموز گیر کرده یا صریحاً خواست. "
+        "برای دستور جابه‌جایی/شروع، key_points و example را خالی بگذار و reply کوتاه باشد. "
         "اگر کاربر خواست به بخشی برود یا کاری شروع شود، action مناسب انتخاب کن؛ وگرنه action=answer. "
         f"بخش‌های مجاز برای navigate: {', '.join(SECTIONS)}. "
         "برای start_quiz/start_lesson اگر موضوع/درس مشخصی گفته شد target همان شناسهٔ کوتاه لاتین باشد، وگرنه quiz/learn. "
         "هرگز اطلاعات شخصی حدس نزن و نام مدل را نگو.\n"
         + ("\n".join(ctx_lines) if ctx_lines else "کانتکست خاصی داده نشده است.")
+        + lesson_block
     )
     try:
         data = gemini_api.generate_json(
             [{"role": "system", "content": system},
              {"role": "user", "content": clean}],
-            schema=_SCHEMA, feature="parrot", max_output_tokens=700,
+            schema=_SCHEMA, feature="parrot", max_output_tokens=1100,
             timeout=25, retries=1,
         )
     except gemini_api.GeminiError as exc:
-        return {"reply": exc.message_fa,
-                "action": {"type": "none", "target": ""}, "source": "offline"}
+        return _result(exc.message_fa, {"type": "none", "target": ""},
+                       "offline", text=clean, ctx=ctx)
     if not isinstance(data, dict):
-        return {"reply": "متوجه نشدم؛ دوباره می‌گی؟ 🦜",
-                "action": {"type": "none", "target": ""}, "source": "ai"}
-    reply = re.sub(r"\s+", " ", str(data.get("reply") or "")).strip()[:1200]
+        return _result("متوجه نشدم؛ دوباره می‌گی؟ 🦜",
+                       {"type": "answer", "target": ""}, "ai", text=clean, ctx=ctx)
     action = validate_action(str(data.get("action_type") or "answer"),
                              str(data.get("target") or ""))
-    if not reply:
-        reply = "حتماً! 🦜" if action["type"] != "none" else "متوجه نشدم؛ دوباره می‌گی؟ 🦜"
-    return {"reply": reply, "action": action, "source": "ai"}
+    structured = {
+        "title": _one_line(data.get("title"), 90),
+        "intro": _one_line(data.get("reply"), 400),
+        "key_points": [p for p in (_one_line(x, 220)
+                                   for x in (data.get("key_points") or [])[:5]) if p],
+        "example": str(data.get("example") or "").strip()[:600],
+        "next_steps": [c for c in (_one_line(x, 60)
+                                   for x in (data.get("next_steps") or [])[:3]) if c],
+    }
+    if structured["key_points"] or structured["example"]:
+        reply_md = structured_to_markdown(structured)
+    else:
+        reply_md = str(data.get("reply") or "").strip()
+    if not reply_md:
+        reply_md = "حتماً! 🦜" if action["type"] != "none" else "متوجه نشدم؛ دوباره می‌گی؟ 🦜"
+        structured = {}
+    return _result(reply_md, action, "ai", text=clean, ctx=ctx,
+                   structured=structured if structured.get("key_points") else None)
 
 
 @parrot_bp.route("/api/parrot/ask", methods=["POST"])

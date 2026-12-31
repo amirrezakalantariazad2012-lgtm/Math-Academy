@@ -139,21 +139,40 @@
                 ${st.dailyGoal ? `<span class="aie-stat-pill">🎯 هدف امروز: <b>${fa(st.dailyXp)}/${fa(st.dailyGoal)}</b></span>` : ''}
                 ${st.dueMistakes > 0 ? `<span class="aie-stat-pill aie-stat-pill--warn">🔁 مرور سررسید: <b>${fa(st.dueMistakes)}</b></span>` : ''}
                 ${st.weakTopic ? `<span class="aie-stat-pill aie-stat-pill--focus">📌 مبحث ضعیف: <b>${esc(st.weakTopic)}</b>${st.weakMastery != null ? ` (${fa(st.weakMastery)}٪)` : ''}</span>` : ''}
+                ${st.strongTopic ? `<span class="aie-stat-pill">💪 نقطهٔ قوت: <b>${esc(st.strongTopic)}</b>${st.strongMastery != null ? ` (${fa(st.strongMastery)}٪)` : ''}</span>` : ''}
             </div>`;
-        const quizLabel = st.weakTopic
-            ? `📝 آزمون از «${esc(String(st.weakTopic).slice(0, 22))}»`
-            : '📝 آزمون سریع هوشمند';
-        const actionsHtml = `
+        /* راند ۴: سه اقدام ساخت‌یافتهٔ سرور (لینک عمیق را سرور ساخته)؛
+           فالبک قدیمی فقط اگر سرور قدیمی بود و actions نفرستاد */
+        const serverActions = Array.isArray(b.actions) ? b.actions.filter((a) => a && a.page && a.label) : [];
+        let actionsHtml;
+        if (serverActions.length && window.ParrotFormat) {
+            actionsHtml = window.ParrotFormat.briefingActionsHtml(serverActions);
+        } else if (serverActions.length) {
+            actionsHtml = `<div class="aie-brief-actions">${serverActions.map((a, i) =>
+                `<button type="button" class="aie-act-btn${i === 0 ? ' aie-act-btn--primary' : ''}" data-aie-go="${esc(a.page)}">${esc(a.icon || '▸')} ${esc(a.label)}</button>`).join('')}</div>`;
+        } else {
+            const quizLabel = st.weakTopic
+                ? `📝 آزمون از «${esc(String(st.weakTopic).slice(0, 22))}»`
+                : '📝 آزمون سریع هوشمند';
+            actionsHtml = `
             <div class="aie-brief-actions">
                 <button type="button" class="aie-act-btn aie-act-btn--primary" data-aie-go="learn">🎯 شروع تمرین مسیر یادگیری</button>
                 <button type="button" class="aie-act-btn" data-aie-go="quiz">${quizLabel}</button>
                 ${st.pendingTasks > 0 ? `<button type="button" class="aie-act-btn" data-aie-go="myplanner">📅 ${fa(st.pendingTasks)} تسک امروز</button>` : ''}
+            </div>`;
+        }
+        actionsHtml += `<div class="aie-brief-actions" style="margin-top:8px">
                 <button type="button" class="aie-act-btn aie-act-btn--ghost" data-aie-refresh="1">🔄 تحلیل مجدد</button>
             </div>`;
+        const fallbackNote = (data.mode !== 'ai' && b.fallback_label)
+            ? `<p class="aie-muted" role="status" style="font-size:12px">💡 ${esc(b.fallback_label)} — عددها و اقدام‌ها از دادهٔ واقعی خودت ساخته شده‌اند.</p>`
+            : '';
         container.innerHTML = frame({
             icon: '🌅',
             title: 'بریفینگ امروزِ مربی هوشمند',
-            subtitle: 'بر اساس عملکرد واقعی و زندهٔ خودت',
+            subtitle: data.mode === 'ai'
+                ? '✨ ساختهٔ هوش مصنوعی بر اساس عملکرد واقعی و زندهٔ خودت'
+                : 'بر اساس عملکرد واقعی و زندهٔ خودت',
             badgeMode: data.mode,
             bodyHtml: `
                 <p class="aie-greet">${renderMd(b.greeting)}</p>
@@ -164,7 +183,9 @@
                     <div class="aie-brief-item"><span class="aie-brief-k">⚡ هدف کوچک</span><span>${renderMd(b.micro_goal)}</span></div>
                     <div class="aie-brief-item"><span class="aie-brief-k">💡 نکته</span><span>${renderMd(b.tip)}</span></div>
                 </div>
-                ${actionsHtml}`,
+                ${b.encouragement ? `<p class="aie-greet" style="margin-top:10px">🌟 ${renderMd(b.encouragement)}</p>` : ''}
+                ${actionsHtml}
+                ${fallbackNote}`,
         });
         container.querySelectorAll('[data-aie-go]').forEach((btn) => {
             btn.addEventListener('click', () => {

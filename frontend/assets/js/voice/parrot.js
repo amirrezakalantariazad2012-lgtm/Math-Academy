@@ -1,5 +1,9 @@
 /**
- * voice/parrot.js — «طوطی زنده»: همراه صوتی برنامه (راند ۳، استریم B)
+ * voice/parrot.js — حالت صوتیِ «طوطی دانا» (راند ۴، استریم D)
+ *
+ * دیگر دکمهٔ شناور و پنل جداگانهٔ «طوطی زنده» وجود ندارد: بخش صدا داخل
+ * همان پنل طوطی دانا (mascot.js) باز می‌شود و از دکمهٔ 🎙️ همان پنل
+ * روشن/خاموش می‌شود. window.ParrotLive.open() هم پنل طوطی را باز می‌کند.
  *
  * باهاش حرف بزن؛ بخش‌های برنامه را باز می‌کند، درس/آزمون/مرور را شروع می‌کند،
  * صفحه را بلند می‌خواند و به سؤال‌ها جواب می‌دهد (متن + صدا).
@@ -53,20 +57,32 @@
         '<path d="M41 26c2 2 2 4 0 6-2-1-3-4 0-6z" fill="#d97b36"/>' +
         '</svg>';
 
+    /* استایل حالت جاسازی‌شده داخل پنل طوطی دانا (voice.css مالکیت این استریم نیست) */
+    function injectEmbeddedStyle() {
+        if (document.getElementById('pv-embedded-style')) return;
+        const st = document.createElement('style');
+        st.id = 'pv-embedded-style';
+        st.textContent =
+            '.parrot-chat .parrot-voice{position:static;z-index:auto}' +
+            '.parrot-chat .pv-panel--embedded{position:static;width:auto;max-height:52dvh;margin:8px;' +
+            'box-shadow:none;border-radius:16px;animation:none}' +
+            '.parrot-chat .pv-panel--embedded .pv-log{min-height:70px}' +
+            '.parrot-chat .pv-panel--embedded .pv-avatar svg{width:32px;height:32px}';
+        document.head.appendChild(st);
+    }
+
     function buildUi() {
+        injectEmbeddedStyle();
         root = document.createElement('div');
         root.className = 'parrot-voice';
         root.innerHTML =
-            '<button type="button" class="pv-fab" aria-haspopup="dialog" aria-expanded="false" ' +
-            'aria-label="طوطی زنده؛ با صدا با برنامه حرف بزن">' + PARROT_SVG +
-            '<span class="pv-fab__label">طوطی زنده</span><span class="pv-fab__dot" hidden></span></button>' +
-            '<section class="pv-panel" role="dialog" aria-modal="false" aria-label="طوطی زنده" hidden inert aria-hidden="true">' +
+            '<section class="pv-panel pv-panel--embedded" aria-label="گفت‌وگوی صوتی با طوطی دانا" hidden>' +
             '  <header class="pv-head">' +
             '    <span class="pv-avatar">' + PARROT_SVG + '</span>' +
-            '    <div class="pv-head__text"><strong>طوطی زنده</strong>' +
+            '    <div class="pv-head__text"><strong>گفت‌وگوی صوتی</strong>' +
             '      <span class="pv-status" role="status" aria-live="polite">آماده‌ام؛ میکروفون را بزن و حرف بزن</span></div>' +
             '    <button type="button" class="pv-icon-btn" data-act="mute" aria-pressed="false" title="قطع صدای طوطی">🔊</button>' +
-            '    <button type="button" class="pv-icon-btn" data-act="close" title="بستن">✕</button>' +
+            '    <button type="button" class="pv-icon-btn" data-act="close" title="بستن بخش صدا">✕</button>' +
             '  </header>' +
             '  <div class="pv-log" aria-live="polite" aria-label="گفت‌وگو"></div>' +
             '  <p class="pv-partial" dir="auto" hidden></p>' +
@@ -97,15 +113,13 @@
             '      <button type="button" data-act="dl-stt">دانلود</button></div>' +
             '    <div class="pv-model-row"><span data-model="tts">صدای محلی طوطی: بررسی…</span>' +
             '      <button type="button" data-act="dl-tts">دانلود</button></div>' +
-            '    <p class="pv-note">مدل‌ها فقط یک‌بار دانلود و روی همین دستگاه نگه داشته می‌شوند؛ ' +
-            'بدون آن‌ها فرمان‌های ناوبری با تشخیص مرورگر و صدای مرورگر هم کار می‌کنند.</p>' +
+            '    <p class="pv-note">مدل‌ها فقط یک‌بار از سرور خودِ آموزشگاه دانلود و روی همین دستگاه نگه داشته می‌شوند تا بعدش آفلاین کار کنند؛ ' +
+            'صدای میکروفون هرگز از دستگاه بیرون نمی‌رود. بدون دانلود، تشخیص و صدای مرورگر (ممکن است آنلاین باشد) جایگزین است.</p>' +
             '    <button type="button" class="pv-clear" data-act="clear-cache">حذف مدل‌های دانلودشده از دستگاه</button>' +
             '  </details>' +
             '</section>';
         document.body.appendChild(root);
         els = {
-            fab: root.querySelector('.pv-fab'),
-            dot: root.querySelector('.pv-fab__dot'),
             panel: root.querySelector('.pv-panel'),
             status: root.querySelector('.pv-status'),
             log: root.querySelector('.pv-log'),
@@ -128,9 +142,8 @@
         els.engineSel.value = settings.engine;
         els.langSel.value = settings.lang;
         applyMuteUi();
-        addBubble('parrot', 'سلام! من طوطی زنده‌ام 🦜 بگو «برو آزمون»، «درس بعدی رو شروع کن» یا هر سؤال ریاضی داری بپرس.');
+        addBubble('parrot', 'سلام! من طوطی دانام 🦜 بگو «برو آزمون»، «درس بعدی رو شروع کن» یا هر سؤال ریاضی داری بپرس.');
 
-        els.fab.addEventListener('click', () => togglePanel());
         root.addEventListener('click', onActionClick);
         els.form.addEventListener('submit', (ev) => {
             ev.preventDefault();
@@ -151,21 +164,37 @@
         refreshModelRows();
     }
 
+    /* بخش صدا داخل پنل طوطی دانا می‌نشیند؛ اگر پنل هنوز ساخته نشده،
+       موقتاً به body وصل می‌شود و با بازشدن پنل جابه‌جا می‌شود. */
+    function mountIntoParrotPanel() {
+        const chat = document.getElementById('parrot-chat');
+        if (chat && root.parentElement !== chat) chat.appendChild(root);
+        return !!chat;
+    }
+
     function togglePanel(force) {
+        if (!root) buildUi();
         const open = force != null ? force : els.panel.hidden;
+        if (open) {
+            mountIntoParrotPanel();
+            if (window.Hoosha && typeof window.Hoosha.openChat === 'function') {
+                window.Hoosha.openChat({ live: true });
+                mountIntoParrotPanel();
+            }
+        }
         els.panel.hidden = !open;
         els.panel.inert = !open;
-        els.panel.setAttribute('aria-hidden', String(!open));
-        els.fab.setAttribute('aria-expanded', String(open));
         root.classList.toggle('pv-open', open);
-        if (open) { refreshModelRows(); els.mic.focus({ preventScroll: true }); }
-        else stopLive();
+        if (open) {
+            refreshModelRows();
+            els.panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        } else stopLive();
+        return open;
     }
 
     function setState(next, statusFa) {
         state = next;
         root.dataset.state = next;
-        els.dot.hidden = next === 'idle';
         els.stop.hidden = !(next === 'listening' || next === 'speaking' || next === 'thinking');
         els.mic.setAttribute('aria-pressed', String(liveMode));
         els.micText.textContent = liveMode ? 'در حال گفت‌وگو… برای پایان بزن' : 'شروع گفت‌وگوی زنده';
@@ -194,7 +223,8 @@
         if (p.total > 0) {
             const pct = Math.min(100, Math.round((p.loaded / p.total) * 100));
             els.dlBar.style.width = pct + '%';
-            els.dlMeta.textContent = faDigits(pct) + '٪ — ' + Cache.mbFa(p.loaded) + ' از ' + Cache.mbFa(p.total);
+            els.dlMeta.textContent = faDigits(pct) + '٪ — ' + Cache.mbFa(p.loaded) + ' از ' + Cache.mbFa(p.total) +
+                (p.parts > 1 ? ' (تکهٔ ' + faDigits(p.part) + ' از ' + faDigits(p.parts) + ')' : '');
         } else {
             els.dlBar.style.width = '35%';
             els.dlMeta.textContent = 'کمی صبر کن…';
@@ -203,12 +233,14 @@
     }
 
     async function refreshModelRows() {
-        const sttBytes = CFG.tinyasr.model.bytes + CFG.tinyasr.vad.bytes;
+        const sttBytes = CFG.tinyasr.model.bytes + CFG.tinyasr.vad.bytes + CFG.tinyasr.wasmSpecs[0].bytes;
+        const ttsBytes = CFG.tts.model.bytes + CFG.tts.ortWasm.bytes + CFG.tts.espeakWasm.bytes +
+            CFG.tts.ortModule.bytes + CFG.tts.ortGlue.bytes + CFG.tts.espeakModule.bytes + CFG.tts.modelConfig.bytes;
         const [sttCached, ttsCached] = await Promise.all([
-            Cache.isCached(CFG.tinyasr.model.url), Cache.isCached(CFG.tts.model.url),
+            Cache.isCached(CFG.tinyasr.model), Cache.isCached(CFG.tts.model),
         ]);
-        els.sttModel.textContent = 'مدل شنیدن TinyASR: ' + (sttCached ? 'روی دستگاه آماده است ✓' : Cache.mbFa(sttBytes) + ' دانلود یک‌باره');
-        els.ttsModel.textContent = 'صدای محلی طوطی (Piper): ' + (ttsCached ? 'روی دستگاه آماده است ✓' : Cache.mbFa(CFG.tts.model.bytes) + ' دانلود یک‌باره');
+        els.sttModel.textContent = 'مدل شنیدن TinyASR: ' + (sttCached ? 'روی دستگاه آماده است ✓' : Cache.mbFa(sttBytes) + ' دانلود یک‌باره از سرور آموزشگاه');
+        els.ttsModel.textContent = 'صدای محلی طوطی (Piper): ' + (ttsCached ? 'روی دستگاه آماده است ✓' : Cache.mbFa(ttsBytes) + ' دانلود یک‌باره از سرور آموزشگاه');
         root.querySelector('[data-act="dl-stt"]').hidden = sttCached;
         root.querySelector('[data-act="dl-tts"]').hidden = ttsCached;
     }
@@ -520,13 +552,82 @@
         if (document.getElementById('main-lock') && document.body.dataset.activePage === 'login') return;
         buildUi();
         setState('idle');
+        mountIntoParrotPanel();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
 
+    /* شنیدن یک‌نوبتی برای دکمهٔ میکروفون پنل طوطی دانا: TinyASR روی دستگاه
+       (دانلود مدل از سرور خودمان فقط با همین کلیک کاربر) و در نبودش
+       تشخیص مرورگر با برچسب شفاف. متن نهایی با onText برمی‌گردد. */
+    let listenOnceBusy = false;
+    async function listenOnce(opts) {
+        const { onText, onStatus, onState } = opts || {};
+        if (listenOnceBusy) return;
+        if (!root) buildUi();
+        listenOnceBusy = true;
+        if (onState) onState(true);
+        try {
+            const useBrowser = settings.engine === 'browser';
+            const eng = useBrowser
+                ? new window.ParrotSTT.WebSpeechEngine()
+                : new window.ParrotSTT.TinyAsrEngine();
+            if (!eng.supported) throw new Error(useBrowser
+                ? 'مرورگر تشخیص گفتار داخلی ندارد؛ TinyASR را از تنظیمات صدا انتخاب کن.'
+                : 'مرورگر TinyASR را پشتیبانی نمی‌کند؛ از تنظیمات صدا «تشخیص گفتار مرورگر» را انتخاب کن.');
+            if (!useBrowser && !(await Cache.isCached(CFG.tinyasr.model))) {
+                togglePanel(true);
+                if (onStatus) onStatus('اول مدل شنیدن را از سرور آموزشگاه می‌گیرم (یک‌بار)…');
+            }
+            await eng.ensureLoaded(showProgress);
+            showProgress(null);
+            let finalText = '';
+            let done;
+            const finished = new Promise((r) => { done = r; });
+            let silence = null;
+            const arm = () => {
+                clearTimeout(silence);
+                silence = setTimeout(done, CFG.tinyasr.endOfTurnSilenceMs);
+            };
+            await eng.start(settings.lang, {
+                onPartial: (t) => { if (onStatus && t) onStatus('🎤 ' + t); },
+                onCommit: (t) => { finalText = t; if (onStatus && t) onStatus('🎤 ' + t); arm(); },
+                onError: (err) => { if (onStatus) onStatus('خطا: ' + err.message); done(); },
+            });
+            let stopMic = null;
+            if (!useBrowser) {
+                stopMic = await window.ParrotSTT.startMic((chunk) => eng.pushAudio(chunk), null);
+                if (onStatus) onStatus('🎤 گوش می‌دم؛ حرف بزن… (صدا روی همین دستگاه می‌ماند)');
+            } else if (onStatus) {
+                onStatus('🎤 گوش می‌دم؛ حرف بزن… (تشخیص مرورگر، ممکن است آنلاین باشد)');
+            }
+            arm();
+            const cap = setTimeout(done, 30000);
+            await finished;
+            clearTimeout(cap);
+            clearTimeout(silence);
+            if (stopMic) stopMic();
+            const text = (await eng.stop().catch(() => finalText)) || finalText;
+            if (text && onText) onText(text.trim());
+            else if (onStatus) onStatus('صدایی شنیده نشد؛ دوباره میکروفون را بزن.');
+        } catch (err) {
+            showProgress(null);
+            const denied = err && (err.name === 'NotAllowedError' || /permission|denied/i.test(err.message || ''));
+            if (onStatus) onStatus(denied
+                ? 'اجازهٔ میکروفون داده نشد. از نوار آدرس مرورگر میکروفون را برای این سایت فعال کن.'
+                : 'شنیدن نشد: ' + err.message);
+        } finally {
+            listenOnceBusy = false;
+            if (onState) onState(false);
+        }
+    }
+
     window.ParrotLive = {
         open: () => togglePanel(true),
         close: () => togglePanel(false),
+        toggle: () => togglePanel(),
+        get isOpen() { return !!(els.panel && !els.panel.hidden); },
+        listenOnce,
         ask: (text) => handleUtterance(text),
         speak: (text) => speakReply(text),
         navigate, startThing,

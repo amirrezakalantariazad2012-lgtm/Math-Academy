@@ -68,3 +68,8 @@ Desktop.ini
 .vscode/
 *.swp
 *~
+
+# ── Deploy stamps & backups (راند ۴) ─────────────────────────────────────
+.deploy-sha
+.requirements.sha256
+backups/

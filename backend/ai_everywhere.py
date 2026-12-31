@@ -39,6 +39,8 @@ from datetime import datetime, timezone, timedelta
 
 from flask import Blueprint, jsonify, request
 
+from backend import gemini_api
+
 logger = logging.getLogger("app.ai_everywhere")
 
 ai_everywhere_bp = Blueprint("ai_everywhere", __name__)
@@ -46,7 +48,9 @@ ai_everywhere_bp = Blueprint("ai_everywhere", __name__)
 # تهران — روزِ آموزشی مثل بقیهٔ برنامه (chat_limits) با تاریخ تهران است
 TEHRAN_TZ = timezone(timedelta(hours=3, minutes=30))
 
-_BRIEFING_TTL = 600          # ۱۰ دقیقه کش بریفینگ (بازِ روز = کلید جدا)
+_BRIEFING_TTL = 600          # فقط سقف کشِ فالبک؛ بریفینگ AI کشِ روزانه دارد (پایین)
+_BRIEFING_FALLBACK_TTL = 180  # فالبک کوتاه کش می‌شود تا با برگشت کلید/شبکه، AI زود برگردد
+_BRIEFING_MAJOR_XP = 30       # پیشرفت بزرگِ همان روز ⇒ بریفینگ تازه
 _SUMMARY_TTL = 600
 _AI_ATTEMPTS = 2             # راند ۳۳: حداکثر دو تلاش برای پاسخ معتبر
 _MAX_MSG = 6000              # سقف طول پیام AI
@@ -240,7 +244,10 @@ def _skill_brief(uid: int) -> list[dict]:
         for w in weak[:5]:
             title = _norm_ws(w.get("title") or w.get("lessonId") or "")
             if title:
-                out.append({"title": title, "mastery": int(w.get("mastery") or 0)})
+                raw_m = float(w.get("mastery") or 0)
+                # review_engine تسلط را ۰..۱ می‌دهد؛ نمایش/پرامپت درصد می‌خواهد
+                out.append({"title": title,
+                            "mastery": int(round(raw_m * 100)) if raw_m <= 1 else int(raw_m)})
         return out
     except Exception:
         return []
@@ -272,6 +279,157 @@ def _gamification_brief(uid: int) -> dict:
         }
     except Exception:
         return {"streak": 0, "dailyXp": 0, "goal": 0, "xp": xp_val}
+
+
+def _mastery_brief(uid: int) -> dict:
+    """ضعیف/قوی واقعی از topicMastery (تلاش واقعی) — نه حدس مدل."""
+    out = {"weak": [], "strong": []}
+    try:
+        from backend.mastery import build_mastery_report
+        report = build_mastery_report(_learning_of(uid)) or {}
+        topics = [t for t in (report.get("topics") or [])
+                  if int(t.get("attempts") or 0) > 0 and _norm_ws(t.get("title"))]
+        for t in topics[:4]:  # گزارش ضعیف‌ترها را اول می‌آورد
+            out["weak"].append({"title": _norm_ws(t["title"])[:60],
+                                "mastery": int(round(float(t.get("score") or 0) * 100)),
+                                "attempts": int(t.get("attempts") or 0)})
+        for t in reversed(topics):
+            pct = int(round(float(t.get("score") or 0) * 100))
+            if pct >= 60 and len(out["strong"]) < 3:
+                out["strong"].append({"title": _norm_ws(t["title"])[:60],
+                                      "mastery": pct,
+                                      "attempts": int(t.get("attempts") or 0)})
+    except Exception:
+        logger.debug("mastery brief failed", exc_info=True)
+    if not out["weak"]:  # فالبک: مهارت‌های ضعیف نقشهٔ مرور
+        out["weak"] = _skill_brief(uid)[:4]
+    return out
+
+
+def _pending_tasks(uid: int) -> list[str]:
+    try:
+        from backend.database import get_db
+        conn = get_db()
+        try:
+            rows = conn.execute(
+                "SELECT title FROM personal_tasks WHERE user_id = %s AND status != 'done' "
+                "ORDER BY id DESC LIMIT 3", (int(uid),)).fetchall() or []
+            return [_norm_ws(r["title"] if isinstance(r, dict) else r[0])[:60]
+                    for r in rows if _norm_ws(r["title"] if isinstance(r, dict) else r[0])]
+        finally:
+            conn.close()
+    except Exception:
+        return []
+
+
+def _today_plan(uid: int, gam: dict, mistakes: dict) -> dict:
+    """برنامهٔ امروز از دادهٔ واقعی: کوئست روزانه + تسک باز + مرور سررسید."""
+    quests = []
+    try:
+        from backend.learning_path import get_daily_quests
+        for q in (get_daily_quests(_learning_of(uid)) or [])[:3]:
+            quests.append({"title": _norm_ws(q.get("title"))[:60],
+                           "progress": int(q.get("progress") or 0),
+                           "target": int(q.get("target") or 0),
+                           "done": bool(q.get("done"))})
+    except Exception:
+        logger.debug("daily quests brief failed", exc_info=True)
+    tasks = _pending_tasks(uid)
+    return {
+        "quests": quests,
+        "pending_tasks": tasks,
+        "due_reviews": int(mistakes.get("due") or 0),
+        "xp_left_to_goal": max(0, int(gam.get("goal") or 0) - int(gam.get("dailyXp") or 0)),
+    }
+
+
+def _briefing_context(uid: int) -> dict:
+    """همهٔ عددهای بریفینگ از DB/state واقعی؛ مدل فقط روایت می‌سازد."""
+    prof = _profile_of(uid)
+    gam = _gamification_brief(uid)
+    mistakes = _mistake_brief(uid)
+    mastery = _mastery_brief(uid)
+    plan = _today_plan(uid, gam, mistakes)
+    # شمار تسک باز دقیق (لیست فقط ۳ عنوان اول را نگه می‌دارد)
+    pending_count = len(plan["pending_tasks"])
+    try:
+        from backend.database import get_db
+        conn = get_db()
+        try:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM personal_tasks WHERE user_id = %s AND status != 'done'",
+                (int(uid),)).fetchone()
+            if row:
+                pending_count = int((list(row.values())[0] if isinstance(row, dict) else row[0]) or 0)
+        finally:
+            conn.close()
+    except Exception:
+        pass
+    ctx = {
+        "name": _safe_student_name(prof.get("fullname")),
+        "grade": _grade_of(uid) or "",
+        "xp": gam["xp"], "streak": gam["streak"],
+        "daily_xp": gam["dailyXp"], "daily_goal": gam["goal"],
+        "mistakes_total": mistakes["total"], "mistakes_resolved": mistakes["resolved"],
+        "due_reviews": mistakes["due"], "recent_mistakes": mistakes["recent"],
+        "weak": mastery["weak"], "strong": mastery["strong"],
+        "plan": plan, "pending_tasks": pending_count,
+    }
+    ctx["allowed_numbers"] = _allowed_numbers(ctx)
+    return ctx
+
+
+def _allowed_numbers(ctx: dict) -> set[int]:
+    """عددهایی که مدل اجازه دارد در متن بیاورد — فقط از دادهٔ واقعی."""
+    nums = {0, 1, 2, 3, 100}  # شمارش‌های کوچکِ اقدام/قدم + درصد کامل
+    for key in ("xp", "streak", "daily_xp", "daily_goal", "mistakes_total",
+                "mistakes_resolved", "due_reviews", "pending_tasks"):
+        try:
+            nums.add(int(ctx.get(key) or 0))
+        except (TypeError, ValueError):
+            pass
+    if str(ctx.get("grade") or "").isdigit():
+        nums.add(int(ctx["grade"]))
+    plan = ctx.get("plan") or {}
+    nums.add(int(plan.get("xp_left_to_goal") or 0))
+    for q in plan.get("quests") or []:
+        nums.update({int(q.get("progress") or 0), int(q.get("target") or 0)})
+    for group in ("weak", "strong"):
+        for t in ctx.get(group) or []:
+            nums.update({int(t.get("mastery") or 0), int(t.get("attempts") or 0)})
+    for m in ctx.get("recent_mistakes") or []:
+        nums.add(int(m.get("count") or 0))
+    return nums
+
+
+_DIGITS_RE = re.compile(r"[0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?")
+_DIGIT_MAP = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫", "01234567890123456789.")
+
+
+def numbers_in(text: object) -> list[float]:
+    out = []
+    for tok in _DIGITS_RE.findall(str(text or "")):
+        try:
+            out.append(float(tok.translate(_DIGIT_MAP).replace(",", ".")))
+        except ValueError:
+            continue
+    return out
+
+
+def fabricated_numbers(obj: object, allowed: set[int]) -> list[float]:
+    """عددهای متن مدل که در دادهٔ واقعی نیستند ⇒ بریفینگ رد می‌شود."""
+    bad: list[float] = []
+    if isinstance(obj, dict):
+        for v in obj.values():
+            bad.extend(fabricated_numbers(v, allowed))
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            bad.extend(fabricated_numbers(v, allowed))
+    elif isinstance(obj, str):
+        for n in numbers_in(obj):
+            if n != int(n) or int(n) not in allowed:
+                bad.append(n)
+    return bad
 
 
 _GRADE_FA = {"7": "هفتم", "8": "هشتم", "9": "نهم"}
@@ -317,47 +475,262 @@ def _student_line(uid: int) -> str:
 
 _BRIEFING_CACHE: dict = {}
 
+# اقدام‌های بریفینگ: مدل فقط «نوع» را از این فهرست انتخاب می‌کند؛ صفحه/لینک
+# عمیق را سرور می‌سازد تا مدل هرگز URL یا صفحهٔ ساختگی تولید نکند.
+BRIEFING_ACTIONS = {
+    "review":    {"page": "review",    "icon": "🔁", "label": "مرور اشتباه‌های سررسید"},
+    "learn":     {"page": "learn",     "icon": "🎯", "label": "تمرین مسیر یادگیری"},
+    "quiz":      {"page": "quiz",      "icon": "📝", "label": "آزمون سریع هوشمند"},
+    "tasks":     {"page": "myplanner", "icon": "📅", "label": "تسک‌های امروز من"},
+    "lab":       {"page": "mathlab",   "icon": "🧪", "label": "آزمایشگاه ریاضی"},
+    "parrot":    {"page": "game",      "icon": "🦜", "label": "از طوطی دانا بپرس"},
+    "challenge": {"page": "challenges", "icon": "🏆", "label": "چالش امروز"},
+}
+
 _BRIEF_SYSTEM = (
-    "تو مربی صمیمی ریاضی برنامهٔ «آموزشگاه ریاضی هوشمند» برای دانش‌آموزان پایهٔ هفتم تا نهم ایرانی هستی. "
-    "هر روز یک «بریفینگ» کوتاه، واقعی و مبتنی بر آمار دقیق دانش‌آموز می‌سازی. "
-    "هرگز جملات کلیشه‌ای و تخیلی نگو (مثلاً اگر XP دانش‌آموز بیشتر از صفر است نگو «برای کسب اولین امتیازها»!). "
-    "حتماً به مبحث ضعیف واقعی، اشتباه اخیر یا XP واقعی دانش‌آموز در دادهٔ ورودی اشاره کن و فقط مباحث پایهٔ خودش را بگو. "
-    "خروجی فقط JSON با این ساختار:\n"
-    '{"greeting":"سلام صمیمی با نام دانش‌آموز — حداکثر ۱۲ کلمه",'
-    '"focus":"یک مبحث مشخص از داده‌های واقعی که امروز باید سراغش برود",'
-    '"why":"دلیل دقیق با ذکر عدد یا مبحث از دادهٔ واقعی دانش‌آموز — یک جمله",'
-    '"micro_goal":"یک هدف کوچک قابل‌انجام امروز متناسب با هدف XP یا اشتباه‌ها — یک جمله",'
-    '"tip":"یک نکته/ترفند کاربردی کوتاه دقیقاً مربوط به همان مبحث"}'
+    "تو مربی صمیمی ریاضی برنامهٔ «آموزشگاه ریاضی هوشمند» برای دانش‌آموزان پایهٔ هفتم تا نهم ایرانی هستی "
+    "و «بریفینگ امروز» او را می‌سازی؛ مثل مربی‌ای که پروندهٔ واقعی‌اش را خوانده. "
+    "قانون‌های سخت: (۱) فقط از عددها و مبحث‌های دادهٔ ورودی استفاده کن؛ هیچ عدد، درصد، زنجیره یا مبحثی از خودت نساز. "
+    "(۲) اگر داده‌ای صفر/خالی است صادقانه همان را مبنا بگیر و کلیشهٔ «اولین امتیازها» نگو مگر XP واقعاً صفر باشد. "
+    "(۳) فقط مباحث پایهٔ خودش. (۴) فارسی روان، کوتاه، بدون جدول و بدون فهرست طولانی. "
+    "(۵) دقیقاً سه اقدام انتخاب کن؛ kind هر اقدام فقط یکی از این‌ها: "
+    + "، ".join(BRIEFING_ACTIONS) + ". "
+    "اگر مرور سررسید دارد review را اول بگذار؛ اگر مبحث ضعیف دارد learn یا quiz از همان مبحث؛ "
+    "اگر تسک باز دارد tasks را جا نده. label هر اقدام کوتاه و مشخص باشد (با نام مبحث واقعی اگر هست) و reason یک دلیل کوتاه از دادهٔ واقعی. "
+    "خروجی فقط JSON با ساختار: "
+    '{"greeting":"سلام صمیمی با نام — حداکثر ۱۲ کلمه",'
+    '"focus":"مبحث/کار مشخص امروز از دادهٔ واقعی",'
+    '"why":"دلیل دقیق با عدد یا مبحث واقعی — یک جمله",'
+    '"micro_goal":"هدف کوچک قابل‌انجام امروز — یک جمله",'
+    '"tip":"نکتهٔ کاربردی کوتاه دقیقاً مربوط به focus",'
+    '"encouragement":"جملهٔ انگیزشی شخصی بر اساس نقطهٔ قوت یا زنجیرهٔ واقعی او",'
+    '"actions":[{"kind":"review","label":"برچسب دکمه","reason":"چرا همین حالا"}]}'
 )
 
+_BRIEF_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "greeting": {"type": "STRING"}, "focus": {"type": "STRING"},
+        "why": {"type": "STRING"}, "micro_goal": {"type": "STRING"},
+        "tip": {"type": "STRING"}, "encouragement": {"type": "STRING"},
+        "actions": {"type": "ARRAY", "items": {
+            "type": "OBJECT",
+            "properties": {
+                "kind": {"type": "STRING", "enum": list(BRIEFING_ACTIONS)},
+                "label": {"type": "STRING"}, "reason": {"type": "STRING"},
+            },
+            "required": ["kind", "label", "reason"],
+        }},
+    },
+    "required": ["greeting", "focus", "why", "micro_goal", "tip",
+                 "encouragement", "actions"],
+}
 
-def _briefing_fallback(uid: int) -> dict:
-    prof = _profile_of(uid)
-    name = (_safe_student_name(prof.get("fullname")).split(" ")[0] or "") or "دانش‌آموز"
-    grade = _grade_of(uid)
-    gam = _gamification_brief(uid)
-    mistakes = _mistake_brief(uid)
-    skills = _skill_brief(uid)
-    focus = skills[0]["title"] if skills else (mistakes["recent"][0]["topic"] if mistakes["recent"] else "")
-    if focus:
-        why = (f"چون تسلطت در «{focus}» پایین‌تر از بقیه است"
-               if skills else f"چون در «{focus}» اخیراً اشتباه داشتی")
+
+def _briefing_prompt(ctx: dict, uid: int) -> str:
+    lines = [f"نام: {ctx['name'] or 'دانش‌آموز'}"]
+    if ctx["grade"]:
+        lines.append(f"پایه: {ctx['grade']} ({_GRADE_FA.get(ctx['grade'], ctx['grade'])})")
+    lines.append(f"XP کل: {fa_num(ctx['xp'])} · زنجیرهٔ روزانه: {fa_num(ctx['streak'])} روز · "
+                 f"XP امروز: {fa_num(ctx['daily_xp'])} از هدف {fa_num(ctx['daily_goal'])}"
+                 f" (مانده تا هدف: {fa_num(ctx['plan']['xp_left_to_goal'])})")
+    if ctx["weak"]:
+        lines.append("مباحث ضعیف (تسلط٪): " + "؛ ".join(
+            f"{t['title']} {fa_num(t['mastery'])}٪" for t in ctx["weak"]))
+    if ctx["strong"]:
+        lines.append("نقاط قوت (تسلط٪): " + "؛ ".join(
+            f"{t['title']} {fa_num(t['mastery'])}٪" for t in ctx["strong"]))
+    lines.append(f"اشتباهات ثبت‌شده: {fa_num(ctx['mistakes_total'])} "
+                 f"(جبران‌شده: {fa_num(ctx['mistakes_resolved'])}، سررسید مرور: {fa_num(ctx['due_reviews'])})")
+    if ctx["recent_mistakes"]:
+        lines.append("آخرین اشتباه‌ها: " + "؛ ".join(
+            f"{m['topic'] or 'بدون مبحث'} ({fa_num(m['count'])}بار)"
+            for m in ctx["recent_mistakes"][:4]))
+    quests = ctx["plan"]["quests"]
+    if quests:
+        lines.append("کوئست‌های امروز: " + "؛ ".join(
+            f"{q['title']} ({fa_num(q['progress'])}/{fa_num(q['target'])}"
+            f"{'، تمام‌شده' if q['done'] else ''})" for q in quests))
+    if ctx["plan"]["pending_tasks"]:
+        lines.append(f"تسک‌های باز ({fa_num(ctx['pending_tasks'])}): "
+                     + "؛ ".join(ctx["plan"]["pending_tasks"]))
+    try:
+        from backend.ai_brain import build_unified_ai_context
+        unified = build_unified_ai_context(uid, "home_briefing")
+        if unified:
+            lines.append("--- حافظهٔ واحد AI (فقط برای لحن/زمینه؛ عدد تازه از اینجا نیاور) ---\n"
+                         + unified[:1200])
+    except Exception:
+        pass
+    return "دادهٔ واقعی دانش‌آموز:\n" + "\n".join(lines) + "\n\nبریفینگ امروز را JSON بده."
+
+
+def _default_actions(ctx: dict) -> list[dict]:
+    """سه اقدام قطعی از دادهٔ واقعی — پرکنندهٔ خروجی مدل و فالبک."""
+    weak = ctx["weak"][0]["title"] if ctx["weak"] else ""
+    order: list[tuple[str, str, str]] = []
+    if ctx["due_reviews"]:
+        order.append(("review", f"مرور {fa_num(ctx['due_reviews'])} اشتباه سررسید",
+                      "قبل از فراموشی، همین‌ها را تثبیت کن"))
+    order.append(("learn", f"تمرین «{weak}»" if weak else "ادامهٔ مسیر یادگیری",
+                  "ضعیف‌ترین مبحثت همین‌جاست" if weak else "قدم بعدی مسیرت آماده است"))
+    order.append(("quiz", f"آزمون از «{weak}»" if weak else "آزمون سریع هوشمند",
+                  "خودت را با چند سؤال بسنج"))
+    if ctx["pending_tasks"]:
+        order.append(("tasks", f"{fa_num(ctx['pending_tasks'])} تسک باز امروز",
+                      "برنامهٔ امروزت را ببند"))
+    order.append(("parrot", "از طوطی دانا بپرس", "هرجا گیر کردی قدم‌به‌قدم کمکت می‌کند"))
+    order.append(("lab", "آزمایشگاه ریاضی", "مفهوم را با شکل و حرکت ببین"))
+    seen, out = set(), []
+    for kind, label, reason in order:
+        if kind in seen:
+            continue
+        seen.add(kind)
+        spec = BRIEFING_ACTIONS[kind]
+        out.append({"kind": kind, "page": spec["page"], "icon": spec["icon"],
+                    "label": label, "reason": reason})
+        if len(out) == 3:
+            break
+    return out
+
+
+def _validate_actions(raw, ctx: dict) -> list[dict]:
+    """اقدام مدل: kind از whitelist، برچسب تمیز، دقیقاً ۳ تا (کمبود از پیش‌فرض)."""
+    out, seen = [], set()
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, dict):
+            continue
+        kind = str(item.get("kind") or "").strip().lower()
+        if kind not in BRIEFING_ACTIONS or kind in seen:
+            continue
+        label = _norm_ws(item.get("label"))[:60] or BRIEFING_ACTIONS[kind]["label"]
+        reason = _norm_ws(item.get("reason"))[:90]
+        if fabricated_numbers([label, reason], ctx["allowed_numbers"]):
+            continue  # برچسب با عدد ساختگی دور ریخته می‌شود
+        seen.add(kind)
+        spec = BRIEFING_ACTIONS[kind]
+        out.append({"kind": kind, "page": spec["page"], "icon": spec["icon"],
+                    "label": label, "reason": reason})
+        if len(out) == 3:
+            break
+    for act in _default_actions(ctx):
+        if len(out) >= 3:
+            break
+        if act["kind"] not in seen:
+            seen.add(act["kind"])
+            out.append(act)
+    return out[:3]
+
+
+def _briefing_from_ai(data: dict, ctx: dict) -> dict | None:
+    """اعتبارسنجی کامل خروجی مدل؛ None یعنی رد (عدد ساختگی/خالی/انگلیسی)."""
+    if not isinstance(data, dict):
+        return None
+    fields = {k: _norm_ws(data.get(k)) for k in
+              ("greeting", "focus", "why", "micro_goal", "tip", "encouragement")}
+    if not all(fields.values()):
+        return None
+    try:
+        from backend.persian_guard import looks_english
+        if looks_english(" ".join(fields.values())):
+            return None
+    except Exception:
+        pass
+    if fabricated_numbers(fields, ctx["allowed_numbers"]):
+        return None
+    return {
+        "greeting": fields["greeting"][:140], "focus": fields["focus"][:80],
+        "why": fields["why"][:200], "micro_goal": fields["micro_goal"][:180],
+        "tip": fields["tip"][:200], "encouragement": fields["encouragement"][:200],
+        "actions": _validate_actions(data.get("actions"), ctx),
+    }
+
+
+def _generate_briefing_ai(ctx: dict, uid: int) -> tuple[dict | None, str]:
+    """بریفینگ همیشه AI وقتی کلید هست؛ (بریفینگ|None، علت فالبک).
+
+    دو تلاش: دومی با تذکر صریح اگر مدل عدد ساختگی/خروجی نامعتبر داد.
+    خطای شبکه/سهمیه در gemini_api خودش retry دارد؛ اینجا دوباره معطل نمی‌کنیم.
+    """
+    if not gemini_api.is_configured():
+        return None, "no_key"
+    from backend.persian_guard import enforce as enforce_persian
+    user_msg = _briefing_prompt(ctx, uid)
+    for attempt in range(2):
+        try:
+            data = gemini_api.generate_json(
+                [{"role": "system", "content": enforce_persian(_BRIEF_SYSTEM)},
+                 {"role": "user", "content": user_msg[:_MAX_MSG]}],
+                schema=_BRIEF_SCHEMA, feature="explain",
+                timeout=_SERVER_DEADLINE_SEC, retries=1, max_output_tokens=900,
+            )
+        except gemini_api.GeminiError as exc:
+            logger.info("briefing AI unavailable: %s", exc.kind)
+            return None, "no_key" if exc.kind == "not_configured" else "ai_unavailable"
+        except Exception:
+            logger.exception("briefing AI call failed")
+            return None, "ai_unavailable"
+        brief = _briefing_from_ai(data, ctx)
+        if brief:
+            return brief, ""
+        user_msg += ("\n\nتلاش قبلی رد شد: یا عددی خارج از دادهٔ واقعی آوردی یا فیلدی خالی بود. "
+                     "این بار فقط همان عددهای دادهٔ بالا را بیاور و همهٔ فیلدها را پر کن.")
+    return None, "ai_unavailable"
+
+
+def _briefing_fallback(ctx: dict, reason: str) -> dict:
+    """فالبک قطعی و *برچسب‌دار* — فقط وقتی کلید نیست یا AI در دسترس نیست."""
+    name = (ctx["name"].split(" ")[0] if ctx["name"] else "") or "دانش‌آموز"
+    weak = ctx["weak"][0] if ctx["weak"] else None
+    recent = ctx["recent_mistakes"][0]["topic"] if ctx["recent_mistakes"] else ""
+    focus = (weak or {}).get("title") or recent or "مسیر یادگیری"
+    if weak:
+        why = f"تسلطت در «{focus}» {fa_num(weak['mastery'])}٪ است و پایین‌تر از بقیهٔ مباحثت قرار دارد"
+    elif recent:
+        why = f"در «{focus}» اخیراً اشتباه داشتی و مرور سررسیدت {fa_num(ctx['due_reviews'])} مورد است"
     else:
-        focus = "مسیر یادگیری"
-        why = "برای اینکه با پشتکار ادامه بدهی و شواهد بیشتری برای گزارش‌هایت بسازی"
-    if gam["goal"] and gam["dailyXp"] < gam["goal"]:
-        left = max(0, gam["goal"] - gam["dailyXp"])
-        micro = f"فقط {fa_num(left)} XP دیگر تا کامل‌شدن هدف امروز — با دو تمرین کوتاه می‌رسدی"
-    else:
-        micro = "دو تمرین کوتاه از مبحث امروز بزن تا زنجیره‌ات زنده بماند"
+        why = "با تمرین منظم، دادهٔ واقعی بیشتری برای بریفینگ شخصی‌تر ساخته می‌شود"
+    left = ctx["plan"]["xp_left_to_goal"]
+    micro = (f"فقط {fa_num(left)} XP دیگر تا کامل‌شدن هدف امروز" if left
+             else "دو تمرین کوتاه از مبحث امروز بزن تا زنجیره‌ات زنده بماند")
+    strong = ctx["strong"][0]["title"] if ctx["strong"] else ""
+    encouragement = (f"در «{strong}» قوی هستی؛ همان اعتماد را امروز به «{focus}» بیاور."
+                     if strong else
+                     f"زنجیرهٔ {fa_num(ctx['streak'])} روزه‌ات نشان می‌دهد اهل ادامه‌دادنی؛ امروز هم یک قدم کوچک بردار."
+                     if ctx["streak"] else "هر قدم کوچک امروز، فردا را آسان‌تر می‌کند.")
     return {
         "greeting": f"سلام {name}! آمادهٔ یک روز پربار دیگری هستی؟",
-        "focus": focus,
-        "why": why,
-        "micro_goal": micro,
+        "focus": focus, "why": why, "micro_goal": micro,
         "tip": "قبل از حل، صورت مسئله را دو بار بلند بخوان — نیمی از خطاها همین‌جا حل می‌شود.",
-        "dueMistakes": mistakes["due"],
+        "encouragement": encouragement,
+        "actions": _default_actions(ctx),
+        "fallback_reason": reason,
+        "fallback_label": ("راهنمای داخلی — هوش مصنوعی هنوز روی سرور فعال نشده"
+                           if reason == "no_key" else
+                           "راهنمای داخلی — هوش مصنوعی موقتاً در دسترس نیست"),
     }
+
+
+def _briefing_fingerprint(ctx: dict) -> tuple:
+    return (ctx["xp"], ctx["due_reviews"], ctx["mistakes_total"],
+            ctx["pending_tasks"],
+            ctx["weak"][0]["title"] if ctx["weak"] else "")
+
+
+def _major_progress(old: tuple, ctx: dict) -> bool:
+    """پیشرفت بزرگ همان روز ⇒ بریفینگ کش‌شده کهنه است و تازه ساخته می‌شود."""
+    new = _briefing_fingerprint(ctx)
+    if old == new:
+        return False
+    if new[0] - old[0] >= _BRIEFING_MAJOR_XP:      # XP جهش کرده
+        return True
+    if new[1] != old[1] or new[3] != old[3]:        # مرور سررسید/تسک عوض شده
+        return True
+    if new[4] != old[4]:                            # مبحث ضعیف عوض شده
+        return True
+    # رسیدن به هدف روزانه هم نقطهٔ عطف است
+    return bool(ctx["daily_goal"] and ctx["daily_xp"] >= ctx["daily_goal"]
+                and old[0] < ctx["xp"])
 
 
 @ai_everywhere_bp.route("/api/ai/briefing", methods=["GET"])
@@ -369,61 +742,45 @@ def ai_briefing():
     today = datetime.now(TEHRAN_TZ).strftime("%Y-%m-%d")
     key = (int(uid), today)
     force_refresh = str(request.args.get("refresh") or "").strip() in ("1", "true", "yes")
+    ctx = _briefing_context(uid)
     hit = None if force_refresh else _BRIEFING_CACHE.get(key)
-    if hit and hit[0] > now:
-        return jsonify(hit[1])
+    if hit:
+        expires, out, fingerprint = hit
+        # بریفینگ AI تا پایان روز معتبر است مگر پیشرفت بزرگ؛ فالبک کوتاه‌عمر است
+        if expires > now and not _major_progress(fingerprint, ctx):
+            return jsonify(out)
 
-    gam = _gamification_brief(uid)
-    mistakes = _mistake_brief(uid)
-    skills = _skill_brief(uid)
-    pending_tasks = 0
-    try:
-        from backend.database import get_db
-        conn = get_db()
-        try:
-            row = conn.execute(
-                "SELECT COUNT(*) FROM personal_tasks WHERE user_id = %s AND status != 'done'",
-                (int(uid),),
-            ).fetchone()
-            pending_tasks = int((row[0] if not isinstance(row, dict) else list(row.values())[0]) or 0) if row else 0
-        finally:
-            conn.close()
-    except Exception:
-        pass
-
-    student = _student_line(uid)
-    data = _ai_json(
-        _BRIEF_SYSTEM,
-        f"دادهٔ واقعی دانش‌آموز:\n{student}\n\nبریفینگ امروز را JSON بده.",
-        ["greeting", "focus", "why", "micro_goal", "tip"],
-    )
-    if data:
-        brief = {
-            "greeting": _norm_ws(data["greeting"])[:140],
-            "focus": _norm_ws(data["focus"])[:80],
-            "why": _norm_ws(data["why"])[:200],
-            "micro_goal": _norm_ws(data["micro_goal"])[:180],
-            "tip": _norm_ws(data["tip"])[:200],
-        }
+    brief, fallback_reason = _generate_briefing_ai(ctx, uid)
+    if brief:
         mode = "ai"
     else:
-        brief = _briefing_fallback(uid)
+        brief = _briefing_fallback(ctx, fallback_reason)
         mode = "local"
+    weak = ctx["weak"][0] if ctx["weak"] else None
+    strong = ctx["strong"][0] if ctx["strong"] else None
     brief["stats"] = {
-        "xp": gam["xp"],
-        "streak": gam["streak"],
-        "dailyXp": gam["dailyXp"],
-        "dailyGoal": gam["goal"],
-        "dueMistakes": mistakes["due"],
-        "totalMistakes": mistakes["total"],
-        "weakTopic": skills[0]["title"] if skills else (mistakes["recent"][0]["topic"] if mistakes["recent"] else ""),
-        "weakMastery": skills[0]["mastery"] if skills else None,
-        "pendingTasks": pending_tasks,
+        "xp": ctx["xp"], "streak": ctx["streak"],
+        "dailyXp": ctx["daily_xp"], "dailyGoal": ctx["daily_goal"],
+        "dueMistakes": ctx["due_reviews"], "totalMistakes": ctx["mistakes_total"],
+        "resolvedMistakes": ctx["mistakes_resolved"],
+        "weakTopic": weak["title"] if weak else "",
+        "weakMastery": weak["mastery"] if weak else None,
+        "strongTopic": strong["title"] if strong else "",
+        "strongMastery": strong["mastery"] if strong else None,
+        "pendingTasks": ctx["pending_tasks"],
+        "quests": ctx["plan"]["quests"],
+        "grade": ctx["grade"],
     }
-    out = {"success": True, "mode": mode, "briefing": brief}
-    _BRIEFING_CACHE[key] = (now + _BRIEFING_TTL, out)
-    # پاک‌سازی کلیدهای کهنه (روز قبل)
-    for k in [k for k in _BRIEFING_CACHE if k[0] == uid and k[1] != today]:
+    brief["dueMistakes"] = ctx["due_reviews"]
+    out = {"success": True, "mode": mode, "date": today, "briefing": brief}
+    if mode == "ai":
+        end_of_day = datetime.now(TEHRAN_TZ).replace(
+            hour=23, minute=59, second=59).timestamp()
+        expires = max(now + _BRIEFING_TTL, end_of_day)
+    else:
+        expires = now + _BRIEFING_FALLBACK_TTL
+    _BRIEFING_CACHE[key] = (expires, out, _briefing_fingerprint(ctx))
+    for k in [k for k in _BRIEFING_CACHE if k[0] == int(uid) and k[1] != today]:
         _BRIEFING_CACHE.pop(k, None)
     return jsonify(out)
 

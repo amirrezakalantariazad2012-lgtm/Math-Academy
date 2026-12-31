@@ -1,92 +1,152 @@
-/* worksheet.css — کاربرگ چاپی (راند ۵، Stream D): پنل انتخاب + برگهٔ A4 */
+/* worksheet.css — کاربرگ چاپی: پنل انتخاب + برگهٔ A4 (راند ۴ پولیش)
+   شماره‌گذاری فقط دستی و یک‌بار است (بدون شمارهٔ خودکار <ol>)؛
+   ریاضی داخل <bdi dir="ltr"> ایزوله می‌شود تا bidi به‌هم نریزد. */
 
 .ws-overlay {
-  position: fixed; inset: 0; z-index: 4000;
-  background: rgba(15, 23, 42, .55);
+  position: fixed; inset: 0; z-index: 9850; /* QA راند ۴: بالای نوار پایین موبایل (9400) */
+  background: rgba(15, 21, 18, .52);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
   display: flex; align-items: flex-start; justify-content: center;
   overflow-y: auto; padding: 16px;
 }
 .ws-overlay[hidden] { display: none; }
 .ws-overlay-card {
   width: min(880px, 100%); margin: auto;
-  background: var(--card-bg, #fff); color: var(--ink, #1e293b);
-  border-radius: 20px; padding: 20px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .3);
+  background: var(--ds-surface, #fff); color: var(--ds-ink, #17211b);
+  border: 1px solid var(--ds-line, #e1e7dc);
+  border-radius: 24px; padding: clamp(18px, 3.5vw, 28px);
+  box-shadow: 0 24px 60px -20px rgba(15, 21, 18, .45);
+  font-family: var(--ds-font, 'Vazirmatn', Tahoma, sans-serif);
 }
-.ws-panel { font-family: inherit; }
-.ws-head { display: flex; align-items: center; justify-content: space-between; }
-.ws-head h2 { margin: 0; font-size: 1.25rem; }
+.ws-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ws-head h2 { margin: 0; font-size: 20px; font-weight: 900; line-height: 1.5; }
 .ws-close {
-  border: 0; background: transparent; font-size: 1.1rem; cursor: pointer;
-  color: inherit; padding: 6px 10px; border-radius: 10px;
+  display: grid; place-items: center; width: 44px; height: 44px; flex: 0 0 auto;
+  border: 1px solid var(--ds-line, #e1e7dc); border-radius: 12px;
+  background: var(--ds-surface, #fff); color: var(--ds-ink-2, #4c5a50);
+  cursor: pointer; padding: 0;
+  transition: background .15s ease, color .15s ease;
 }
-.ws-sub { opacity: .8; margin: 6px 0 14px; }
+.ws-close:hover { background: var(--ds-surface-2, #eef1ea); color: var(--ds-ink, #17211b); }
+.ws-close .ds-ico { width: 20px; height: 20px; }
+.ws-sub { color: var(--ds-ink-2, #4c5a50); margin: 6px 0 16px; font-size: 14px; line-height: 1.9; }
 .ws-topics {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 8px; max-height: 240px; overflow-y: auto; padding: 4px;
 }
 .ws-topic {
-  display: flex; gap: 8px; align-items: baseline; cursor: pointer;
-  border: 1px solid rgba(100, 116, 139, .35); border-radius: 12px;
-  padding: 8px 10px; font-size: .92rem;
+  display: flex; gap: 8px; align-items: center; cursor: pointer;
+  border: 1.5px solid var(--ds-line, #e1e7dc); border-radius: 14px;
+  padding: 10px 12px; font-size: 14px; font-weight: 600; min-height: 44px;
+  transition: border-color .15s ease, background .15s ease;
 }
-.ws-topic small { opacity: .65; }
+.ws-topic:hover { border-color: var(--ds-line-strong, #ccd6c6); }
+.ws-topic:has(input:checked) {
+  border-color: var(--ds-brand, #4e9b2f); background: var(--ds-brand-softer, #f2f8ec);
+}
+.ws-topic small { color: var(--ds-ink-3, #7a877d); font-weight: 600; }
+.ws-topic input { width: 18px; height: 18px; accent-color: var(--ds-brand, #4e9b2f); flex: 0 0 auto; }
 .ws-controls {
-  display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
-  margin: 14px 0;
+  display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center;
+  margin: 16px 0; font-weight: 700; font-size: 14px;
 }
-.ws-controls input[type="number"] { width: 72px; }
+.ws-controls input[type="number"] { width: 76px; }
 .ws-controls input, .ws-controls select {
-  font: inherit; padding: 6px 8px; border-radius: 10px;
-  border: 1px solid rgba(100, 116, 139, .45);
-  background: transparent; color: inherit;
+  font: inherit; padding: 9px 10px; border-radius: 12px; min-height: 44px;
+  border: 1.5px solid var(--ds-line-strong, #ccd6c6);
+  background: var(--ds-surface, #fff); color: inherit;
 }
-.ws-check { display: flex; gap: 6px; align-items: center; cursor: pointer; }
-.ws-error { color: #dc2626; font-weight: 700; }
+.ws-check { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; min-height: 44px; }
+.ws-check input { width: 18px; height: 18px; accent-color: var(--ds-brand, #4e9b2f); }
+.ws-error { color: var(--ds-red-deep, #b93434); font-weight: 800; }
 .ws-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .ws-btn {
-  font: inherit; font-weight: 700; cursor: pointer;
-  border-radius: 12px; padding: 10px 18px;
-  border: 1px solid rgba(100, 116, 139, .45);
-  background: transparent; color: inherit;
+  font: inherit; font-weight: 800; cursor: pointer; min-height: 48px;
+  border-radius: 14px; padding: 11px 22px;
+  border: 1.5px solid var(--ds-line-strong, #ccd6c6);
+  background: var(--ds-surface, #fff); color: inherit;
+  transition: transform .12s ease, filter .15s ease, background .15s ease;
 }
-.ws-btn--primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.ws-btn:hover:not(:disabled) { background: var(--ds-surface-2, #eef1ea); }
+.ws-btn:active:not(:disabled) { transform: translateY(2px); }
+.ws-btn--primary {
+  background: var(--ds-brand, #4e9b2f); border-color: var(--ds-brand, #4e9b2f);
+  color: #fff; box-shadow: 0 3px 0 var(--ds-brand-deep, #3c7a22);
+}
+.ws-btn--primary:hover:not(:disabled) { background: var(--ds-brand, #4e9b2f); filter: brightness(1.05); }
 .ws-btn:disabled { opacity: .45; cursor: not-allowed; }
-.ws-loading { opacity: .7; }
+.ws-loading { color: var(--ds-ink-3, #7a877d); }
 
-/* ── برگه (پیش‌نمایش روی صفحه و چاپ) ── */
-.ws-preview { margin-top: 18px; }
+/* ── برگه (پیش‌نمایش روی صفحه و چاپ) — همیشه روشن، مثل کاغذ ── */
+.ws-preview { margin-top: 20px; }
 .ws-sheet {
-  background: #fff; color: #111827; direction: rtl; text-align: right;
-  border: 1px solid #d1d5db; border-radius: 8px;
-  padding: 28px 32px; margin-bottom: 18px;
-  font-size: 15px; line-height: 1.9;
+  background: #fff; color: #17211b; direction: rtl; text-align: right;
+  border: 1px solid #d8ded2; border-radius: 14px;
+  padding: clamp(20px, 4vw, 36px); margin-bottom: 18px;
+  font-size: 15.5px; line-height: 2;
+  box-shadow: 0 10px 30px -18px rgba(23, 33, 27, .35);
 }
 .ws-sheet-head h1 {
-  font-size: 1.15rem; text-align: center; margin: 0 0 10px;
-  border-bottom: 2px solid #111827; padding-bottom: 10px;
+  font-size: 19px; font-weight: 900; text-align: center; margin: 0 0 12px;
+  border-bottom: 2.5px solid #17211b; padding-bottom: 12px; line-height: 1.7;
 }
 .ws-meta {
-  display: flex; flex-wrap: wrap; gap: 8px 28px;
-  justify-content: space-between; margin-bottom: 16px; font-size: .92rem;
+  display: flex; flex-wrap: wrap; gap: 6px 28px;
+  justify-content: space-between; margin-bottom: 20px;
+  font-size: 13.5px; font-weight: 600; color: #374151;
 }
-.ws-questions { margin: 0; padding-inline-start: 1.4em; }
-.ws-q { margin-bottom: 18px; break-inside: avoid; }
-.ws-q-text { font-weight: 600; }
+.ws-questions, .ws-key { list-style: none; margin: 0; padding: 0; }
+.ws-q {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 14px 0; border-bottom: 1px dashed #e1e7dc;
+  break-inside: avoid;
+}
+.ws-q:last-child { border-bottom: none; }
+.ws-q-num, .ws-key-num {
+  display: grid; place-items: center; flex: 0 0 auto;
+  width: 30px; height: 30px; margin-top: 3px; border-radius: 50%;
+  background: #e8f3df; color: #2f5c1a;
+  font-size: 14px; font-weight: 900; line-height: 1;
+}
+.ws-q-main, .ws-key-main { flex: 1; min-width: 0; }
+.ws-q-text { font-weight: 700; }
 .ws-opts {
-  list-style: none; margin: 6px 0 0; padding: 0;
-  display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px;
+  list-style: none; margin: 8px 0 0; padding: 0;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px;
 }
-.ws-opt-letter { font-weight: 700; }
-.ws-math { font-family: "Times New Roman", serif; unicode-bidi: embed; }
-.ws-key { margin: 0; padding-inline-start: 1.4em; }
-.ws-key > li { margin-bottom: 10px; break-inside: avoid; }
-.ws-key-expl { font-size: .9rem; color: #374151; }
+.ws-opts li { display: flex; gap: 7px; align-items: baseline; }
+.ws-opt-letter { font-weight: 900; color: #3c7a22; flex: 0 0 auto; }
+.ws-opt-text { min-width: 0; }
+.ws-math, .ws-katex {
+  direction: ltr; unicode-bidi: isolate;
+  font-family: 'Vazirmatn', Tahoma, sans-serif;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ws-sheet-foot {
+  margin-top: 18px; padding-top: 10px; text-align: center;
+  border-top: 1px solid #e1e7dc; font-size: 12.5px; font-weight: 700; color: #7a877d;
+}
+
+/* کلید پاسخ */
+.ws-key-row {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 12px 0; border-bottom: 1px dashed #e1e7dc;
+  break-inside: avoid;
+}
+.ws-key-row:last-child { border-bottom: none; }
+.ws-key-answer { margin: 0; font-weight: 800; }
+.ws-key-letter {
+  display: inline-block; padding: 1px 10px; margin-inline-end: 4px;
+  border-radius: 999px; background: #e8f3df; color: #2f5c1a;
+  font-size: 13px; font-weight: 900;
+}
+.ws-key-expl { font-size: 14px; color: #4c5a50; line-height: 2; margin-top: 2px; }
 #worksheet-print-root { display: none; }
 
 @media (max-width: 560px) {
   .ws-opts { grid-template-columns: 1fr; }
   .ws-sheet { padding: 18px 16px; }
+  .ws-overlay { padding: 10px; }
 }
 
 /* ── چاپ A4: فقط برگه، بدون رابط برنامه ── */
@@ -96,9 +156,14 @@
   body.ws-printing #worksheet-print-root { display: block !important; }
   #worksheet-print-root .ws-sheet {
     border: 0; border-radius: 0; padding: 0; margin: 0;
-    font-size: 13.5pt; line-height: 1.85;
+    box-shadow: none; font-size: 13pt; line-height: 1.9;
   }
   #worksheet-print-root .ws-sheet--key { break-before: page; }
   #worksheet-print-root .ws-q,
-  #worksheet-print-root .ws-key > li { break-inside: avoid; }
+  #worksheet-print-root .ws-key-row { break-inside: avoid; }
+  #worksheet-print-root .ws-q-num,
+  #worksheet-print-root .ws-key-num,
+  #worksheet-print-root .ws-key-letter {
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
 }

@@ -35,15 +35,15 @@
 <link rel="stylesheet" href="/assets/css/ultra.css?v=61">
 <link rel="stylesheet" href="/assets/css/ultra2.css?v=45">
 <link rel="stylesheet" href="/assets/css/mascot.css?v=57">
-<link rel="stylesheet" href="/assets/css/duo.css?v=92">
-<link rel="stylesheet" href="/assets/css/design.css?v=92">
+<link rel="stylesheet" href="/assets/css/duo.css?v=103">
+<link rel="stylesheet" href="/assets/css/design.css?v=103">
 <link rel="stylesheet" href="/assets/css/readability.css?v=61">
 <link rel="preload" href="/assets/fonts/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/Vazirmatn-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/css/perf.css?v=91">
-<link rel="stylesheet" href="/assets/css/fonts.css?v=92">
+<link rel="stylesheet" href="/assets/css/fonts.css?v=103">
 <link rel="stylesheet" href="/assets/css/notifications.css?v=87">
-<link rel="stylesheet" href="/assets/css/worksheet.css?v=91">
+<link rel="stylesheet" href="/assets/css/worksheet.css?v=103">
 </head>
 
 <body data-active-page="home">
@@ -53,7 +53,7 @@
     <!-- SIDEBAR -->
     <div class="sidebar">
         <div class="sidebar-scroll">
-            <div class="logo"><span class="logo-title"><img class="logo-icon logo-icon--img" src="/assets/img/logo.png?v=55" alt="نشان آموزشگاه ریاضی هوشمند" width="40" height="40" decoding="async"> آموزشگاه ریاضی</span><span class="logo-tag">یاد بگیر، تمرین کن، مسلط شو</span></div>
+            <div class="logo"><img class="logo-icon logo-icon--img" src="/assets/img/logo.png?v=55" alt="نشان آموزشگاه ریاضی هوشمند" width="44" height="44" decoding="async"><span class="logo-copy"><span class="logo-title">آموزشگاه ریاضی</span><span class="logo-tag">یاد بگیر، تمرین کن، مسلط شو</span></span></div>
 
             <!-- منوی گروه‌بندی‌شده: هر بخش با عنوان خودش؛ توضیح کوتاه زیر هر دکمه از menu_groups.js می‌آید -->
             <button class="menu-btn menu-btn--home active" data-page="home">صفحه اصلی</button>
@@ -63,6 +63,7 @@
                 <button class="menu-btn" data-page="learn">مسیر یادگیری</button>
                 <button class="menu-btn" data-page="review">مرور و دفتر اشتباه‌ها</button>
                 <button class="menu-btn" data-page="tasks">تکالیف معلم</button>
+                <button class="menu-btn" data-page="lms">مدرسهٔ آنلاین</button>
                 <button class="menu-btn" data-page="myplanner">برنامه و تسک‌های من</button>
             </div>
 
@@ -86,7 +87,7 @@
                 <div class="menu-group-title">بیشتر</div>
                 <button class="menu-btn" data-page="others">دانشمندان</button>
                 <button class="menu-btn" data-page="help">راهنما</button>
-                <button class="menu-btn" data-page="about">ℹ️ درباره ما</button>
+                <button class="menu-btn" data-page="about">درباره ما</button>
             </div>
 
             <!-- راند ۲۸: «سوابق» به پروفایل منتقل شد -->
@@ -120,8 +121,6 @@
 
             <div id="sidebar-leaderboard" class="sidebar-lb" aria-label="لیدربورد"></div>
 
-            <button type="button" class="menu-btn web-open-btn" id="open-web-btn" onclick="openAppInBrowser()" title="باز کردن همین برنامه در مرورگر">نسخه وب</button>
-
             <button class="menu-btn logout-btn" onclick="logout()">خروج</button>
         </div>
 
@@ -136,6 +135,7 @@
                 <button id="sidebar-toggle" class="icon-btn" onclick="toggleSidebar()" aria-label="باز و بسته کردن منو" aria-expanded="true">منو</button>
                 <button id="fullscreen-btn" class="icon-btn" onclick="toggleFullscreen()" aria-label="تمام‌صفحه">تمام صفحه</button>
             </div>
+            <span class="topbar-brand" aria-hidden="true"><img class="topbar-brand__img" src="/assets/img/logo.png?v=55" alt="" width="34" height="34" decoding="async"><span class="topbar-brand__title">آموزشگاه ریاضی</span></span>
             <div class="search" id="global-search-wrap">
                 <input id="global-search-input" type="search" dir="auto" autocomplete="off" spellcheck="false" placeholder="جستجو در همه بخش‌ها…" aria-label="جستجو در همه بخش‌ها" aria-controls="global-search-dropdown" aria-expanded="false" aria-autocomplete="list">
                 <div id="global-search-dropdown" class="global-search-dropdown" role="listbox" hidden></div>
@@ -164,15 +164,15 @@
             <section class="home-curriculum">
                 <h2 class="home-grade-title">ریاضی پایه هشتم</h2>
                 <div class="grid home-chapters-grid">
-                    <div class="card home-chapter-card" data-chapter="1"><span class="card-chapter">فصل ۱</span><span class="card-emoji">🧮</span><span class="card-title">عددهای صحیح و گویا</span></div>
-                    <div class="card home-chapter-card" data-chapter="2"><span class="card-chapter">فصل ۲</span><span class="card-emoji">🔢</span><span class="card-title">عددهای اول</span></div>
-                    <div class="card home-chapter-card" data-chapter="3"><span class="card-chapter">فصل ۳</span><span class="card-emoji">⬡</span><span class="card-title">چندضلعی‌ها</span></div>
-                    <div class="card home-chapter-card" data-chapter="4"><span class="card-chapter">فصل ۴</span><span class="card-emoji">➗</span><span class="card-title">جبر و معادله</span></div>
-                    <div class="card home-chapter-card" data-chapter="5"><span class="card-chapter">فصل ۵</span><span class="card-emoji">🧭</span><span class="card-title">بردار و مختصات</span></div>
-                    <div class="card home-chapter-card" data-chapter="6"><span class="card-chapter">فصل ۶</span><span class="card-emoji">🔺</span><span class="card-title">مثلث</span></div>
-                    <div class="card home-chapter-card" data-chapter="7"><span class="card-chapter">فصل ۷</span><span class="card-emoji">⚡</span><span class="card-title">توان و جذر</span></div>
-                    <div class="card home-chapter-card" data-chapter="8"><span class="card-chapter">فصل ۸</span><span class="card-emoji">📊</span><span class="card-title">آمار و احتمال</span></div>
-                    <div class="card home-chapter-card" data-chapter="9"><span class="card-chapter">فصل ۹</span><span class="card-emoji">🔵</span><span class="card-title">دایره</span></div>
+                    <div class="card home-chapter-card" data-chapter="1"><span class="card-chapter">فصل ۱</span><span class="card-emoji"><svg class="ds-ico home-chapter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/></svg></span><span class="card-title">عددهای صحیح و گویا</span></div>
+                    <div class="card home-chapter-card" data-chapter="2"><span class="card-chapter">فصل ۲</span><span class="card-emoji"><svg class="ds-ico home-chapter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3 7 21M17 3l-2 18M4 8h17M3 16h17"/></svg></span><span class="card-title">عددهای اول</span></div>
+                    <div class="card home-chapter-card" data-chapter="3"><span class="card-chapter">فصل ۳</span><span class="card-emoji"><svg class="ds-ico home-chapter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9Z"/><path d="M12 12l8-4.5M12 12v9M12 12 4 7.5"/></svg></span><span class="card-title">چندضلعی‌ها</span></div>
+                    <div class="card home-chapter-card" data-chapter="4"><span class="card-chapter">فصل ۴</span><span class="card-emoji"><svg class="ds-ico home-chapter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><circle cx="12" cy="6.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1.3" fill="currentColor" stroke="none"/></svg></span><span class="card-title">جبر و معادله</span></div>
+                    <div class="card home-chapter-card" data-chapter="5"><span class="card-chapter">فصل ۵</span><span class="card-emoji"><svg class="ds-ico home-chapter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg></span><span class="card-title">بردار و مختصات</span></div>
+                    <div class="card home-chapter-card" data-chapter="6"><span class="card-chapter">فصل ۶</span><span class="card-emoji"><svg class="ds-ico home-chapter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4 21 20H3Z"/><path d="M12 4v16"/></svg></span><span class="card-title">مثلث</span></div>
+                    <div class="card home-chapter-card" data-chapter="7"><span class="card-chapter">فصل ۷</span><span class="card-emoji"><svg class="ds-ico home-chapter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6Z"/></svg></span><span class="card-title">توان و جذر</span></div>
+                    <div class="card home-chapter-card" data-chapter="8"><span class="card-chapter">فصل ۸</span><span class="card-emoji"><svg class="ds-ico home-chapter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="card-title">آمار و احتمال</span></div>
+                    <div class="card home-chapter-card" data-chapter="9"><span class="card-chapter">فصل ۹</span><span class="card-emoji"><svg class="ds-ico home-chapter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg></span><span class="card-title">دایره</span></div>
                 </div>
             </section>
         </div>
@@ -191,20 +191,21 @@
 <script defer src="/assets/js/hud.js?v=68"></script>
 <!-- پیشنهادهای AI حالت معلم (هسته؛ باندل بخش‌ها تنبل لود می‌شوند: lazy_sections.js) -->
 <script defer src="/assets/js/teacher_ai.js"></script>
-<script defer src="/assets/js/ai_everywhere.js?v=62"></script>
-<script defer src="/assets/js/mascot.js?v=61"></script>
-<script defer src="/assets/js/duo-ui.js?v=92"></script>
+<script defer src="/assets/js/parrot_format.js?v=103"></script>
+<script defer src="/assets/js/ai_everywhere.js?v=103"></script>
+<script defer src="/assets/js/mascot.js?v=103"></script>
+<script defer src="/assets/js/duo-ui.js?v=93"></script>
 <script defer src="/assets/js/design.js?v=94"></script>
 <script defer src="/assets/js/activity.js"></script>
 <script defer src="/assets/js/clock.js?v=90"></script>
 <!-- لود تنبل باندل هر بخش؛ قبل از app.js تا navigateToPage بتواند منتظرش بماند -->
 <script defer src="/assets/js/lazy_sections.js?v=91"></script>
-<script defer src="/assets/js/app.js?v=92"></script>
+<script defer src="/assets/js/app.js?v=103"></script>
 <script defer src="/assets/js/device_info.js?v=90"></script>
 <script defer src="/assets/js/global_search.js?v=90"></script>
 <script defer src="/assets/js/leaderboard.js?v=88"></script>
 <script defer src="/assets/js/pomodoro.js?v=61"></script>
-<script defer src="/assets/js/live_gemini.js?v=57"></script>
+<script defer src="/assets/js/live_gemini.js?v=103"></script>
 <script defer src="/assets/js/onboarding.js?v=90"></script>
 
 <!-- راند ۴۵: مرکز اعلان‌ها — نقطهٔ اعلان، یادآور روزانه و ردیابی تمرین -->
@@ -217,26 +218,26 @@
 <!-- راند ۵۴: صیقل موبایل (لمس ریز، قلم ریز، اسلایدر) — باید آخرین استایل باشد -->
   <link rel="stylesheet" href="/assets/css/mobile_polish.css?v=91">
 <!-- راند ۵۵: نشان رسمی لوگو در سایدبار/اسپلش/لاگین/ثبت‌نام/درباره -->
-  <link rel="stylesheet" href="/assets/css/logo.css?v=85">
+  <link rel="stylesheet" href="/assets/css/logo.css?v=86">
 <!-- راند ۵۷: پنل گفت‌وگوی سفارشی (اعلان/تأیید/ورودی) به‌جای alert، prompt و confirm بومی -->
   <link rel="stylesheet" href="/assets/css/dialog.css?v=57">
   <link rel="stylesheet" href="/assets/css/polish.css?v=57">
 <!-- راند ۵۸: رفع باگ‌های ظاهری — باید آخرین استایل باشد -->
 <link rel="stylesheet" href="/assets/css/ui_fix.css?v=90">
 <!-- راند ۳: دیزاین‌سیستم — آخرین لایهٔ استایل -->
-<link rel="stylesheet" href="/assets/css/ds.css?v=102">
+<link rel="stylesheet" href="/assets/css/ds.css?v=103">
 <script defer src="/assets/js/ui_fix.js?v=58"></script>
-  <script defer src="/assets/js/worksheet.js?v=91"></script>
-  <script defer src="/assets/js/menu_groups.js?v=91"></script>
+  <script defer src="/assets/js/worksheet.js?v=103"></script>
+  <script defer src="/assets/js/menu_groups.js?v=103"></script>
 <!-- راند ۴۵: ناوبری موبایل — نوار پایین + کشوی سایدبار؛ المپیاد در گروه «سنجش» (sweep دیرتزریق) -->
-  <script defer src="/assets/js/mobile_nav.js?v=91"></script>
+  <script defer src="/assets/js/mobile_nav.js?v=103"></script>
 <!-- راند ۳ استریم B: طوطی زنده — TinyASR + Piper روی دستگاه (docs/voice.md) -->
-<link rel="stylesheet" href="/assets/css/voice.css?v=92">
-<script defer src="/assets/js/voice/config.js?v=92"></script>
-<script defer src="/assets/js/voice/intents.js?v=92"></script>
-<script defer src="/assets/js/voice/cache.js?v=92"></script>
-<script defer src="/assets/js/voice/tinyasr.js?v=92"></script>
-<script defer src="/assets/js/voice/tts.js?v=92"></script>
-<script defer src="/assets/js/voice/parrot.js?v=92"></script>
+<link rel="stylesheet" href="/assets/css/voice.css?v=103">
+<script defer src="/assets/js/voice/config.js?v=103"></script>
+<script defer src="/assets/js/voice/intents.js?v=103"></script>
+<script defer src="/assets/js/voice/cache.js?v=103"></script>
+<script defer src="/assets/js/voice/tinyasr.js?v=103"></script>
+<script defer src="/assets/js/voice/tts.js?v=103"></script>
+<script defer src="/assets/js/voice/parrot.js?v=103"></script>
   </body>
 </html>

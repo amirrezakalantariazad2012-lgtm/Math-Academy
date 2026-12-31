@@ -242,6 +242,9 @@
             home: 'خانه', learn: 'مسیر یادگیری', quiz: 'آزمون', proofs: 'اثبات‌ها',
             solver: 'حل هوشمند', history: 'سوابق', prediction: 'گزارش تسلط',
             challenges: 'چالش‌ها', game: 'چت بات', others: 'دانشمندان', help: 'راهنما', about: 'دربارهٔ ما',
+            lms: 'مدرسهٔ آنلاین', worksheet: 'کاربرگ چاپی', mathlab: 'آزمایشگاه ریاضی',
+            review: 'مرور و دفتر اشتباه‌ها', tasks: 'تکالیف معلم', myplanner: 'برنامه و تسک‌های من',
+            games: 'بازی‌ها', olympiad: 'المپیاد',
         };
         try { return map[document.body.dataset.activePage] || 'برنامه'; } catch (_) { return 'برنامه'; }
     }
@@ -353,6 +356,9 @@
     /* مارک‌داون برای پاسخ طوطی — راند ۱۴: موتور مشترک با چت‌بات
        (جدول/بولد/فهرست/کد) + KaTeX در renderTexIn */
     function fmtReply(text) {
+        if (window.ParrotFormat && typeof window.ParrotFormat.render === 'function') {
+            return window.ParrotFormat.render(text);
+        }
         if (window.MDRender && typeof window.MDRender.render === 'function') {
             return window.MDRender.render(text);
         }
@@ -426,7 +432,8 @@
         if (!host) return;
         const w = host.offsetWidth || 96, h = host.offsetHeight || 118;
         const maxX = Math.max(0, window.innerWidth - w);
-        const maxY = Math.max(0, window.innerHeight - h);
+        const reserve = window.innerWidth <= 720 ? 76 : 0; /* QA راند ۴: روی نوار پایین موبایل ننشیند */
+        const maxY = Math.max(0, window.innerHeight - h - reserve);
         x = Math.min(Math.max(4, x), Math.max(4, maxX - 4));
         y = Math.min(Math.max(4, y), Math.max(4, maxY - 4));
         setAbsPos(host, x, y);
@@ -633,6 +640,7 @@
                 <span>طوطی الان <b>صفحهٔ فعلی تو را می‌بیند</b> و می‌تواند بخش‌ها را برایت باز کند، تمرین بسازد و پاسخ را بلند بگوید.</span>
                 <button type="button" class="parrot-chat__livebar-btn" id="parrot-chat-eye" title="دیدن تصویر زندهٔ صفحه (اشتراک صفحه)">📷 تصویر</button>
                 <button type="button" class="parrot-chat__livebar-btn" id="parrot-chat-voice" title="پاسخ صوتی">🔊 صدا</button>
+                <button type="button" class="parrot-chat__livebar-btn" id="parrot-chat-talk" title="گفت‌وگوی صوتی با طوطی (تشخیص گفتار روی همین دستگاه؛ مدل از سرور آموزشگاه)">🎙️ گفت‌وگوی صوتی</button>
             </div>`;
         document.body.appendChild(chat);
 
@@ -657,12 +665,26 @@
             refreshLiveBar();
             setStatus(speakOn ? '🔊 پاسخ صوتی روشن' : '🔇 پاسخ صوتی خاموش');
         });
+        /* راند ۴: گفت‌وگوی صوتی داخل همین پنل است؛ دکمهٔ شناور جدا نداریم */
+        chat.querySelector('#parrot-chat-talk')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (window.ParrotLive) {
+                const open = window.ParrotLive.toggle();
+                e.currentTarget.classList.toggle('on', !!open);
+                schedulePlaceChat();
+            } else setStatus('بخش صدا هنوز بارگذاری نشده است.');
+        });
         chat.querySelector('#parrot-chat-mic')?.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (!window.LiveGemini || !getUser()) return;
+            if (!getUser()) return;
             const mic = chat.querySelector('#parrot-chat-mic');
             const inp = chat.querySelector('#parrot-chat-input');
-            window.LiveGemini.startListening({
+            /* شنیدن روی دستگاه با TinyASR (مدل از سرور خودمان)؛ صدا آپلود نمی‌شود */
+            const listen = (window.ParrotLive && window.ParrotLive.listenOnce)
+                ? window.ParrotLive.listenOnce.bind(window.ParrotLive)
+                : (window.LiveGemini && window.LiveGemini.startListening.bind(window.LiveGemini));
+            if (!listen) { setStatus('بخش صدا هنوز بارگذاری نشده است.'); return; }
+            listen({
                 onState: (on) => mic?.classList.toggle('parrot-chat__mic--rec', on),
                 onStatus: (t) => setStatus(t),
                 onText: (t) => { if (inp) inp.value = t; sendChat(); },
@@ -689,11 +711,12 @@
 
     function greeting() {
         const gt = gradeTitle();
-        const loc = describeUserLocation();
-        /* راند ۱۱: چیپ موقعیت همیشه نمایش داده می‌شود تا کاربر ببیند دستیار
-           می‌داند او کجاست — داخل هر بخشی از برنامه */
-        const locLine = loc ? '<br><span class="parrot-msg__loc">📍 ' + esc(loc) + '</span>' : '';
-        return `سلام! من <b>طوطیِ دانا</b> هستم 🦜 هر سؤال ریاضی${gt ? ` پایهٔ <b>${esc(gt)}</b>` : ''} داری ازم بپرس — قدم‌به‌قدم باهم حلش می‌کنیم!${locLine}<br><span class="parrot-msg__loc">به صفحهٔ فعلی و همهٔ بخش‌های برنامه دسترسی دارم؛ با دکمهٔ 👁️ «طوطی زنده» صفحه را می‌بینم و با 🎤 می‌توانی با صدا حرف بزنی.</span>`;
+        /* QA راند ۴: سلام فقط کوتاه و دوستانه است. متنِ صفحه و زمینهٔ داخلی
+           (describeUserLocation) هرگز به کاربر نمایش داده نمی‌شود؛ فقط نام
+           بخش فعلی در یک خط کوتاه می‌آید. زمینه هنگام ارسال پیام، داخلی می‌ماند. */
+        const locLine = '<br><span class="parrot-msg__loc">📍 می‌بینم الان توی بخش «'
+            + esc(pageLabel()) + '» هستی.</span>';
+        return `سلام! من <b>طوطیِ دانا</b> هستم 🦜 هر سؤال ریاضی${gt ? ` پایهٔ <b>${esc(gt)}</b>` : ''} داری ازم بپرس — قدم‌به‌قدم باهم حلش می‌کنیم!${locLine}`;
     }
 
     function suggestionChips() {
@@ -925,6 +948,20 @@
                 const reply = (d.assistant_message && d.assistant_message.content) || 'پاسخی دریافت نشد.';
                 chatMsgs.push({ role: 'assistant', content: reply });
                 pushMsg('assistant', fmtReply(reply));
+                if (window.ParrotFormat && window.ParrotFormat.chipsHtml) {
+                    const chips = ['از این درس یک سؤال بده', 'این درس رو خلاصه کن', 'کدام قسمتش مهم‌تره؟', 'تمرین عملی از همین درس بده'];
+                    const holder = document.createElement('div');
+                    holder.innerHTML = window.ParrotFormat.chipsHtml(chips);
+                    const msgsEl = chat && chat.querySelector('.parrot-chat__msgs');
+                    if (msgsEl && holder.firstElementChild) {
+                        msgsEl.appendChild(holder.firstElementChild);
+                        window.ParrotFormat.bindChips(msgsEl, (chip) => {
+                            const inp = chat.querySelector('#parrot-chat-input');
+                            if (inp) { inp.value = chip; sendChat(); }
+                        });
+                        msgsEl.scrollTop = msgsEl.scrollHeight;
+                    }
+                }
                 if (typeof window.runAppAiTags === 'function') {
                     try { window.runAppAiTags(reply); } catch (_) {}
                 }

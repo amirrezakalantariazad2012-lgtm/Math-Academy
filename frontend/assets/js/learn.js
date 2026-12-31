@@ -17,6 +17,45 @@
         return String(t == null ? '' : t)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
+    /* راند ۴: ایموجی محتوای سرور (آیکون فصل/درس) به SVG یکدست نگاشت می‌شود */
+    const EMOJI_ICON = {
+        '📗': 'book', '📘': 'book', '📖': 'book', '📚': 'book', '📙': 'book',
+        '🔬': 'flask', '🧪': 'flask', '🧮': 'calculator', '🔢': 'calculator',
+        '📐': 'ruler', '📏': 'ruler', '🧭': 'route', '🗺️': 'route',
+        '⚡': 'zap', '📊': 'chart', '📈': 'chart', '🎯': 'target',
+        '🏆': 'trophy', '🏅': 'medal', '🥇': 'medal', '⭐': 'star', '🌟': 'star',
+        '🧩': 'sparkles', '💎': 'gem', '🔑': 'lock', '🔒': 'lock',
+        '🎮': 'gamepad', '🧠': 'sparkles', '⚖️': 'ruler', '📦': 'book',
+        '🔵': 'target', '🧺': 'clipboard', '🥶': 'zap', '🚀': 'route',
+        '🏁': 'trophy', '✏️': 'pencil', '📝': 'pencil', '💪': 'zap', '🔁': 'refresh',
+    };
+    function emojiIcon(emoji, fallback) {
+        const name = EMOJI_ICON[String(emoji || '').trim()] || fallback || 'book';
+        return (typeof window.DSIcon === 'function') ? window.DSIcon(name) : '';
+    }
+    function starsHtml(n) {
+        return [1, 2, 3].map(i =>
+            `<span class="duo-node__star${i <= (n || 0) ? ' is-on' : ''}">${
+                (typeof window.DSIcon === 'function') ? window.DSIcon('star') : '★'}</span>`).join('');
+    }
+    /* اسکلت هم‌چیدمان با حالت نهایی (سرمسیر + بنر فصل + ستون نودها) —
+       از اولین فریم تمام‌عرض است و با رسیدن داده جابه‌جا نمی‌شود. */
+    function skeletonHtml() {
+        const node = (off) => `
+            <div class="duo-skel-node" style="transform:translateX(${off}px)" aria-hidden="true">
+                <span class="duo-skel duo-skel--orb"></span>
+                <span class="duo-skel duo-skel--cap"></span>
+            </div>`;
+        return `
+            <div class="duo-skel-wrap" role="status" aria-label="در حال بارگذاری مسیر">
+                <div class="duo-skel duo-skel--head" aria-hidden="true"></div>
+                <div class="duo-skel duo-skel--banner" aria-hidden="true"></div>
+                <div class="duo-skel-path">${node(0)}${node(-58)}${node(0)}${node(58)}</div>
+                <div class="duo-skel duo-skel--banner" aria-hidden="true"></div>
+                <div class="duo-skel duo-skel--banner" aria-hidden="true"></div>
+            </div>`;
+    }
+
     function getUserId() {
         /* راند ۴۰: فقط نشست واقعی کاربر معتبر است — localStorage.user_id شبح‌وار
            (که هیچ کدی دیگر نمی‌نوشت) می‌توانست مسیر کاربر اشتباه را بار کند */
@@ -210,37 +249,37 @@
                     <span class="learn-stat learn-stat--streak" title="زنجیرهٔ روزانه"><span class="ico">${ico('flame')}</span><span id="ls-streak">۰</span></span>
                     <span class="learn-stat learn-stat--xp" id="ls-level" title="سطح و امتیاز"><span class="ico">${ico('star')}</span><span id="ls-xp">—</span></span>
                     <span class="learn-stat learn-stat--gems" title="جواهر"><span class="ico">${ico('gem')}</span><span id="ls-gems">۰</span></span>
-                    <span class="learn-stat"><span class="ico">🎯</span><span id="ls-goal">—</span></span>
+                    <span class="learn-stat learn-stat--goal"><span class="ico">${ico('target')}</span><span id="ls-goal">—</span></span>
                 </div>
                 <div class="learn-tabs" id="learn-tabs">
                     <button type="button" class="learn-tab learn-tab--path active" data-tab="path">مسیر یادگیری</button>
                     <button type="button" class="learn-tab learn-tab--sampad" data-tab="sampad">سمپاد${isSampad() ? '' : ' <span class="learn-tab__lock"></span>'}</button>
                     <button type="button" class="learn-tab learn-tab--book" data-tab="textbook">کتاب درسی</button>
                 </div>
-                <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-                    <span class="learn-grade-badge" id="learn-grade-badge" style="display:none"></span>
+                <div class="learn-grade-row">
+                    <span class="learn-grade-badge" id="learn-grade-badge" style="visibility:hidden"></span>
                 </div>
                 <div class="duo-goalrow">
                     <button type="button" class="duo-goal" id="learn-goal-btn" title="هدف روزانه را تغییر بده">
-                        <span class="duo-goal__icon">🎯</span>
+                        <span class="duo-goal__icon duo-goal__icon--target">${ico('target')}</span>
                         <span class="duo-goal__meta"><span>هدف روزانه</span><span class="duo-goal__val" id="ls-goalval">—</span></span>
                     </button>
                     <button type="button" class="duo-goal" id="learn-freeze-btn" title="فریز استریک چیست؟ اگر یک روز تمرین نکنید، به‌صورت خودکار یک فریز مصرف می‌شود تا زنجیرهٔ روزانهٔ شما صفر نشود. با جواهر می‌توانید فریز استریک بخرید و ذخیره کنید.">
-                        <span class="duo-goal__icon">❄️</span>
+                        <span class="duo-goal__icon duo-goal__icon--freeze">${ico('gem')}</span>
                         <span class="duo-goal__meta"><span>فریز استریک <small style="opacity:.7;font-weight:600">(محافظ ۱ روزه)</small></span><span class="duo-goal__val" id="ls-freezes">—</span></span>
                     </button>
                     <button type="button" class="duo-goal" id="learn-review-btn" title="جلسهٔ مرور شخصی‌سازی‌شده: اشتباه‌های قدیمی + مهارت‌های ضعیف + مباحث کهنه">
-                        <span class="duo-goal__icon">🔁</span>
+                        <span class="duo-goal__icon duo-goal__icon--review">${ico('refresh')}</span>
                         <span class="duo-goal__meta"><span>مرور هوشمند</span><span class="duo-goal__val" id="ls-review">—</span></span>
                     </button>
                 </div>
                 <div id="learn-quests"></div>
                 <div id="learn-diagnosis"></div>
-                <div id="learn-path">${uid || !guest ? '<div style="text-align:center;padding:40px;color:var(--duo-text-dim)">⏳ در حال بارگذاری مسیر…</div>' : `
-                    <div style="text-align:center;padding:50px 20px;color:var(--duo-text-dim)">
-                        <div style="font-size:46px">🚀</div>
-                        <p style="margin-top:10px;font-weight:800">برای ذخیره‌ی پیشرفت، وارد حساب کاربری شو.</p>
-                        <p style="font-size:13px;margin-top:6px">می‌توانی مسیر را به‌صورت مهمان ببینی ولی پیشرفتت ذخیره نمی‌شود.</p>
+                <div id="learn-path">${uid || !guest ? skeletonHtml() : `
+                    <div class="learn-guest">
+                        <span class="learn-guest__icon">${ico('route')}</span>
+                        <p class="learn-guest__title">برای ذخیرهٔ پیشرفت، وارد حساب کاربری شو.</p>
+                        <p class="learn-guest__sub">می‌توانی مسیر را به‌صورت مهمان ببینی ولی پیشرفتت ذخیره نمی‌شود.</p>
                     </div>`}
                 </div>
             </div>`;
@@ -289,10 +328,10 @@
         const names = { '7': 'پایه هفتم', '8': 'پایه هشتم', '9': 'پایه نهم' };
         const g = data && data.grade;
         if (g && names[g]) {
-            el.style.display = 'inline-flex';
-            el.innerHTML = `<span class="badge-dot">🎓</span><span>${esc(names[g])} — پنل مخصوص پایهٔ خودت</span>`;
+            el.style.visibility = 'visible';
+            el.innerHTML = `${ico('book', 'ds-ico--sm')}<span>${esc(names[g])} — پنل مخصوص پایهٔ خودت</span>`;
         } else {
-            el.style.display = 'none';
+            el.style.visibility = 'hidden';
         }
         /* راند ۴۳: ضد race تغییر پایه — پاسخِ قدیمیِ پایهٔ قبل دیگر grade را
            بازنویسی نمی‌کند و به سرور هم پس‌نمی‌فرستد (پایهٔ درخواست‌شده مبناست) */
@@ -309,6 +348,7 @@
         const host = document.getElementById('learn-path');
         if (!host) return;
         const reqGrade = currentGrade;  /* راند ۴۳: نسل درخواست */
+        if (!host.querySelector('.duo-unit, .tb-bookhead')) host.innerHTML = skeletonHtml();
         try {
             const url = uid ? `/api/textbook?user_id=${uid}&grade=${currentGrade}` : `/api/textbook?grade=${currentGrade}`;
             const [data, cat] = await Promise.all([
@@ -323,7 +363,7 @@
             renderTex(host);
         } catch (e) {
             if (reqGrade === currentGrade)
-                host.innerHTML = `<div style="text-align:center;padding:30px;color:var(--duo-red)">⚠️ ${esc(faErr(e))}</div>`;
+                host.innerHTML = `<div class="learn-error" role="alert">${esc(faErr(e))}</div>`;
         }
     }
 
@@ -341,13 +381,7 @@
             const url = uid ? `/api/learn/curriculum?user_id=${uid}&grade=${currentGrade}` : `/api/learn/curriculum?grade=${currentGrade}`;
         /* راند ۵۷: تا رسیدن داده، جای مسیر با اسکلت‌بندی هم‌اندازه پر می‌شود تا صفحه
            اول کوتاه نباشد و بعد نپرد (فقط وقتی چیزی برای نشان‌دادن نیست). */
-        if (!host.querySelector('.duo-pathhead')) {
-            host.innerHTML = `
-                <div class="duo-skel duo-skel--head" aria-hidden="true"></div>
-                <div class="duo-skel duo-skel--unit" aria-hidden="true"></div>
-                <div class="duo-skel duo-skel--unit" aria-hidden="true"></div>
-                <div class="duo-skel duo-skel--unit" aria-hidden="true"></div>`;
-        }
+        if (!host.querySelector('.duo-pathhead, .duo-skel-wrap')) host.innerHTML = skeletonHtml();
             const promise = api(url);
             _pathInflight = { key, promise };
             const data = await promise;
@@ -370,7 +404,7 @@
         } catch (e) {
             _pathInflight = null;
             if (reqGrade === currentGrade)
-                host.innerHTML = `<div style="text-align:center;padding:30px;color:var(--duo-red)">⚠️ ${esc(faErr(e))}</div>`;
+                host.innerHTML = `<div class="learn-error" role="alert">${esc(faErr(e))}</div>`;
         }
     }
 
@@ -432,14 +466,14 @@
             if (!quests.length) { host.innerHTML = ''; return; }
             host.innerHTML = `
                 <div class="duo-quests">
-                    <div class="duo-quests__title">🎯 مأموریت‌های امروز</div>
+                    <div class="duo-quests__title">${ico('target')} مأموریت‌های امروز</div>
                     ${quests.map(q => `
                         <div class="duo-quest" data-quest="${esc(q.id)}">
-                            <span class="duo-quest__icon">${q.icon}</span>
+                            <span class="duo-quest__icon">${emojiIcon(q.icon, 'target')}</span>
                             <div class="duo-quest__body">
                                 <div class="duo-quest__name">${esc(q.title)}</div>
                                 <div class="duo-quest__bar"><div style="width:${Math.min(100, Math.round(q.progress / q.target * 100))}%"></div></div>
-                                <div class="duo-quest__meta">${fa(q.progress)} از ${fa(q.target)} · جایزه: ${fa(q.gems)} 💎</div>
+                                <div class="duo-quest__meta">${fa(q.progress)} از ${fa(q.target)} · جایزه: ${fa(q.gems)} جواهر</div>
                             </div>
                             ${q.claimed ? '<span class="duo-quest__claimed">✓ گرفتی</span>'
                                 : q.done ? '<button type="button" class="duo-quest__claim" data-claim="' + esc(q.id) + '">دریافت!</button>' : ''}
@@ -476,13 +510,13 @@
             if (!report || !report.issues || !report.issues.length) { host.innerHTML = ''; return; }
             host.innerHTML = `
                 <div class="duo-diagnosis">
-                    <div class="duo-diagnosis__title">🩺 آخرین تحلیل خطاهای تو</div>
+                    <div class="duo-diagnosis__title">${ico('chart')} آخرین تحلیل خطاهای تو</div>
                     <div style="font-size:13px;color:var(--duo-text-dim);margin-bottom:4px">${esc(report.summary || '')}</div>
                     ${report.issues.slice(0, 3).map(it => `
                         <div class="duo-diagnosis__item">
                             <b>${it.count} × ${esc(it.title)}</b>
-                            <div class="duo-diagnosis__advice">💡 ${esc(it.advice || it.hint || '')}</div>
-                            ${it.remedyLesson ? `<button type="button" class="duo-diagnosis__remedy" data-remedy="${esc(it.remedyLesson)}">📖 درس جبرانی: شروع کن</button>` : ''}
+                            <div class="duo-diagnosis__advice">${esc(it.advice || it.hint || '')}</div>
+                            ${it.remedyLesson ? `<button type="button" class="duo-diagnosis__remedy" data-remedy="${esc(it.remedyLesson)}">درس جبرانی: شروع کن</button>` : ''}
                         </div>`).join('')}
                 </div>`;
             host.querySelectorAll('[data-remedy]').forEach(btn => {
@@ -502,7 +536,7 @@
         const pop = document.createElement('div');
         pop.id = 'learn-goal-pop';
         pop.className = 'duo-goalpop';
-        pop.innerHTML = `<div class="duo-goalpop__title">🎯 هدف روزانه‌ات را انتخاب کن</div>
+        pop.innerHTML = `<div class="duo-goalpop__title">هدف روزانه‌ات را انتخاب کن</div>
             <div class="duo-goalpop__opts">${options.map(v => `<button type="button" class="duo-goalopt" data-goal="${v}">${fa(v)} XP</button>`).join('')}</div>`;
         (btn && btn.parentNode ? btn.parentNode : panelEl).appendChild(pop);
         pop.querySelectorAll('[data-goal]').forEach(b => b.addEventListener('click', async () => {
@@ -567,7 +601,7 @@
             const pct = Math.round((u.doneCount || 0) / Math.max(1, u.lessonCount || 1) * 100);
             const chNo = opts.chapterBadges ? chapterNoOf(u.title) : '';
             const bookTag = (opts.chapterBadges && u.bookRef && u.bookRef.chapter)
-                ? `<span class="duo-unit-banner__booktag" title="هم‌تراز با ${esc(u.bookRef.chapter)} کتاب سمپاد">📖 ${esc(u.bookRef.chapter)}${u.bookRef.pages ? ' · ص ' + esc(u.bookRef.pages) : ''}</span>`
+                ? `<span class="duo-unit-banner__booktag" title="هم‌تراز با ${esc(u.bookRef.chapter)} کتاب سمپاد">${ico('book', 'ds-ico--sm')} ${esc(u.bookRef.chapter)}${u.bookRef.pages ? ' · ص ' + esc(u.bookRef.pages) : ''}</span>`
                 : '';
             const numBadge = opts.chapterBadges
                 ? (chNo ? `<span class="duo-unit-banner__num">${esc(chNo)}</span>` : '')
@@ -577,15 +611,16 @@
                 <div class="duo-unit-banner duo-unit__toggle ${doneUnit ? 'duo-unit-banner--done' : ''}" data-toggle-unit="${esc(u.id)}"
                      role="button" tabindex="0" aria-expanded="${collapsed ? 'false' : 'true'}"
                      aria-label="${esc(u.title)} — ${fa(u.doneCount || 0)} از ${fa(u.lessonCount || 0)} درس کامل شده">
-                    <span class="duo-unit-banner__medal"><span class="duo-unit-banner__emoji">${u.icon || '📗'}</span></span>
+                    <span class="duo-unit-banner__medal" aria-hidden="true">${emojiIcon(u.icon, 'book')}</span>
                     <div class="duo-unit-banner__titles">
-                        <div class="duo-unit-banner__title">${esc(u.title)}${u.isStart ? '<span class="duo-unit-banner__start">🎯 نقطهٔ شروع تو</span>' : ''}<span class="duo-unit-banner__chev">◀</span></div>
+                        <div class="duo-unit-banner__title">${esc(u.title)}${u.isStart ? '<span class="duo-unit-banner__start">نقطهٔ شروع تو</span>' : ''}</div>
                         <div class="duo-unit-banner__sub">${esc(u.subtitle || '')}</div>
                         ${bookTag}
                     </div>
                     ${numBadge}
-                    <span class="duo-unit-banner__count">${fa(u.doneCount || 0)} از ${fa(u.lessonCount || 0)}</span>
+                    <span class="duo-unit-banner__count">${fa(u.doneCount || 0)} از ${fa(u.lessonCount || 0)} درس</span>
                     <span class="duo-unit-banner__ring">${ringSvg(pct, 42, 5)}</span>
+                    <span class="duo-unit-banner__chev" aria-hidden="true"><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
                     <span class="duo-unit-banner__progress"><i style="width:${pct}%"></i></span>
                 </div>
                 <div class="duo-path">
@@ -639,16 +674,16 @@
 
         host.innerHTML = `
             <div class="duo-pathhead">
-                <span class="duo-pathhead__rocket">🚀</span>
+                <span class="duo-pathhead__rocket" aria-hidden="true">${ico('route')}</span>
                 <div class="duo-pathhead__copy">
                     <b>مسیر یادگیری ${esc(data.gradeTitle || '')}</b>
-                    <small>${fa(units.length)} فصل کتاب درسی · ${fa(doneAll)} درس کامل شد — ${fa(totalAll - doneAll)} درس تا فتح قله! ⛰️</small>
+                    <small>${fa(units.length)} فصل کتاب درسی · ${fa(doneAll)} درس کامل شد — ${fa(totalAll - doneAll)} درس تا فتح قله!</small>
                 </div>
                 <span class="duo-pathhead__ring">${ringSvg(pctAll, 52, 6)}</span>
             </div>
             ${placementCardHtml(units)}
             ${_unitsHtml(units, activeId, { chapterBadges: false })}
-            ${extras.length ? `<div class="duo-extras-head">🎮 تمرین و بازی‌های تکمیلی</div>${_unitsHtml(extras, pathExpandedId, { chapterBadges: false })}` : ''}`;
+            ${extras.length ? `<div class="duo-extras-head">تمرین و بازی‌های تکمیلی</div>${_unitsHtml(extras, pathExpandedId, { chapterBadges: false })}` : ''}`;
 
         _wireUnits(
             host,
@@ -669,7 +704,7 @@
         if (!p || !p.done) {
             return `
                 <div class="r36-placement r36-placement--cta" id="r36-placement-card">
-                    <span class="r36-placement__icon">🎯</span>
+                    <span class="r36-placement__icon" aria-hidden="true">${ico('target')}</span>
                     <div class="r36-placement__body">
                         <b>بدون تعیین سطح، کورکورانه شروع نکن!</b>
                         <small>با یک آزمون کوتاه (~${fa(12)} سؤال از کل پایه)، سطح واقعی‌ات، نقاط قوت و ضعف و بهترین نقطهٔ شروع پیدا می‌شود.</small>
@@ -687,7 +722,7 @@
                         ${p.recommendedStartUnitTitle ? ` · شروع پیشنهادی: «${esc(p.recommendedStartUnitTitle)}»` : ''}</small>
                 </div>
                 <div class="r36-placement__actions">
-                    <button type="button" class="r36-placement__btn" id="r36-placement-again" title="تعیین سطح مجدد">🔄 دوباره</button>
+                    <button type="button" class="r36-placement__btn" id="r36-placement-again" title="تعیین سطح مجدد">دوباره</button>
                 </div>
             </div>`;
     }
@@ -756,7 +791,7 @@
             renderSampadGate(host, uid ? undefined : 'برای دیدن بخش سمپاد ابتدا وارد حساب شو.');
             return;
         }
-        host.innerHTML = '<div style="text-align:center;padding:40px;color:var(--duo-text-dim)">⏳ در حال بارگذاری بخش سمپاد…</div>';
+        host.innerHTML = skeletonHtml();
         try {
             const url = `/api/learn/sampad?user_id=${uid}&grade=${currentGrade}`;
             const data = await api(url);
@@ -773,14 +808,14 @@
         const guest = (typeof isGuestUser === 'function') && isGuestUser();
         host.innerHTML = `
             <div class="smp-gate">
-                <div class="smp-gate__medal">🏅</div>
-                <div class="smp-gate__lock">🔒</div>
+                <div class="smp-gate__medal" aria-hidden="true">${ico('medal')}</div>
+                <div class="smp-gate__lock" aria-hidden="true">${ico('lock', 'ds-ico--sm')}</div>
                 <b>بخش ویژهٔ سمپاد</b>
                 <p>${esc(msg || 'این بخش فقط برای دانش‌آموزان سمپاد (تیزهوشان) باز می‌شود.')}</p>
                 <p class="smp-gate__hint">درسنامهٔ فصل‌به‌فصل کتاب «ریاضیات — محتوای تکمیلی ویژهٔ مدارس استعدادهای درخشان» با تمرین‌های تعاملی، آزمون فصل‌ها و مسیر مخصوص — دقیقاً هم‌تراز با کتاب پایهٔ خودت.</p>
                 ${guest
                     ? '<p class="smp-gate__hint">برای دسترسی، ابتدا وارد حساب کاربری شو.</p>'
-                    : '<button type="button" class="smp-gate__cta" id="smp-gate-profile">🎓 فعال‌سازی نشان سمپاد از پروفایل ←</button>'}
+                    : '<button type="button" class="smp-gate__cta" id="smp-gate-profile">فعال‌سازی نشان سمپاد از پروفایل</button>'}
             </div>`;
         const cta = host.querySelector('#smp-gate-profile');
         if (cta) cta.addEventListener('click', () => {
@@ -805,20 +840,20 @@
 
         host.innerHTML = `
             <div class="smp-hero">
-                <div class="smp-hero__medal">🏅</div>
+                <div class="smp-hero__medal" aria-hidden="true">${ico('medal')}</div>
                 <div class="smp-hero__copy">
                     <b>سمپاد — درسنامهٔ فصل‌به‌فصل</b>
-                    <small>📖 ریاضیات · محتوای تکمیلی ویژهٔ مدارس استعدادهای درخشان — دقیقاً هم‌تراز با فصل‌های کتابِ پایهٔ ${esc(String(data.grade || currentGrade) === '7' ? 'هفتم' : String(data.grade || currentGrade) === '9' ? 'نهم' : 'هشتم')}</small>
+                    <small>ریاضیات · محتوای تکمیلی ویژهٔ مدارس استعدادهای درخشان — دقیقاً هم‌تراز با فصل‌های کتابِ پایهٔ ${esc(String(data.grade || currentGrade) === '7' ? 'هفتم' : String(data.grade || currentGrade) === '9' ? 'نهم' : 'هشتم')}</small>
                     <div class="smp-hero__chips">
-                        <span class="smp-chip">📚 ${fa(units.length)} فصل</span>
-                        <span class="smp-chip">🧩 ${fa(totalAll)} درس</span>
-                        <span class="smp-chip">🏆 ${fa(chaptersDone)} آزمون قبول</span>
+                        <span class="smp-chip">${fa(units.length)} فصل</span>
+                        <span class="smp-chip">${fa(totalAll)} درس</span>
+                        <span class="smp-chip">${fa(chaptersDone)} آزمون قبول</span>
                     </div>
                 </div>
                 <span class="smp-hero__ring">${ringSvg(pctAll, 64, 7)}</span>
             </div>
             ${_unitsHtml(units, activeId, { chapterBadges: true })}
-            ${extras.length ? `<div class="duo-extras-head">🎮 تمرین و بازی‌های تکمیلی</div>${_unitsHtml(extras, pathExpandedId, { chapterBadges: false })}` : ''}`;
+            ${extras.length ? `<div class="duo-extras-head">تمرین و بازی‌های تکمیلی</div>${_unitsHtml(extras, pathExpandedId, { chapterBadges: false })}` : ''}`;
 
         _wireUnits(
             host,
@@ -836,8 +871,8 @@
         const done = l.state === 'done';
         const active = l.state === 'active';
         const cls = ['duo-node', locked ? 'duo-node--locked' : '', done ? 'duo-node--done' : '', active ? 'duo-node--active' : ''].join(' ');
-        const icon = locked ? '🔒' : done ? '✓' : (unit.icon || '⭐');
-        const stars = [1, 2, 3].map(i => `<span class="${i <= (l.stars || 0) ? '' : 'star--off'}">⭐</span>`).join('');
+        const icon = locked ? ico('lock') : done ? ico('check') : emojiIcon(unit.icon, 'star');
+        const stars = starsHtml(l.stars);
         return `
             <div class="duo-nodewrap ${isCurrent ? 'duo-nodewrap--current' : ''}" style="transform:translateX(${offset})">
                 ${isCurrent ? '<span class="duo-node__start">شروع</span>' : ''}
@@ -848,7 +883,7 @@
                     <span class="duo-node__orb" aria-hidden="true">${icon}</span>
                     ${done ? `<span class="duo-node__stars" aria-hidden="true">${stars}</span>` : ''}
                 </button>
-                <span class="duo-node__caption${locked ? ' duo-node__caption--locked' : ''}">${esc(l.title)}${done ? ' · ' + fa(l.xp) + ' XP' : ''}</span>
+                <span class="duo-node__caption${locked ? ' duo-node__caption--locked' : ''}">${esc(l.title)}${done && l.xp ? `<span class="duo-node__xp">${fa(l.xp)} XP</span>` : ''}</span>
             </div>`;
     }
 
@@ -863,7 +898,7 @@
                 <button type="button" class="${cls}" data-open-test="${esc(u.id)}" ${locked ? 'disabled' : ''}
                         ${isCurrent ? 'aria-current="step"' : ''}
                         aria-label="${esc(t.title || 'آزمون فصل')}${locked ? ' — قفل است' : passed ? ' — قبول شده' : ''}">
-                    <span class="duo-node__orb" aria-hidden="true">${passed ? '🏆' : '🏁'}</span>
+                    <span class="duo-node__orb" aria-hidden="true">${ico(passed ? 'trophy' : 'medal')}</span>
                 </button>
                 <span class="duo-node__caption${locked ? ' duo-node__caption--locked' : ''}">${esc(t.title || 'آزمون فصل')} · ${fa(t.questionCount || 0)} سؤال</span>
             </div>`;
@@ -880,7 +915,7 @@
         modal.innerHTML = `
             <div class="tb-pdf-modal__box" role="dialog" aria-modal="true" aria-label="${esc(title)}">
                 <div class="tb-pdf-modal__head">
-                    <span>📄 ${esc(title)}</span>
+                    <span>${esc(title)}</span>
                     <div style="display:flex;gap:8px;align-items:center;flex-shrink:0">
                         <a class="tb-pdf-btn tb-pdf-btn--dl" style="flex:0 0 auto;white-space:nowrap;padding:5px 12px" href="${esc(url)}?download=1" download>دانلود PDF</a>
                         <button type="button" class="tb-pdf-btn tb-pdf-btn--open" style="flex:0 0 auto;white-space:nowrap;padding:5px 12px" data-close-pdf>بستن ✕</button>
@@ -920,7 +955,7 @@
                     return `
                     <div class="tb-pdf-card ${isSampad ? 'tb-pdf-card--sampad' : ''}">
                         <div class="tb-pdf-card__top">
-                            <span class="tb-pdf-card__title">${isSampad ? '🏅' : '📘'} ${esc(b.title)}</span>
+                            <span class="tb-pdf-card__title">${ico(isSampad ? 'medal' : 'book', 'ds-ico--sm')} ${esc(b.title)}</span>
                         </div>
                         <div class="tb-pdf-card__meta">${fa(b.total_pages || 0)} صفحه · ${fa((b.chapters || []).length)} فصل · ${fa(mb)} مگابایت</div>
                         <div class="tb-pdf-card__actions">
@@ -932,13 +967,13 @@
             </div>
             <div class="tb-kb-search">
                 <input type="search" class="tb-kb-search__input" id="tb-kb-search-input"
-                       placeholder="🔍 جست‌وجوی سریع در متن واقعی کتاب وزارتی و سمپاد (مثلاً: فیثاغورس، مجموعه، رادیکال)..." />
+                       placeholder="جست‌وجوی سریع در متن واقعی کتاب وزارتی و سمپاد (مثلاً: فیثاغورس، مجموعه، رادیکال)..." />
                 <div class="tb-kb-results" id="tb-kb-results" style="display:none"></div>
             </div>` : '';
 
         host.innerHTML = `
             <div class="tb-bookhead">
-                <div class="tb-bookhead__title">📗 ${esc(data.bookTitle || '')}</div>
+                <div class="tb-bookhead__title">${ico('book')} ${esc(data.bookTitle || '')}</div>
                 ${data.sourceNote ? `<div class="tb-bookhead__src">${esc(data.sourceNote)}</div>` : ''}
                 <div class="tb-bookhead__stat">درس‌های کامل‌شده: <b>${fa(data.completedLessons || 0)}</b> از ${fa(data.totalLessons || 0)}</div>
             </div>` + catalogHtml + chapters.map((c, ci) => {
@@ -949,13 +984,14 @@
             <div class="duo-unit tb-chapter ${c.state === 'locked' ? 'duo-unit--locked' : ''} ${collapsed ? 'duo-unit--collapsed' : ''}" data-unit="${esc(c.id)}">
                 <div class="duo-unit-banner duo-unit__toggle ${doneChapter ? 'duo-unit-banner--done' : ''}" data-toggle-unit="${esc(c.id)}"
                      style="--u-c:${esc(c.color || '#4a90d9')};background:linear-gradient(135deg, ${esc(c.color)}, ${esc(c.color)}cc)">
-                    <span class="duo-unit-banner__emoji">${c.icon || '📗'}</span>
+                    <span class="duo-unit-banner__medal" aria-hidden="true">${emojiIcon(c.icon, 'book')}</span>
                     <div class="duo-unit-banner__titles">
-                        <div class="duo-unit-banner__title">فصل ${fa(c.num || ci + 1)}: ${esc(c.title)}<span class="duo-unit-banner__chev">◀</span></div>
+                        <div class="duo-unit-banner__title">فصل ${fa(c.num || ci + 1)}: ${esc(c.title)}</div>
                         <div class="duo-unit-banner__sub">${esc((c.intro || '').slice(0, 74))}${(c.intro || '').length > 74 ? '…' : ''}</div>
-                        <div class="tb-chapter-meta"><span class="tb-chip">📄 ${esc(c.pages || '')}</span><span class="tb-chip">${fa(c.lessonCount || 0)} درس</span></div>
+                        <div class="tb-chapter-meta"><span class="tb-chip">صفحه ${esc(c.pages || '')}</span><span class="tb-chip">${fa(c.lessonCount || 0)} درس</span></div>
                     </div>
-                    <span class="duo-unit-banner__count">${fa(c.doneCount || 0)}/${fa(c.lessonCount || 0)}</span>
+                    <span class="duo-unit-banner__count">${fa(c.doneCount || 0)} از ${fa(c.lessonCount || 0)} درس</span>
+                    <span class="duo-unit-banner__chev" aria-hidden="true"><svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
                     <span class="duo-unit-banner__progress"><i style="width:${pct}%"></i></span>
                 </div>
                 <div class="duo-path">
@@ -1032,23 +1068,23 @@
         const locked = l.state === 'locked';
         const done = l.state === 'done';
         const cls = ['duo-node', locked ? 'duo-node--locked' : '', done ? 'duo-node--done' : '', l.state === 'active' ? 'duo-node--active' : ''].join(' ');
-        const icon = locked ? '🔒' : done ? (ch.icon || '📘') : '📖';
-        const stars = [1, 2, 3].map(i => `<span class="${i <= (l.stars || 0) ? '' : 'star--off'}">⭐</span>`).join('');
+        const icon = locked ? ico('lock') : done ? ico('check') : emojiIcon(ch.icon, 'book');
+        const stars = starsHtml(l.stars);
         // راند ۷: سرصفحهٔ گروه — هر درسِ کتاب، خوشه‌ای از ریزدرس‌هاست
         const groupChanged = l.group && l.group !== (prev && prev.group);
         const groupChip = groupChanged ? `
             <div class="tb-group-head">
                 <span class="tb-group-head__line"></span>
-                <span class="tb-group-head__chip">📘 ${esc(l.group)}</span>
+                <span class="tb-group-head__chip">${esc(l.group)}</span>
                 <span class="tb-group-head__line"></span>
             </div>` : '';
-        const kindEmoji = { example: '✏️', formula: '🧮', practice: '💪', quiz: '🏆', summary: '🧠', review: '🔁' }[l.kind] || '';
+        const kindIcon = { example: 'pencil', formula: 'calculator', practice: 'zap', quiz: 'trophy', summary: 'sparkles', review: 'refresh' }[l.kind] || 'pencil';
         return `${groupChip}
             <div class="duo-nodewrap" style="transform:translateX(${offset})">
             <button type="button" class="${cls}"
                     data-open-tb-lesson="${esc(l.id)}" ${locked ? 'disabled' : ''}
                     aria-label="${esc(l.title)}${locked ? ' — قفل است' : done ? ' — کامل شده' : ''}">
-                <span class="duo-node__book" aria-hidden="true">${kindEmoji || '📝'}</span>
+                <span class="duo-node__book" aria-hidden="true">${ico(kindIcon, 'ds-ico--sm')}</span>
                 <span class="duo-node__orb" aria-hidden="true">${icon}</span>
                 ${done ? `<span class="duo-node__stars" aria-hidden="true">${stars}</span>` : ''}
             </button>
@@ -1065,7 +1101,7 @@
             <div class="duo-nodewrap duo-nodewrap--test">
             <button type="button" class="${cls}" data-open-tb-test="${esc(c.id)}" ${locked ? 'disabled' : ''}
                     aria-label="${esc(t.title || 'آزمون فصل')}${locked ? ' — قفل است' : passed ? ' — قبول شده' : ''}">
-                <span class="duo-node__orb" aria-hidden="true">${passed ? '🏆' : '🏁'}</span>
+                <span class="duo-node__orb" aria-hidden="true">${ico(passed ? 'trophy' : 'medal')}</span>
             </button>
             <span class="duo-node__caption${locked ? ' duo-node__caption--locked' : ''}">${esc(t.title || 'آزمون پایان فصل')} · ${fa(t.questionCount || 0)} سؤال</span>
             </div>`;
@@ -1189,6 +1225,7 @@
         document.body.style.overflow = 'hidden';
     }
 
+    window.closeTbReader = closeTbReader;
     function closeTbReader() {
         const el = document.getElementById('tb-reader');
         if (el) el.remove();
@@ -1566,6 +1603,8 @@
         document.body.style.overflow = '';
         player = null;
     }
+    /* QA راند ۴: ناوبری برنامه‌ای (هش/Back/منو) پلیر را هم ببندد */
+    window.closeLessonPlayer = closePlayer;
 
     /* راند ۴۳: setTimeout وابسته به جلسهٔ پلیر — با بستن/تعویض پلیر لغو می‌شود */
     function playerTimer(fn, ms) {

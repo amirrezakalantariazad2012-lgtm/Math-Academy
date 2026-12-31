@@ -97,7 +97,8 @@
                 while (host.children.length >= 3) host.removeChild(host.firstChild);
                 var el = document.createElement('div');
                 el.className = 'duo-toast duo-toast--' + (type || 'info');
-                var icon = type === 'success' ? '✅' : type === 'error' ? '⚠️' : type === 'gold' ? '🏆' : '💡';
+                var iconName = type === 'success' ? 'check' : type === 'error' ? 'x' : type === 'gold' ? 'trophy' : 'sparkles';
+                var icon = (typeof window.DSIcon === 'function') ? window.DSIcon(iconName, 'ds-ico--sm') : '';
                 el.innerHTML = '<span class="duo-toast__icon">' + icon + '</span><span></span>';
                 el.lastChild.textContent = text; // امن — بدون HTML کاربر
                 host.appendChild(el);
@@ -303,29 +304,31 @@
             modal.setAttribute('aria-label', 'گالری تم');
 
             var modes = [
-                { id: 'light', label: '☀️ روشن' },
-                { id: 'dark',  label: '🌙 تیره' },
-                { id: 'auto',  label: '🖥️ سیستم' }
+                { id: 'light', label: 'روشن' },
+                { id: 'dark',  label: 'تیره' },
+                { id: 'auto',  label: 'سیستم' }
             ];
             var themesHtml = '';
             for (var i = 0; i < ThemeStore.ACCENTS.length; i++) {
                 var a = ThemeStore.ACCENTS[i];
                 themesHtml += '<button type="button" class="duo-tgal__theme" data-accent="' + a.id + '">' +
                     previewHTML(a) +
-                    '<span class="duo-tgal__name">' + a.emoji + ' ' + a.name + '</span>' +
+                    '<span class="duo-tgal__name"><i class="duo-tgal__dot" style="background:' + a.c + '"></i>' + a.name + '</span>' +
                 '</button>';
             }
 
             modal.innerHTML =
                 '<div class="duo-tgal__card">' +
-                    '<div class="duo-tgal__head"><h2>🎨 گالری تم</h2>' +
-                    '<button type="button" class="duo-tgal__close" title="بستن">✕</button></div>' +
+                    '<div class="duo-tgal__head"><h2>گالری تم</h2>' +
+                    '<button type="button" class="duo-tgal__close" title="بستن" aria-label="بستن">' +
+                    ((typeof window.DSIcon === 'function') ? window.DSIcon('x') : '✕') +
+                    '</button></div>' +
                     '<p class="duo-tgal__sub">حالت نمایش و رنگ موردعلاقه‌ات را انتخاب کن — همه‌چیز همان لحظه عوض می‌شود!</p>' +
                     '<div class="duo-tgal__modes">' + modes.map(function (m) {
                         return '<button type="button" class="duo-tgal__mode" data-mode="' + m.id + '">' + m.label + '</button>';
                     }).join('') + '</div>' +
                     '<div class="duo-tgal__grid">' + themesHtml + '</div>' +
-                    '<p class="duo-tgal__hint">💡 تم «سیستم» با روشن/تیره بودن ویندوز یا مرورگر تو هماهنگ می‌شود</p>' +
+                    '<p class="duo-tgal__hint">تم «سیستم» با روشن/تیره بودن ویندوز یا مرورگر تو هماهنگ می‌شود</p>' +
                 '</div>';
 
             document.body.appendChild(modal);
@@ -392,7 +395,13 @@
             soundBtn.dataset.duoBound = '1';
             var paint = function () {
                 var on = Sound.isEnabled();
-                soundBtn.textContent = on ? '🔊 افکت صدا' : '🔇 صدا خاموش';
+                var label = on ? 'افکت صدا' : 'صدا خاموش';
+                var done = false;
+                for (var i = 0; i < soundBtn.childNodes.length; i++) {
+                    var n = soundBtn.childNodes[i];
+                    if (n.nodeType === 3 && n.textContent.trim()) { n.textContent = label; done = true; break; }
+                }
+                if (!done) soundBtn.appendChild(document.createTextNode(label));
                 soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
             };
             paint();
@@ -405,11 +414,123 @@
         }, true);
     }
 
+
+    /* ═══════════════ ⑩ پولیش راند ۴ — مودال فصل، بستن‌ها، کارت فصل ═══
+       مارک‌آپ مودال فصل در app.js است؛ اینجا فقط ظاهرش غنی می‌شود:
+       آیکون SVG + شمارش بخش در سرگروه، چیپ آیکون و شورون در هر کارت. */
+    var CHAPTER_GROUP = {
+        proofs: { icon: 'ruler', tone: 'sky' },
+        solver: { icon: 'calculator', tone: 'violet' },
+        quiz: { icon: 'pencil', tone: 'amber' }
+    };
+    var CARD_EMOJI_ICON = {
+        '🧩': 'sparkles', '🥶': 'zap', '⚖️': 'ruler', '📐': 'ruler',
+        '🔢': 'calculator', '📦': 'book', '⚡': 'zap', '🧭': 'route',
+        '📊': 'chart', '🔑': 'lock', '🧮': 'calculator', '🔵': 'target',
+        '🧺': 'clipboard', '📈': 'chart', '⬡': 'atom', '➗': 'calculator',
+        '🔺': 'ruler', '📗': 'book', '📘': 'book'
+    };
+    function dsIco(name, cls) {
+        return (typeof window.DSIcon === 'function') ? window.DSIcon(name, cls) : '';
+    }
+    var CHEVRON = '<svg class="ds-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        + 'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        + '<path d="m15 6-6 6 6 6"/></svg>';
+
+    function enhanceChapterModal(modal) {
+        if (!modal) return;
+        modal.querySelectorAll('.chapter-nav-group').forEach(function (group) {
+            var btns = group.querySelectorAll('.chapter-nav-btn');
+            var type = btns.length ? btns[0].dataset.navType : '';
+            var meta = CHAPTER_GROUP[type] || { icon: 'book', tone: 'brand' };
+            group.dataset.tone = meta.tone;
+            var head = group.querySelector('.chapter-nav-group__title');
+            if (head && !head.dataset.enhanced) {
+                head.dataset.enhanced = '1';
+                var title = head.textContent.replace(/^[\s\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]+/u, '').trim();
+                head.innerHTML = '<span class="chapter-nav-group__ico" aria-hidden="true">'
+                    + dsIco(meta.icon) + '</span><span class="chapter-nav-group__name"></span>'
+                    + '<span class="chapter-nav-group__count"></span>';
+                head.querySelector('.chapter-nav-group__name').textContent = title;
+                head.querySelector('.chapter-nav-group__count').textContent =
+                    faNum(btns.length) + ' بخش';
+            }
+            btns.forEach(function (btn) {
+                if (btn.dataset.enhanced) return;
+                btn.dataset.enhanced = '1';
+                btn.dataset.tone = meta.tone;
+                var ico = document.createElement('span');
+                ico.className = 'chapter-nav-btn__ico';
+                ico.setAttribute('aria-hidden', 'true');
+                ico.innerHTML = dsIco(meta.icon);
+                btn.insertBefore(ico, btn.firstChild);
+                var chev = document.createElement('span');
+                chev.className = 'chapter-nav-btn__chev';
+                chev.setAttribute('aria-hidden', 'true');
+                chev.innerHTML = CHEVRON;
+                btn.appendChild(chev);
+                if (btn.disabled) {
+                    var lock = document.createElement('span');
+                    lock.className = 'chapter-nav-btn__lock';
+                    lock.innerHTML = dsIco('lock', 'ds-ico--sm') + ' برای مهمان قفل است';
+                    btn.appendChild(lock);
+                }
+            });
+        });
+    }
+
+    /* دکمه‌های بستنِ فقط-× در همهٔ مودال‌ها → SVG یکدست (متن «بستن» دست نمی‌خورد) */
+    var CLOSE_SELECTORS = '.chapter-nav-modal__close, .myq-modal-close, .adm-modal-close, '
+        + '.ml-modal__close, .profile-modal__close, .scientist-modal__close, '
+        + '.tp-modal__close, .duo-tutor-close, .sv-tutor__close, .tt-close, .pt-teacher__close';
+    function enhanceCloseButtons(root) {
+        (root || document).querySelectorAll(CLOSE_SELECTORS).forEach(function (btn) {
+            if (btn.dataset.dsClose) return;
+            var text = (btn.textContent || '').trim();
+            if (text && text !== '×' && text !== '✕' && text !== '✖') return;
+            btn.dataset.dsClose = '1';
+            if (!btn.getAttribute('aria-label')) btn.setAttribute('aria-label', 'بستن');
+            btn.innerHTML = dsIco('x');
+        });
+    }
+
+    function enhanceHomeCards(root) {
+        (root || document).querySelectorAll('.home-chapters-grid .card-emoji').forEach(function (el) {
+            if (el.dataset.dsIcon || el.querySelector('svg')) return;
+            var name = CARD_EMOJI_ICON[(el.textContent || '').trim()];
+            if (!name) return;
+            el.dataset.dsIcon = name;
+            el.innerHTML = dsIco(name, 'home-chapter-ico');
+        });
+    }
+
+    function polishSweep() {
+        enhanceChapterModal(document.getElementById('chapter-nav-modal'));
+        enhanceCloseButtons(document);
+        enhanceHomeCards(document);
+    }
+    var polishPending = null;
+    function schedulePolish() {
+        if (polishPending) return;
+        polishPending = setTimeout(function () {
+            polishPending = null;
+            try { polishSweep(); } catch (e) { /* noop */ }
+        }, 60);
+    }
+    function bootPolish() {
+        polishSweep();
+        if ('MutationObserver' in window && document.body) {
+            new MutationObserver(schedulePolish)
+                .observe(document.body, { childList: true, subtree: true });
+        }
+    }
+
     /* ═══════════════ ⑨ راه‌اندازی ═══════════════ */
     function boot() {
         ThemeStore.apply();      // همگام‌سازی تم/اکسنت/متا (سازگار با theme.js)
         /* راند ۳: نمادهای شناور پس‌زمینه حذف — سطح تمیز و حرفه‌ای */
         wireSidebar();
+        bootPolish();
         // دکمهٔ سریع قدیمی (theme.js) رویداد themechange می‌فرستد بدون mode
         window.addEventListener('themechange', function (e) {
             if (e.detail && !e.detail.mode) ThemeStore.syncQuickToggle(e.detail.theme);

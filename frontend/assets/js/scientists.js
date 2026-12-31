@@ -147,17 +147,17 @@
     }
 
     const OTHERS_HEADER_DEFAULT = {
-        badge: 'سایر',
-        title: 'سایر',
-        desc: 'بخش‌های جانبی و محتوای تکمیلی',
-        breadcrumb: 'خانه / سایر',
+        badge: 'دانشمندان',
+        title: 'دانشمندان ریاضی',
+        desc: 'زندگی‌نامهٔ دانشمندان ریاضی و دربارهٔ سازندگان برنامه',
+        breadcrumb: 'خانه / دانشمندان',
     };
 
     const SCIENTISTS_HEADER = {
         badge: 'تاریخ علم',
         title: 'زندگی‌نامه دانشمندان',
         desc: 'آشنایی با چهره‌های برجسته ریاضی و علوم',
-        breadcrumb: 'خانه / سایر / زندگی‌نامه دانشمندان',
+        breadcrumb: 'خانه / دانشمندان / زندگی‌نامه',
     };
 
     let modalEl = null;
@@ -459,6 +459,7 @@
 
     function initOthersPanel() {
         showHub();
+        renderScientistsGrid(); /* QA راند ۴: کارت‌ها از همان ورود آماده باشند */
         updateScientistsHubMeta();
 
         document.querySelectorAll('[data-others-view="scientists"]').forEach(btn => {

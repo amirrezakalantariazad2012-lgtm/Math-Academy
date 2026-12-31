@@ -1,23 +1,31 @@
-# smart-math-academy — docker image (fix 2026-12-08)
+# smart-math-academy — docker image (راند ۴: دیپلوی/سینک)
+# ساخت با مهر کامیت:  docker build -f Dockerfile.smartmath \
+#   --build-arg GIT_SHA=$(git rev-parse HEAD) -t smart-math:latest .
 FROM python:3.12-slim-bookworm
 WORKDIR /app
 # no apt-get: server cannot reach deb.debian.org
 # healthcheck uses python urllib (curl not needed)
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt gunicorn
+RUN pip install --no-cache-dir -r requirements.txt
 COPY backend ./backend
 COPY smart_math_dashboard ./smart_math_dashboard
 COPY frontend ./frontend
 COPY data ./data
-# Secrets must never ship in the image. NOTE: this rm only hides them from
-# the final filesystem — the COPY layer above still contains them if they
-# exist in the build context. Add a .dockerignore with data/*.key, .env*
-# (and rotate any key that was ever baked in).
+# Secrets must never ship in the image (.dockerignore جلوی ورودشان را
+# می‌گیرد؛ این rm فقط لایهٔ نهایی را تمیز می‌کند).
 RUN rm -f data/ai_keys.key data/secret.key data/chat_config.json .env .env.server .env.desktop
+# مهر کامیت برای /api/version — بدون آن git_sha می‌شود unknown.
+ARG GIT_SHA=unknown
+RUN printf '%s\n' "$GIT_SHA" > .deploy-sha
 RUN useradd -m appuser && chown -R appuser:appuser /app
 USER appuser
-ENV PYTHONUNBUFFERED=1
+ENV PYTHONUNBUFFERED=1 \
+    APP_RUNTIME_MODE=server \
+    FAIL_ON_DB_FAILURE=1
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=4)" || exit 1
+# سالم یعنی واقعاً ready (مهاجرت+سید تمام شده)، نه فقط «پروسه بالا است».
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=5 \
+  CMD python3 -c "import json,urllib.request,sys; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=4)); sys.exit(0 if d.get('ready') else 1)" || exit 1
+# مهاجرت/سید هنگام استارت‌آپ خود برنامه اجرا می‌شود (backend/startup.py)؛
+# دستور جداگانه لازم نیست و اجرای دوباره‌اش idempotent است.
 CMD ["gunicorn", "-w", "1", "--threads", "24", "--keep-alive", "5", "-b", "0.0.0.0:8000", "--timeout", "120", "backend.app:app"]

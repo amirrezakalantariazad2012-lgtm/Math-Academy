@@ -183,6 +183,7 @@
         const tabs = [
             ['dashboard', '📊', 'داشبورد'],
             ['users', '👥', 'کاربران'],
+            ['lms', '🏫', 'مدرسه و معلم‌ها'],
             ['challenges', '🎯', 'چالش‌ها'],
             ['community', '📢', 'اطلاع‌رسانی و جامعه'],
             ['activity', '⚡', 'فعالیت‌ها'],
@@ -217,6 +218,27 @@
         else if (tab === 'ai') loadAi();
         else if (tab === 'community') loadCommunity();
         else if (tab === 'challenges') loadChallengesAdmin();
+        else if (tab === 'lms') loadLmsAdmin();
+    }
+
+
+    /* راند ۴ — تب مدرسه و معلم‌ها (LMS): در صورت نبودن باندل، تنبل لود می‌شود */
+    function loadLmsAdmin() {
+        stopPolling();
+        const content = $('#adm-content');
+        if (!content) return;
+        const mount = () => { if (typeof window.mountAdminLms === 'function') window.mountAdminLms(content); };
+        if (typeof window.mountAdminLms === 'function') { mount(); return; }
+        if (!document.querySelector('link[href*="lms.css"]')) {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet'; link.href = '/assets/css/lms.css';
+            document.head.appendChild(link);
+        }
+        const script = document.createElement('script');
+        script.src = '/assets/js/lms.js';
+        script.onload = mount;
+        script.onerror = () => { content.innerHTML = '<div class="adm-loading">بارگذاری بخش مدرسه ناموفق بود.</div>'; };
+        document.head.appendChild(script);
     }
 
     function stopPolling() {

@@ -18,8 +18,8 @@
         { page: MORE, label: 'بیشتر', icon: '☰' },
     ];
     const GROUPS = [
-        { title: 'یادگیری', pages: ['learn', 'review', 'tasks', 'myplanner'] },
-        { title: 'تمرین و سنجش', pages: ['quiz', 'proofs', 'prediction', 'challenges', 'olympiad'] },
+        { title: 'یادگیری', pages: ['learn', 'review', 'tasks', 'lms', 'myplanner'] },
+        { title: 'تمرین و سنجش', pages: ['quiz', 'proofs', 'prediction', 'challenges', 'olympiad', 'worksheet'] },
         { title: 'ابزار و بازی', pages: ['solver', 'mathlab', 'games', 'game'] },
         { title: 'بیشتر', pages: ['others', 'help', 'about'] },
         { title: 'مدیریت', pages: ['teacherpanel', 'adminpanel'], auto: true },
@@ -69,6 +69,7 @@
         if (typeof current !== 'function' || current.__mnavWrapped) return;
         const original = current;
         const wrapped = function () {
+            setDrawer(false); /* QA راند ۴: بک‌دراپ کشو روی صفحهٔ بعدی نماند */
             const result = original.apply(this, arguments);
             try { sync(); } catch (error) { /* never break navigation */ }
             return result;
@@ -170,13 +171,12 @@
         ensureFoot(sidebar);
     }
 
-    /* راند ۴۸: پانوشت جمع‌وجور کشو — «نسخه وب» و «خروج» کنار هم در یک ردیف؛
+    /* راند ۴: پانوشت کشو فقط «خروج» است (گزینهٔ نسخهٔ وب حذف شد)؛
        پروفایل و لیدربورد بالای آن می‌مانند. */
     function ensureFoot(sidebar) {
         if (!sidebar) return;
-        const web = sidebar.querySelector('.web-open-btn');
         const out = sidebar.querySelector('.logout-btn');
-        if (!web || !out) return;
+        if (!out) return;
         let foot = sidebar.querySelector('.mnav-foot');
         if (!foot) {
             foot = document.createElement('div');
@@ -185,7 +185,6 @@
             const anchor = out.parentElement || sidebar;
             anchor.insertBefore(foot, out);
         }
-        if (web.parentElement !== foot) foot.appendChild(web);   // جابه‌جایی گره = زنده‌ماندن listener
         if (out.parentElement !== foot) foot.appendChild(out);
     }
 
