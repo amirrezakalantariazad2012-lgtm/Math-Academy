@@ -9,6 +9,11 @@ COPY backend ./backend
 COPY smart_math_dashboard ./smart_math_dashboard
 COPY frontend ./frontend
 COPY data ./data
+# Secrets must never ship in the image. NOTE: this rm only hides them from
+# the final filesystem — the COPY layer above still contains them if they
+# exist in the build context. Add a .dockerignore with data/*.key, .env*
+# (and rotate any key that was ever baked in).
+RUN rm -f data/ai_keys.key data/secret.key data/chat_config.json .env .env.server .env.desktop
 RUN useradd -m appuser && chown -R appuser:appuser /app
 USER appuser
 ENV PYTHONUNBUFFERED=1

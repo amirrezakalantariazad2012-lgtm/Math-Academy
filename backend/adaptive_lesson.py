@@ -105,7 +105,7 @@ def fail_lesson_attempt(state: dict, lesson_id: str, results: list[dict]) -> dic
     failed = _get_failed_store(learning)
     prev_count = int((failed.get(lesson_id) or {}).get("count") or 0)
     failed[lesson_id] = {
-        "at": _dt.datetime.utcnow().isoformat(),
+        "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat(),
         "count": prev_count + 1,
         "total": total,
         "wrongCount": len(wrong),

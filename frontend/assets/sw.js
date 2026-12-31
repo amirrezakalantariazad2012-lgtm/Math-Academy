@@ -5,7 +5,10 @@
  *
  * Strategy
  *   - Navigations (HTML pages):  network-first → cached app shell → inline offline page.
- *   - Same-origin GET /assets/*:  stale-while-revalidate (CSS, JS, fonts, images, vendor).
+ *   - Same-origin GET /assets/*:  cache-first for versioned (?v=) and vendor/font/
+ *     image assets (immutable by convention — a deploy changes the URL), and
+ *     stale-while-revalidate for the rest. Revalidating every asset on every
+ *     load re-downloaded megabytes in the background for no benefit.
  *   - /api/*:                     NEVER cached, never intercepted (always the network).
  *   - POST/PUT/DELETE and cross-origin requests: never intercepted.
  *
@@ -15,7 +18,7 @@
  */
 'use strict';
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const PREFIX = 'math-app-';
 const SHELL_CACHE = `${PREFIX}shell-${VERSION}`;
 const ASSET_CACHE = `${PREFIX}assets-${VERSION}`;
@@ -95,7 +98,14 @@ self.addEventListener('fetch', (event) => {
     if (url.pathname.startsWith('/assets/')) {
         // Range requests (audio / video) and streaming are left to the browser.
         if (request.headers.has('range')) return;
-        event.respondWith(staleWhileRevalidate(request, event));
+        const immutable = url.searchParams.has('v')
+            || url.pathname.startsWith('/assets/vendor/')
+            || url.pathname.startsWith('/assets/fonts/')
+            || url.pathname.startsWith('/assets/images/')
+            || url.pathname.startsWith('/assets/icons/');
+        event.respondWith(immutable
+            ? cacheFirst(request)
+            : staleWhileRevalidate(request, event));
     }
 });
 
@@ -132,6 +142,24 @@ async function fetchWithTimeout(request, timeoutMs) {
         return await fetch(request, { signal: controller.signal });
     } finally {
         clearTimeout(timer);
+    }
+}
+
+async function cacheFirst(request) {
+    const cache = await caches.open(ASSET_CACHE);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    try {
+        const response = await fetch(request);
+        if (response && response.ok && response.type === 'basic') {
+            try { await cache.put(request, response.clone()); } catch (error) { /* quota */ }
+        }
+        return response;
+    } catch (error) {
+        return new Response('آفلاین هستید و این فایل هنوز ذخیره نشده است.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
     }
 }
 

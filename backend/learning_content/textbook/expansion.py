@@ -29,14 +29,16 @@ _KIND_STYLE = {
     "review": ("🔁", "مرور و تثبیت"),
 }
 
-_SUMMARY_TEXTS = {
-    "theory": "یک بخشِ کلیدی از درسنامهٔ کتاب — مفهوم را خوب بخوان و تمرین‌هایش را بزن.",
-    "example": "یک مثالِ قدم‌به‌قدم همانند کتاب — قبل از دیدن پاسخ، خودت امتحان کن!",
-    "formula": "کارگاه فرمول: فرمول‌های مهم درس با تمرین کوتاه.",
-    "practice": "خوشهٔ تمرین دوئولینگویی — سریع و دقیق جواب بده تا ستارهٔ کامل بگیری.",
-    "quiz": "آزمونک کوتاه درس — اگر بدون اشتباه بزنی، نشان «بی‌نقص» می‌گیری!",
-    "summary": "جمع‌بندی درس و اشتباه‌های رایج — این‌جاها دقیقاً همان‌جایی است که نمره‌ها قربانی می‌شوند!",
-    "review": "مرور فشرده برای تثبیت یادگیری — تکرار، کلید ماندگاری دانش است.",
+# خلاصهٔ هر ریزدرس از عنوان درس اصلی و بخش خودش ساخته می‌شود تا دانش‌آموز
+# بداند دقیقاً چه چیزی را می‌خواند (بدون متن انگیزشیِ تکراری).
+_SUMMARY_TEMPLATES = {
+    "theory": "درس «{base}» — بخش «{label}»",
+    "example": "درس «{base}» — {label} با حل قدم‌به‌قدم",
+    "formula": "درس «{base}» — فرمول‌های کلیدی و تمرین",
+    "practice": "درس «{base}» — تمرین {label}",
+    "quiz": "درس «{base}» — آزمونک پایان درس",
+    "summary": "درس «{base}» — جمع‌بندی و اشتباه‌های رایج",
+    "review": "درس «{base}» — مرور {label}",
 }
 
 
@@ -90,7 +92,8 @@ def _make_sub_lesson(
         "title": title[:90],
         "icon": icon_pre,
         "pages": base.get("pages") or "",
-        "summary": _SUMMARY_TEXTS.get(kind, _SUMMARY_TEXTS["practice"]),
+        "summary": _SUMMARY_TEMPLATES.get(kind, _SUMMARY_TEMPLATES["practice"]).format(
+            base=base.get("title") or "", label=idx_label),
         "objectives": [f"در این ریزدرس «{base.get('title', '')}»، بخش {idx_label} را کامل مسلط می‌شوی."],
         "sections": sections or [],
         "formulas": formulas or [],

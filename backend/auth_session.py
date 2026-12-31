@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from flask import g, request
 
@@ -55,8 +56,13 @@ def ensure_auth_schema() -> None:
         conn.close()
 
 
+def _utcnow() -> datetime:
+    """Naive UTC now (stored format is naive; utcnow() is deprecated)."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 def _expiry_value() -> str:
-    return (datetime.utcnow() + timedelta(days=SESSION_TTL_DAYS)).isoformat(sep=" ")
+    return (_utcnow() + timedelta(days=SESSION_TTL_DAYS)).isoformat(sep=" ")
 
 
 def create_session(user_id: int) -> str:
@@ -86,9 +92,17 @@ def create_session(user_id: int) -> str:
 
 def set_session_cookie(response, token: str):
     """Attach the session cookie (Secure only on https so http desktop works)."""
-    secure = bool(request and request.is_secure) or (
-        request and request.headers.get("X-Forwarded-Proto", "") == "https"
-    )
+    # COOKIE_SECURE=1 forces Secure (production behind TLS-terminating proxy
+    # that does not forward X-Forwarded-Proto); =0 disables for local http.
+    _env_secure = os.getenv("COOKIE_SECURE", "").strip().lower()
+    if _env_secure in ("1", "true", "yes"):
+        secure = True
+    elif _env_secure in ("0", "false", "no"):
+        secure = False
+    else:
+        secure = bool(request and request.is_secure) or (
+            request and request.headers.get("X-Forwarded-Proto", "") == "https"
+        )
     response.set_cookie(
         COOKIE_NAME,
         token,
@@ -122,6 +136,22 @@ def resolve_session() -> int | None:
     if not token:
         return None
     digest = _token_digest(token)
+    # Per-request cache: several before_request hooks + routes resolve the
+    # session; one DB lookup per request is enough (keyed by token digest so
+    # a mid-request login/logout is never served a stale identity).
+    try:
+        cached = getattr(g, "_session_cache", None)
+        if cached is not None and cached[0] == digest:
+            return cached[1]
+    except Exception:
+        cached = None
+
+    def _remember(uid: int | None) -> int | None:
+        try:
+            g._session_cache = (digest, uid)
+        except Exception:
+            pass
+        return uid
     try:
         from backend.database import get_db
 
@@ -139,7 +169,7 @@ def resolve_session() -> int | None:
         return None
 
     if not row:
-        return None
+        return _remember(None)
 
     expires_raw = str(row.get("expires_at") or "")
     try:
@@ -149,12 +179,15 @@ def resolve_session() -> int | None:
             expires = datetime.strptime(expires_raw, "%Y-%m-%d %H:%M:%S.%f")
         except ValueError:
             expires = None
-    if expires and expires < datetime.utcnow():
+    if expires is not None and expires.tzinfo is not None:
+        expires = expires.astimezone(timezone.utc).replace(tzinfo=None)
+    # Unparseable expiry must not mean "never expires".
+    if expires is None or expires < _utcnow():
         destroy_session(token)
-        return None
+        return _remember(None)
 
     _touch_last_seen(row)
-    return int(row["user_id"])
+    return _remember(int(row["user_id"]))
 
 
 def _touch_last_seen(row: dict) -> None:
@@ -164,7 +197,7 @@ def _touch_last_seen(row: dict) -> None:
             last = datetime.fromisoformat(last_raw)
         except ValueError:
             last = datetime.strptime(last_raw, "%Y-%m-%d %H:%M:%S.%f")
-        if (datetime.utcnow() - last).total_seconds() < _RENEW_THROTTLE_SEC:
+        if (_utcnow() - last.replace(tzinfo=None)).total_seconds() < _RENEW_THROTTLE_SEC:
             return
         from backend.database import get_db
 
@@ -197,6 +230,39 @@ def destroy_session(token: str | None = None) -> None:
             conn.close()
     except Exception:
         logger.exception("destroy_session failed")
+
+
+def destroy_user_sessions(user_id: int, keep_current: bool = True) -> None:
+    """Invalidate every session of a user (password change / admin reset).
+
+    keep_current=True spares the session making this request so the user
+    who just changed their own password is not logged out.
+    """
+    try:
+        from backend.database import get_db
+
+        conn = get_db()
+        try:
+            if keep_current:
+                tok = _token_from_request()
+                if tok:
+                    conn.execute(
+                        "DELETE FROM auth_sessions WHERE user_id = %s AND token_hash <> %s",
+                        (int(user_id), _token_digest(tok)),
+                    )
+                else:
+                    conn.execute(
+                        "DELETE FROM auth_sessions WHERE user_id = %s", (int(user_id),)
+                    )
+            else:
+                conn.execute(
+                    "DELETE FROM auth_sessions WHERE user_id = %s", (int(user_id),)
+                )
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("destroy_user_sessions failed")
 
 
 def current_user_id() -> int | None:

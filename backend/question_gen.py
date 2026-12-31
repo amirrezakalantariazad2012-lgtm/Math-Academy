@@ -15,7 +15,7 @@ import math
 import random
 import re
 
-GEN_VERSION = "v6.1"  # راند ۶۳: رفع ۱۴ باگ ریاضی و هم‌ترازی دقیق در مولد سوال؛ bump برای reseed بانک
+GEN_VERSION = "v6.2"  # گزینه‌های هم‌ارزش حذف و پاسخ کسری ساده شد؛ bump برای reseed  # راند ۶۳: رفع ۱۴ باگ ریاضی و هم‌ترازی دقیق در مولد سوال؛ bump برای reseed بانک
 
 _PER_TOPIC = 500  # questions generated per topic (upgraded from 150)
 LETTERS = ("الف", "ب", "ج", "د")
@@ -100,24 +100,83 @@ def _synth_extra_distractors(correct: str, existing: set[str], rng: random.Rando
     return out
 
 
+def _option_value(text: str):
+    """مقدار عددی گزینه اگر قابل محاسبه باشد (کسر/توان/رادیکال/درصد/عدد)، وگرنه None.
+
+    برای حذف گزینه‌های «هم‌ارزش» لازم است: مثلاً \\frac{18}{12} و \\frac{3}{2}
+    یا 2^6 و 64 از نظر رشته متفاوت‌اند ولی هر دو درست‌اند و سؤال را مبهم می‌کنند.
+    """
+    t = text.strip().strip("$").strip()
+    t = t.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")).replace("٪", "%").replace(",", "")
+    m = re.fullmatch(r"(-?)\\frac\{(-?\d+)\}\{(-?\d+)\}", t)
+    if m and int(m.group(3)) != 0:
+        from fractions import Fraction
+        v = Fraction(int(m.group(2)), int(m.group(3)))
+        return -v if m.group(1) else v
+    m = re.fullmatch(r"(-?\d+(?:\.\d+)?)\s*%", t)
+    if m:
+        from fractions import Fraction
+        return Fraction(m.group(1)) / 100
+    m = re.fullmatch(r"(-?\d+)\^\{?(-?\d+)\}?", t)
+    if m and abs(int(m.group(2))) <= 12:
+        from fractions import Fraction
+        return Fraction(int(m.group(1))) ** int(m.group(2))
+    m = re.fullmatch(r"\\sqrt\{(\d+)\}", t)
+    if m:
+        r = int(int(m.group(1)) ** 0.5)
+        return r if r * r == int(m.group(1)) else ("sqrt", int(m.group(1)))
+    m = re.fullmatch(r"-?\d+(?:\.\d+)?", t)
+    if m:
+        from fractions import Fraction
+        return Fraction(t)
+    return None
+
+
+def _simplify_correct(correct_s: str) -> str:
+    """پاسخ کسری ساده‌نشده (مثل \\frac{9}{6}) به ساده‌ترین شکل برگردد."""
+    m = re.fullmatch(r"(-?)\\frac\{(\d+)\}\{(\d+)\}", correct_s.strip())
+    if not m:
+        return correct_s
+    a, b = int(m.group(2)), int(m.group(3))
+    if b == 0:
+        return correct_s
+    g = math.gcd(a, b)
+    a, b = a // g, b // g
+    if b == 1:
+        return f"{m.group(1)}{a}"
+    return f"{m.group(1)}\\frac{{{a}}}{{{b}}}"
+
+
 def _mk_options(rng: random.Random, correct, distractors: list) -> tuple[list, str]:
     """Shuffle correct + 3 unique distractors into 4 options; return (options, letter)."""
-    correct_s = str(correct)
+    correct_s = _simplify_correct(str(correct))
     seen = {correct_s.strip()}
+    seen_values = set()
+    cv = _option_value(correct_s)
+    if cv is not None:
+        seen_values.add(cv)
     uniq_d: list[str] = []
-    for d in distractors:
-        ds = str(d)
+
+    def _accept(ds: str) -> bool:
         key = ds.strip()
-        if key and key not in seen:
-            seen.add(key)
-            uniq_d.append(ds)
+        if not key or key in seen:
+            return False
+        v = _option_value(ds)
+        if v is not None and v in seen_values:
+            return False  # گزینهٔ هم‌ارزش با پاسخ/گزینهٔ دیگر = سؤال مبهم
+        seen.add(key)
+        if v is not None:
+            seen_values.add(v)
+        uniq_d.append(ds)
+        return True
+
+    for d in distractors:
+        _accept(str(d))
         if len(uniq_d) >= 3:
             break
     if len(uniq_d) < 3:
         for extra in _synth_extra_distractors(correct_s, seen, rng):
-            if extra.strip() not in seen:
-                seen.add(extra.strip())
-                uniq_d.append(extra)
+            _accept(extra)
             if len(uniq_d) >= 3:
                 break
     opts = [correct_s] + uniq_d[:3]

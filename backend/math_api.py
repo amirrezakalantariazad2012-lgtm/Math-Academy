@@ -137,7 +137,7 @@ def compute():
         logging.getLogger('math.api').info('math.compute called: action=%s user_id=%s use_ai=%s', data.get('action'), data.get('user_id'), data.get('use_ai'))
     except Exception:
         pass
-    action = (data.get("action") or "").strip()
+    action = str(data.get("action") or "").strip()
     p = data.get("params") or {}
     if not isinstance(p, dict):
         p = {}

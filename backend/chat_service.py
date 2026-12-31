@@ -59,8 +59,13 @@ def _validate_attachment(data_url: str | None) -> str | None:
     if not data_url:
         return None
     raw = str(data_url).strip()
-    if not raw.startswith("data:image") or "," not in raw:
+    # Raster images only (no SVG — scriptable), bounded size. The payload
+    # cap in app.py is 2MB; a chat photo needs far less.
+    if not raw.startswith(("data:image/png;base64,", "data:image/jpeg;base64,",
+                            "data:image/webp;base64,", "data:image/gif;base64,")):
         raise ValueError("فقط فایل تصویر مجاز است.")
+    if len(raw) > 1_400_000:
+        raise ValueError("حجم تصویر پیوست بیش از حد مجاز است.")
     return raw
 
 

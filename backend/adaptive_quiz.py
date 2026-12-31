@@ -25,6 +25,49 @@ DIFFICULTY_ELO = {
 }
 
 
+LETTERS = ("الف", "ب", "ج", "د", "ه", "و")
+
+
+def strip_option_prefix(text) -> str:
+    """پیشوند «الف)» و مانند آن را از متن گزینه جدا می‌کند."""
+    t = str(text or "").strip()
+    for letter in LETTERS:
+        if t.startswith(letter):
+            rest = t[len(letter):].lstrip()
+            if rest[:1] in (")", "）", ".", ":", "ـ"):
+                return rest[1:].strip()
+    return t
+
+
+def _permuted_options(options: list) -> list[str]:
+    """گزینه‌ها را سمت سرور جابه‌جا و با پیشوند تازه برمی‌گرداند.
+
+    قبلاً ترتیب بانک عیناً به کلاینت می‌رفت و چون پاسخ درست در بانک
+    دست‌نویس به‌شدت «الف» بود، دانش‌آموز یاد می‌گرفت همیشه الف بزند.
+    تصحیح با متن گزینه انجام می‌شود، پس جابه‌جایی امن است.
+    """
+    texts = [strip_option_prefix(o) for o in (options or [])]
+    if len(texts) < 2:
+        return [f"{LETTERS[i]}) {t}" for i, t in enumerate(texts)]
+    order = list(range(len(texts)))
+    for _ in range(8):
+        random.shuffle(order)
+        if order != list(range(len(texts))):
+            break
+    return [f"{LETTERS[i]}) {texts[j]}" for i, j in enumerate(order)]
+
+
+def letter_for_answer_text(question: dict, answer_text) -> str | None:
+    """حرف گزینهٔ اصلی متناظر با متن انتخاب‌شدهٔ کاربر (پس از جابه‌جایی)."""
+    if not answer_text:
+        return None
+    wanted = " ".join(strip_option_prefix(answer_text).split())
+    for i, opt in enumerate(question.get("options") or []):
+        if " ".join(strip_option_prefix(opt).split()) == wanted:
+            return LETTERS[i] if i < len(LETTERS) else None
+    return None
+
+
 def _question_to_payload(q: dict, reveal_answer: bool) -> dict:
     figure = None
     raw_fig = q.get("figure") or ""
@@ -40,7 +83,7 @@ def _question_to_payload(q: dict, reveal_answer: bool) -> dict:
         "topic_title": q.get("topic_title") or "",
         "difficulty": q.get("difficulty") or "متوسط",
         "text": q.get("text") or "",
-        "options": q.get("options") or [],
+        "options": (q.get("options") or []) if reveal_answer else _permuted_options(q.get("options") or []),
         "qtype": q.get("qtype") or "محاسباتی",
         "is_custom": bool(q.get("is_custom")),
         "text_image": q.get("text_image"),

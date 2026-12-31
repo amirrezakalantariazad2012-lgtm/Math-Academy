@@ -5,7 +5,13 @@
 * ردِ حسابرسی (audit) برای تک‌تک اقدامات ادمین
 
 نکات امنیتی:
-- کلید Fernet در data/secret.key نگهداری می‌شود (خارج از دیتابیس، gitignore شده).
+- گاوصندوق رمز (نمایش رمز دانش‌آموز به ادمین) به‌صورت پیش‌فرض خاموش است:
+  ذخیرهٔ برگشت‌پذیر رمز یعنی لو رفتن هم‌زمان دیتابیس و کلید، یا هک شدن
+  حساب ادمین، رمز همهٔ دانش‌آموزان را لو می‌دهد (و بچه‌ها همان رمز را
+  جای دیگر هم استفاده می‌کنند). برای فعال‌سازی آگاهانه:
+  PASSWORD_VAULT_ENABLED=1 (و ترجیحاً PASSWORD_VAULT_KEY از محیط، نه فایل).
+- کلید Fernet در data/secret.key نگهداری می‌شود (خارج از دیتابیس، gitignore شده)
+  یا از متغیر محیطی PASSWORD_VAULT_KEY خوانده می‌شود.
 - گشایش رمز فقط برای پنل ادمین و با ثبت رد در audit است.
 - هیچ کوئری‌ای رشته‌سازی مستقیم ندارد؛ همه با پارامتر (%s).
 """
@@ -14,7 +20,7 @@ from __future__ import annotations
 import logging
 import os
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from backend.database import get_db
 
@@ -84,8 +90,15 @@ _fernet_inst = None
 _fernet_tried = False
 
 
+def vault_enabled() -> bool:
+    """Reversible password storage is opt-in (see module docstring)."""
+    return os.getenv("PASSWORD_VAULT_ENABLED", "").strip().lower() in ("1", "true", "yes")
+
+
 def _fernet():
     global _fernet_inst, _fernet_tried
+    if not vault_enabled():
+        return None
     if _fernet_inst is not None:
         return _fernet_inst
     if _fernet_tried:
@@ -94,6 +107,10 @@ def _fernet():
     try:
         from cryptography.fernet import Fernet
 
+        env_key = (os.getenv("PASSWORD_VAULT_KEY") or "").strip()
+        if env_key:
+            _fernet_inst = Fernet(env_key.encode("ascii"))
+            return _fernet_inst
         os.makedirs(os.path.dirname(_vault_path), exist_ok=True)
         if os.path.exists(_vault_path):
             with open(_vault_path, "rb") as f:
@@ -208,7 +225,7 @@ _online_flush: dict[int, float] = {}
 
 def _tehran_now() -> datetime:
     """ایران از ۱۴۰۱ دی‌ساعت ندارد → همیشه UTC+3:30."""
-    return datetime.utcnow() + timedelta(hours=3, minutes=30)
+    return datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=3, minutes=30)
 
 
 def _parse_last_seen(raw) -> datetime | None:
@@ -240,7 +257,7 @@ def touch_presence(user_id: int) -> None:
                 "SELECT last_seen_at FROM users WHERE id = %s", (int(user_id),)
             ).fetchone()
             prev = _parse_last_seen(row.get("last_seen_at") if row else None)
-            now = datetime.utcnow()
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
             delta = 0
             if prev is not None:
                 gap = (now - prev).total_seconds()
@@ -298,4 +315,4 @@ def is_recently_online(last_seen_raw) -> bool:
     prev = _parse_last_seen(last_seen_raw)
     if prev is None:
         return False
-    return (datetime.utcnow() - prev).total_seconds() <= 180
+    return (datetime.now(timezone.utc).replace(tzinfo=None) - prev).total_seconds() <= 180

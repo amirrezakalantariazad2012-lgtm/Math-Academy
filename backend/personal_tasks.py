@@ -369,6 +369,15 @@ def _extract_json_array(raw_text: str) -> list | None:
 @personal_tasks_bp.route("/api/personal-tasks/ai-plan", methods=["POST"])
 def ai_generate_personal_plan():
     """پیشنهاد برنامهٔ تسک شخصی و زمان‌بندی پومودورو با کمک AI (با فالبک قطعی)."""
+    from backend.rate_limit import client_ip, rate_limited
+    _uid = _session_user_id()
+    if rate_limited(f"ai-plan:u{_uid}" if _uid else f"ai-plan:ip{client_ip()}",
+                    30 if _uid else 10, 60):
+        return jsonify({
+            "success": False,
+            "error": "درخواست‌ها پشت سر هم زیاد شد؛ کمی صبر کن و دوباره تلاش کن.",
+            "rate_limited": True,
+        }), 429
     data = request.json or {}
     goal = re.sub(r"[\x00-\x1f\x7f<>`]", " ", str(data.get("goal") or "")).strip()[:300]
     grade = str(data.get("grade") or "8").strip()

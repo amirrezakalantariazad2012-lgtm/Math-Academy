@@ -11,11 +11,7 @@
     src: url('/assets/fonts/Vazirmatn-Regular.woff2') format('woff2');
     font-weight: 400; font-style: normal; font-display: swap;
 }
-@font-face {
-    font-family: 'Vazirmatn';
-    src: url('/assets/fonts/Vazirmatn-Medium.woff2') format('woff2');
-    font-weight: 500; font-style: normal; font-display: swap;
-}
+/* وزن ۵۰۰ به Regular نگاشت می‌شود؛ فایل Medium جدا دانلود نمی‌شود (۵۱KB کمتر) */
 @font-face {
     font-family: 'Vazirmatn';
     src: url('/assets/fonts/Vazirmatn-Bold.woff2') format('woff2');

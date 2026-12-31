@@ -15,6 +15,7 @@
     const MOBILE_MAX_WIDTH = 640;
     const MOBILE_NAV_FALLBACK_HEIGHT = 76; // وقتی #mobile-nav هست ولی اندازه‌گیری نشد
 
+    /* تور کوتاه و کاربردی: فقط بخش‌های اصلی (قبلاً ۱۷ گام بود و خسته‌کننده) */
     const STEPS = [
         {
             selector: '.menu-btn[data-page="home"]',
@@ -27,39 +28,14 @@
             text: 'روی نام و عکس خودت در پایین منو بزن تا پروفایلت باز شود. در آن‌جا می‌توانی نام و نام خانوادگی، نام کاربری، پایه و عکست را تغییر دهی و در «سرگذر»، پیشرفت، XP و نشان‌هایت را ببینی. عکسی که انتخاب می‌کنی پیش از ذخیره کوچک می‌شود تا سریع بارگذاری شود.',
         },
         {
-            selector: '#notif-bell-btn',
-            title: '🔔 مرکز اعلان‌ها',
-            text: 'زنگ اعلان‌ها بالای صفحه است و عدد روی آن، تعداد اعلان‌های نخوانده را نشان می‌دهد. با کلیک روی آن، یادآوری تکالیف، نتیجهٔ بررسی پاسخ‌ها و پیام‌های معلم یا مدیر را می‌بینی.',
-        },
-        {
             selector: '.menu-btn[data-page="learn"]',
             title: '🚀 مسیر یادگیری تعاملی (سبک دولینگو)',
             text: 'درس‌ها را گام‌به‌گام با قلب، امتیاز XP، زنجیرهٔ روزانه و تمرین‌های هوشمند یاد بگیرید و تسلط خود را بالا ببرید.',
         },
         {
-            selector: '.menu-btn[data-page="tasks"]',
-            title: '📋 تکالیف معلم',
-            text: 'تکالیف و تمرین‌هایی که معلم برای پایه و فصل شما تعریف کرده اینجا نمایش داده می‌شوند. پاسخ متنی بنویسید یا در صورت خواستهٔ معلم، عکس حل خود را با دکمهٔ «انتخاب فایل» بفرستید؛ بعد از بررسی معلم، نمره و بازخورد را همین‌جا می‌بینید.',
-        },
-        {
-            selector: '.menu-btn[data-page="myplanner"]',
-            title: '📅 تسک‌های شخصی من و AI',
-            text: 'کاملاً جدا از تکالیف معلم: هدف مطالعه‌تان را بنویسید تا هوش مصنوعی برنامه بسازد و مستقیم در تایمر پومودورو انجامش دهید!',
-        },
-        {
             selector: '.menu-btn[data-page="quiz"]',
             title: '📝 آزمون هوشمند',
             text: 'از مباحث کتاب درسی یا سوالات تیزهوشان آزمون بگیرید، نمرهٔ دقیق ببینید و نقاط ضعف خود را کشف کنید.',
-        },
-        {
-            selector: '.menu-btn[data-page="proofs"]',
-            title: '📐 آزمایشگاه کشف اثبات‌ها',
-            text: 'قضایای پایهٔ خودتان (فیثاغورس، هم‌نهشتی، خطوط موازی، اتحادها و …) را با دست‌ورزی و جابه‌جایی اجزا خودتان کشف کنید.',
-        },
-        {
-            selector: '.menu-btn[data-page="solver"]',
-            title: '🧮 ماشین حساب هوشمند مطالب',
-            text: 'معادله، کسر، فیثاغورس، بردار، آمار یا دنباله بدهید تا راه‌حل مرحله‌به‌مرحلهٔ فارسی و حالت معلم دریافت کنید.',
         },
         {
             selector: '.menu-btn[data-page="games"]',
@@ -72,39 +48,9 @@
             text: 'با دوستانتان دوئل ۵ سؤاله بدهید، در لیگ هفتگی رقابت کنید و در گفت‌وگوی دانش‌آموزان (زیر نظر معلم) دربارهٔ مسائل گفتگو کنید!',
         },
         {
-            selector: '[data-page="prediction"]',
-            title: '🎓 گزارش تسلط',
-            text: 'در گزارش تسلط می‌بینی کدام مباحث را خوب یاد گرفته‌ای و کجا به تمرین بیشتری نیاز داری. برنامه با نمره‌های آزمون‌هایت پیش‌بینی می‌کند و برای هر مبحث، مسیر مرور مناسبی پیشنهاد می‌دهد. این بخش فقط با حساب کاربری فعال است.',
-        },
-        {
-            selector: '[data-page="others"]',
-            title: '🧑‍🔬 دانشمندان — زندگی‌نامهٔ دانشمندان',
-            text: 'بخش «سایر» محل مطالب تکمیلی است و اکنون زندگی‌نامهٔ دانشمندان بزرگ ریاضی را در آن می‌یابی. روی کارت هر دانشمند بزن تا عکس و داستان زندگی‌اش را بخوانی.',
-        },
-        {
-            selector: '[data-page="olympiad"]',
-            title: '🥇 المپیاد ریاضی',
-            text: 'بخش المپیاد سؤال‌های سخت‌تر از سطح کلاس را برای هر پایه در خود دارد و برای آماده‌سازی مسابقات مناسب است. این بخش فقط زمانی در منو دیده می‌شود که مدیر آن را فعال کرده باشد.',
-        },
-        {
-            selector: '#pomo-toggle-btn',
-            title: '🍅 تایمر شناور پومودورو',
-            text: 'تایمر قابل جابه‌جایی با زمان دلخواه و اتصال مستقیم به تسک‌های شخصی شما برای تمرکز عمیق!',
-        },
-        {
-            selector: '#live-gemini-btn',
-            title: '🎙️ دستیار زندهٔ جمنای',
-            text: 'روی طوطی هوشا یا اینجا بزنید تا صفحه را ببیند، سؤالتان را بشنود و با صدای طبیعی فارسی راهنمایی‌تان کند.',
-        },
-        {
             selector: '.menu-btn[data-page="game"]',
             title: '💬 چت‌بات معلم هوشمند (طوطی دانا)',
             text: 'هر سؤالی از ریاضی داشتید (حتی با ارسال عکس تمرین!) از معلم هوشمند ۲۴ ساعته بپرسید.',
-        },
-        {
-            selector: '#install-app-btn',
-            title: '📱 نصب برنامه روی گوشی',
-            text: 'با دکمهٔ «نصب برنامه» این برنامه را مثل یک اپ به صفحهٔ اصلی گوشی اضافه کن تا بدون مرورگر و با یک ضربه بازش کنی. اگر این دکمه را نمی‌بینی، از منوی مرورگر گزینهٔ «افزودن به صفحهٔ اصلی» را انتخاب کن.',
         },
         {
             selector: '.menu-btn[data-page="help"]',
@@ -114,6 +60,7 @@
     ];
 
     let activeIdx = 0;
+    let activeSteps = []; /* اسنپ‌شات گام‌ها هنگام شروع؛ شمارنده وسط تور عوض نمی‌شود */
     let overlayEl = null;
     let spotEl = null;
     let cardEl = null;
@@ -153,6 +100,9 @@
     /* آیا تور باید خودکار پیشنهاد شود؟ */
     function shouldOfferTour() {
         try {
+            if (sessionStorage.getItem('math_onboarding_seen_session') === '1') return false;
+        } catch (_) { /* noop */ }
+        try {
             if (typeof getUserAppState === 'function') {
                 const st = getUserAppState() || {};
                 if (st.onboardingDone === true) return false;
@@ -176,6 +126,8 @@
     /* completed=true فقط وقتی کاربر آخرین گام را با «پایان» ببندد؛
        در هر دو حالت (تکمیل یا رد کردن) هم در localStorage و هم در user_app_state ذخیره می‌شود */
     function finishTour(completed) {
+        activeSteps = [];
+        try { sessionStorage.setItem('math_onboarding_seen_session', '1'); } catch (_) {}
         writeTourRecord(completed === true ? 'done' : 'skipped');
         try {
             if (typeof patchUserState === 'function') {
@@ -205,6 +157,12 @@
         return STEPS.filter(s => !!findTarget(s.selector));
     }
 
+    /* گام‌های تورِ در حال اجرا (اسنپ‌شات)؛ عناصر دیرتزریق مثل زنگ اعلان یا
+       دکمهٔ المپیاد دیگر شمارنده را بین ۱۶ و ۱۷ جابه‌جا نمی‌کنند. */
+    function tourSteps() {
+        return activeSteps.length ? activeSteps : visibleSteps();
+    }
+
     function ensureExtraCss() {
         try {
             if (document.getElementById('features-extra-css') || !document.head) return;
@@ -226,7 +184,7 @@
     }
 
     function positionCurrent(shouldScroll = false) {
-        const list = visibleSteps();
+        const list = tourSteps();
         if (!list.length || !cardEl || !spotEl) return;
         const step = list[Math.min(activeIdx, list.length - 1)];
         const target = findTarget(step.selector);
@@ -277,7 +235,7 @@
     }
 
     function renderStep() {
-        const list = visibleSteps();
+        const list = tourSteps();
         if (!list.length) { finishTour(false); return; }
         if (activeIdx >= list.length) { finishTour(true); return; }
         if (activeIdx < 0) activeIdx = 0;
@@ -307,7 +265,7 @@
     }
 
     function nextStep() {
-        const list = visibleSteps();
+        const list = tourSteps();
         if (activeIdx >= list.length - 1) {
             finishTour(true);
         } else {
@@ -377,6 +335,9 @@
         }
         ensureExtraCss();
         activeIdx = 0;
+        activeSteps = visibleSteps();
+        if (!activeSteps.length) return;
+        try { sessionStorage.setItem('math_onboarding_seen_session', '1'); } catch (_) {}
 
         overlayEl = document.createElement('div');
         overlayEl.className = 'onb-overlay';
@@ -387,7 +348,9 @@
         cardEl = document.createElement('div');
         cardEl.className = 'onb-card';
         cardEl.setAttribute('role', 'dialog');
+        cardEl.setAttribute('aria-modal', 'false');
         cardEl.setAttribute('aria-label', 'تور راهنمای برنامه');
+        cardEl.setAttribute('aria-live', 'polite');
 
         document.body.appendChild(overlayEl);
         document.body.appendChild(spotEl);
@@ -403,6 +366,12 @@
     window.closeOnboardingTour = closeOnboardingTour;
 
     /* راند ۴۸: باز/بسته شدن کشوی منو — تور موقتاً کنار می‌رود تا روی کشو نیفتد */
+    /* خروج از صفحهٔ اصلی یعنی کاربر راهش را پیدا کرده؛ تور بسته و ثبت می‌شود
+       تا در هر بخش دوباره جلویش سبز نشود. */
+    window.addEventListener('fx:page', (ev) => {
+        const page = ev && ev.detail && ev.detail.page;
+        if (cardEl && page && page !== 'home') finishTour(false);
+    });
     window.addEventListener('mnav:drawer', (ev) => {
         if (ev && ev.detail && ev.detail.open) hideTourForDrawer();
         else showTourAfterDrawer();
@@ -416,7 +385,10 @@
         if (!window.__userSessionReady) return;
         autoOffered = true;
         setTimeout(() => {
-            if (shouldOfferTour()) {
+            /* تور خودکار فقط روی صفحهٔ اصلی؛ ورود مستقیم به بخش دیگر مزاحم نمی‌شود */
+            const onHome = !document.body.dataset.activePage
+                || document.body.dataset.activePage === 'home';
+            if (onHome && shouldOfferTour()) {
                 startOnboardingTour(false);
             }
         }, 900);

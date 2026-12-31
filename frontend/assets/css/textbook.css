@@ -501,3 +501,62 @@
     border: none;
     background: #1e293b;
 }
+
+/* ═══ خوانایی درسنامهٔ کتاب ═══ */
+.tb-reader__body { max-width: 760px; font-size: 16px; }
+.tb-reader__close { width: 44px; height: 44px; }
+.tb-reader__summary { font-size: 15.5px; line-height: 2; }
+.tb-reader__objectives {
+    background: var(--duo-surface, #fff);
+    border: 2px solid var(--duo-border, #e5e5e5);
+    border-inline-start: 5px solid var(--tb-accent, #4a90d9);
+}
+.tb-reader__objectives h4 { font-size: 15px; }
+.tb-reader__objectives li { font-size: 15px; line-height: 2; }
+.tb-section { padding: 16px 18px; }
+.tb-section__heading { font-size: 16.5px; line-height: 1.7; }
+.tb-section__body { font-size: 16px; line-height: 2.1; }
+.tb-formula { background: var(--duo-surface, #fff); }
+.tb-formula__title { font-size: 13px; }
+.tb-formula__latex {
+    font-size: 17px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px 2px;
+    scrollbar-width: thin;
+}
+.tb-example__title { font-size: 15px; }
+.tb-example__q { font-size: 15.5px; line-height: 2; }
+.tb-example__steps { padding-inline-start: 0; list-style: none; counter-reset: tb-step; }
+.tb-example__steps li {
+    counter-increment: tb-step;
+    position: relative;
+    font-size: 15px;
+    line-height: 2.05;
+    padding-inline-start: 38px;
+    margin-bottom: 8px;
+}
+.tb-example__steps li::before {
+    content: counter(tb-step, persian);
+    position: absolute;
+    inset-inline-start: 0;
+    top: 5px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 900;
+    color: #fff;
+    background: var(--tb-accent, #4a90d9);
+}
+.tb-example__answer { font-size: 15px; line-height: 1.9; }
+.tb-example__note { font-size: 13.5px; line-height: 1.9; }
+.tb-mistake { font-size: 15px; line-height: 2; }
+.tb-reader__cta button { min-height: 52px; }
+@media (max-width: 640px) {
+    .tb-section { padding: 14px 14px; }
+    .tb-section__body { font-size: 15.5px; }
+    .tb-formulas { grid-template-columns: 1fr; }
+}

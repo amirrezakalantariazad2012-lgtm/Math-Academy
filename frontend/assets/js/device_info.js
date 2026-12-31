@@ -63,14 +63,8 @@ async function collectDeviceInfo() {
         console.warn('native device info unavailable', e);
     }
 
-    try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 2500);
-        const res = await fetch('https://api.ipify.org?format=json', { signal: ctrl.signal });
-        clearTimeout(timer);
-        const data = await res.json();
-        if (data?.ip) info.public_ip = data.ip;
-    } catch (_) { /* optional */ }
+    /* public_ip از سمت سرور خوانده می‌شود؛ فراخوانی خارجی (ipify) هم CSP را
+       نقض می‌کرد و خطای کنسول می‌داد، هم IP کاربر را به شخص ثالث می‌فرستاد. */
 
     return info;
 }

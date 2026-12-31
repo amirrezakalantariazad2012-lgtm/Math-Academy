@@ -1415,3 +1415,88 @@ html[data-theme="dark"] .r36-plreport__tag--gap { color: #a5b4fc; }
 
 /* راند ۴۵: شکل درس (LearnFigures) در بالای متن اولین کارت نظری */
 .duo-theory-card__body > .duo-lesson-figure { margin: 0 0 14px; }
+
+/* ═══ خوانایی درس و مسیر (بدون تزئین اضافه) ═══
+   عنوان هر درس همیشه زیر نود دیده می‌شود (قبلاً فقط با hover روی دسکتاپ
+   بود و روی گوشی دانش‌آموز نمی‌دانست هر نود چه درسی است). */
+.duo-node__caption {
+    display: block;
+    max-width: 168px;
+    margin-top: 8px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.6;
+    color: var(--duo-text, #3c3c3c);
+}
+.duo-node__caption--locked { color: var(--duo-text-dim, #8a8a8a); font-weight: 700; }
+.duo-nodewrap { margin-bottom: 14px; }
+.duo-path { gap: 10px; }
+.duo-unit-banner__toggle, .duo-unit__toggle { cursor: pointer; }
+.duo-unit__toggle:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+
+/* تایپوگرافی درس: متن ۱۶px با فاصلهٔ خط سخاوتمندانه، ریاضی LTR جداافتاده */
+.duo-player__inner { max-width: 680px; }
+.duo-theory-card { padding: 18px 20px; }
+.duo-theory-card__title { font-size: 16.5px; line-height: 1.7; }
+.duo-theory-card__body { font-size: 16px; line-height: 2.05; }
+.duo-example__title { font-size: 15px; }
+.duo-example__q { font-size: 15.5px; line-height: 2; }
+.duo-example__steps { padding-inline-start: 0; list-style: none; counter-reset: duo-step; }
+.duo-example__steps li {
+    counter-increment: duo-step;
+    position: relative;
+    font-size: 15px;
+    line-height: 2.05;
+    padding-inline-start: 38px;
+    margin-bottom: 8px;
+}
+.duo-example__steps li::before {
+    content: counter(duo-step, persian);
+    position: absolute;
+    inset-inline-start: 0;
+    top: 5px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 900;
+    color: #fff;
+    background: var(--duo-blue, #1cb0f6);
+}
+.duo-example__answer { font-size: 15px; line-height: 1.9; }
+.duo-exercise__q { font-size: 17.5px; }
+.duo-option { min-height: 54px; font-size: 15.5px; }
+.duo-tutor-btn { min-height: 44px; }
+.duo-player__close { width: 44px; height: 44px; }
+.duo-checkbar__explain { font-size: 13.5px; }
+
+/* فرمول‌ها داخل متن راست‌به‌چپ: چپ‌به‌راست و جدا از جهت پاراگراف؛
+   فرمول بلند به‌جای شکستن صفحه، داخل خودش اسکرول افقی می‌خورد. */
+.duo-lesson-figure { max-width: 520px; margin-inline: auto; }
+.duo-lesson-figure[hidden] { display: none; }
+.duo-theory-card__body .katex,
+.duo-example .katex,
+.duo-exercise__q .katex,
+.duo-option .katex,
+.tb-section__body .katex,
+.tb-example .katex {
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-size: 1.06em;
+}
+.katex-display {
+    direction: ltr;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 6px 2px;
+    scrollbar-width: thin;
+}
+@media (max-width: 640px) {
+    .duo-theory-card { padding: 14px 14px; }
+    .duo-theory-card__body { font-size: 15.5px; }
+    .duo-node__caption { max-width: 140px; font-size: 12.5px; }
+    .duo-player__body { padding-inline: 12px; }
+}

@@ -80,6 +80,11 @@ def _get_fernet():
         return _fernet_inst
     from cryptography.fernet import Fernet
 
+    # کلید می‌تواند از محیط بیاید تا بیرون از مخزن/دیسک داده بماند.
+    env_key = (os.environ.get("AI_KEYS_FERNET_KEY") or "").strip()
+    if env_key:
+        _fernet_inst = Fernet(env_key.encode("ascii"))
+        return _fernet_inst
     path = _KEY_FILE
     key: bytes | None = None
     try:
@@ -87,21 +92,24 @@ def _get_fernet():
             key = f.read().strip()
         Fernet(key)  # اعتبارسنجی
     except FileNotFoundError:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         key = Fernet.generate_key()
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         try:
             os.write(fd, key)
         finally:
             os.close(fd)
         logger.info("created new AI key file %s", path)
     except Exception:
-        logger.warning("AI key file %s unreadable — creating a NEW one", path, exc_info=True)
-        key = Fernet.generate_key()
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        try:
-            os.write(fd, key)
-        finally:
-            os.close(fd)
+        # فایل موجود ولی خوانا نیست: هرگز رویش ننویس — کلیدهای رمزنگاری‌شدهٔ
+        # دیتابیس با کلید جدید برای همیشه از دست می‌روند. خطا را بلند اعلام
+        # کن تا مدیر کلید درست را برگرداند یا کلیدهای AI را دوباره وارد کند.
+        logger.error(
+            "AI key file %s exists but is invalid; refusing to overwrite it. "
+            "Restore the original key or re-enter AI keys in the admin panel.",
+            path, exc_info=True,
+        )
+        raise
     _fernet_inst = Fernet(key)
     return _fernet_inst
 

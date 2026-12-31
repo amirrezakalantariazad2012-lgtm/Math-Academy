@@ -38,6 +38,9 @@ os.environ.pop("DATABASE_URL", None)
 os.environ.pop("REMOTE_DATABASE_URL", None)
 os.environ.pop("API_SERVER_URL", None)
 os.environ["LOCAL_SQLITE_PATH"] = str(_TEST_DB_PATH)
+# No default admin password exists anymore; tests provide their own.
+os.environ["ADMIN_USERNAME"] = "admin"
+os.environ["ADMIN_PASSWORD"] = "test-admin-pass-123"
 
 
 def _cleanup_tmp_dir() -> None:

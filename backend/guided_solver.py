@@ -11,9 +11,43 @@
 """
 from __future__ import annotations
 
+import ast
 import math
+import operator
 import re
 from fractions import Fraction
+
+
+def _safe_eval_numeric(raw: str) -> float:
+    """Evaluate a numeric +-*/()** expression without eval(), with size caps.
+
+    Prevents DoS via huge exponents (e.g. 9**9**9) that the old eval() allowed.
+    """
+    if len(raw) > 100:
+        raise ValueError("عبارت خیلی طولانی است.")
+    tree = ast.parse(raw, mode="eval")
+    ops = {ast.Add: operator.add, ast.Sub: operator.sub,
+           ast.Mult: operator.mul, ast.Div: operator.truediv,
+           ast.Pow: operator.pow, ast.USub: operator.neg, ast.UAdd: operator.pos}
+    def ev(node):
+        if isinstance(node, ast.Expression):
+            return ev(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            if abs(node.value) > 10**6:
+                raise ValueError("عدد خیلی بزرگ است.")
+            return float(node.value)
+        if isinstance(node, ast.BinOp) and type(node.op) in ops:
+            left, right = ev(node.left), ev(node.right)
+            if isinstance(node.op, ast.Pow) and (abs(right) > 100 or abs(left) > 10**4):
+                raise ValueError("توان خیلی بزرگ است.")
+            result = ops[type(node.op)](left, right)
+            if isinstance(result, complex) or not math.isfinite(result) or abs(result) > 10**15:
+                raise ValueError("نتیجه خیلی بزرگ است.")
+            return result
+        if isinstance(node, ast.UnaryOp) and type(node.op) in ops:
+            return ops[type(node.op)](ev(node.operand))
+        raise ValueError("عبارت نامعتبر است.")
+    return float(ev(tree))
 
 _FA = "۰۱۲۳۴۵۶۷۸۹"
 _DOLLAR = re.compile(r"\$([^$]+)\$")
@@ -633,7 +667,7 @@ def _guided_power(eng, p) -> dict:
         raise ValueError("عبارت نامعتبر است — فقط اعداد، ^، *، /، +، − و پرانتز.")
     expr_fa = raw.replace("**", "^").replace(" ", "")
     try:
-        val = float(eval(raw, {"__builtins__": {}}, {}))
+        val = _safe_eval_numeric(raw)
     except ZeroDivisionError:
         raise ValueError("تقسیم بر صفر!")
     except Exception:

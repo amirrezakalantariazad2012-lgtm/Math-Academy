@@ -467,9 +467,11 @@
         renderList();
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
-        setTimeout(() => { loadTasks(); }, 350);
-    });
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => { loadTasks(); }, 350);
+        });
+    } /* لود تنبل: initPersonalTasksPanel هنگام ورود به بخش داده را می‌گیرد */
 
     window.PersonalTasks = {
         loadTasks,

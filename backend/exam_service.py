@@ -27,13 +27,13 @@ from datetime import datetime as _dt
 
 
 def _now_iso() -> str:
-    return _dt.utcnow().isoformat(sep=" ", timespec="seconds")
+    return _dt.now(timezone.utc).replace(tzinfo=None).isoformat(sep=" ", timespec="seconds")
 import logging
 import random
 import re
 import secrets
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from flask import jsonify, request
 
@@ -245,7 +245,12 @@ def _select_questions(pool: list[dict], total: int, big_topics: set[int]) -> lis
 
     rng = random.Random(secrets.randbits(48))
     used: set[int] = set()
+    # بانک تولیدی صورت‌های تکراری زیادی دارد؛ یک صورت نباید دوبار در یک آزمون بیاید
+    used_texts: set[str] = set()
     picked: list[dict] = []
+
+    def _text_key(q: dict) -> str:
+        return " ".join(str(q.get("text") or "").split())
 
     def _topic_quota_left(tid: int) -> int:
         served_in_topic = sum(1 for q in picked if int(q["topic_id"]) == tid)
@@ -278,11 +283,12 @@ def _select_questions(pool: list[dict], total: int, big_topics: set[int]) -> lis
             ]
             chosen = rng.choices(candidates, weights=weights, k=1)[0]
             candidates.remove(chosen)
-            if chosen["id"] in used:
+            if chosen["id"] in used or _text_key(chosen) in used_texts:
                 continue
             if bucket == "easy" and _easy_capped(int(chosen["topic_id"])):
                 continue     # سؤال آسانِ این مبحث بزرگ پر شده — بقیه را امتحان کن
             used.add(chosen["id"])
+            used_texts.add(_text_key(chosen))
             picked.append(chosen)
             need -= 1
 
@@ -292,7 +298,13 @@ def _select_questions(pool: list[dict], total: int, big_topics: set[int]) -> lis
         rest = [q for q in pool if q["id"] not in used]
         # اولویت: سخت > متوسط > آسان (ضد «خیلی ساده»)
         rest.sort(key=lambda q: {"hard": 0, "medium": 1, "easy": 2}[q["bucket"]])
-        picked.extend(rest[:remaining])
+        for q in rest:
+            if len(picked) >= total:
+                break
+            if _text_key(q) in used_texts:
+                continue
+            used_texts.add(_text_key(q))
+            picked.append(q)
 
     rng.shuffle(picked)
     return picked[:total]
@@ -1092,7 +1104,7 @@ def _grade_and_store(user: dict, exam: dict, client_elapsed=None) -> dict:
                 # کم‌کردنِ utcnow از آن منفی و بعد صفر می‌شد («زمان: ۰:۰۰»). هر دو مبنا
                 # محاسبه و تنها مقدار معتبر (نامنفی و کمتر از ۶ ساعت) پذیرفته می‌شود.
                 candidates = (
-                    (datetime.utcnow() - st_dt).total_seconds(),
+                    (datetime.now(timezone.utc).replace(tzinfo=None) - st_dt).total_seconds(),
                     (datetime.now() - st_dt).total_seconds(),
                 )
                 valid = [int(c) for c in candidates if 0 <= c <= 6 * 3600]
@@ -1181,7 +1193,7 @@ def _grade_and_store(user: dict, exam: dict, client_elapsed=None) -> dict:
             _apply_elo_results(learning, tid, items, k=16)
         update_quest_progress(learning, "quiz")
 
-        now_iso = datetime.utcnow().isoformat()
+        now_iso = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
         gam = register_activity_xp(learning, 0)
         _alog = state.get("activityLog") if isinstance(state.get("activityLog"), list) else []
         _alog.insert(0, {"type": "quiz", "title": "ثبت آزمون هوشمند", "at": now_iso})

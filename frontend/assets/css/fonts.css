@@ -21,24 +21,11 @@
     font-style: normal;
     font-display: swap;
 }
-@font-face {
-    font-family: 'Sahel';
-    src: url('/assets/fonts/Sahel-SemiBold.woff2') format('woff2');
-    font-weight: 600;
-    font-style: normal;
-    font-display: swap;
-}
+/* Sahel فقط Regular+Bold: وزن‌های ۶۰۰ تا ۹۰۰ به Bold نگاشت می‌شوند (۷۲KB کمتر) */
 @font-face {
     font-family: 'Sahel';
     src: url('/assets/fonts/Sahel-Bold.woff2') format('woff2');
-    font-weight: 700;
-    font-style: normal;
-    font-display: swap;
-}
-@font-face {
-    font-family: 'Sahel';
-    src: url('/assets/fonts/Sahel-Black.woff2') format('woff2');
-    font-weight: 800 900;
+    font-weight: 600 900;
     font-style: normal;
     font-display: swap;
 }

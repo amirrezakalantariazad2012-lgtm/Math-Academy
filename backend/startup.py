@@ -187,6 +187,17 @@ def _run_startup_once() -> None:
     warm_access_block_cache()
     logger.info('startup: warm_access_block_cache complete')
 
+    # xp_events / personal_tasks are read by profile stats, notifications
+    # and AI context before their own routes ever run; create them here so
+    # a fresh DB does not log "no such table" on first load.
+    try:
+        from backend.league import ensure_league_schema
+        ensure_league_schema()
+        from backend.personal_tasks import ensure_personal_tasks_schema
+        ensure_personal_tasks_schema()
+    except Exception:
+        logger.exception("startup: league/personal-tasks schema ensure failed")
+
     logger.info('startup: calling seed_admin_user')
     seed_admin_user()
     logger.info('startup: seed_admin_user complete')

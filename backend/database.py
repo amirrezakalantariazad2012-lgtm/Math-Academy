@@ -4,6 +4,7 @@ Uses PostgreSQL in server deployments and SQLite for desktop/client runtime.
 All SQL uses %s placeholders; SQLite parameter markers are converted automatically.
 """
 import hashlib
+import hmac
 import logging
 import os
 import re
@@ -94,8 +95,8 @@ if _runtime_mode == "server":
             return False
 
     if not _validate_database_url(DATABASE_URL):
-        logger.error(f"Invalid DATABASE_URL: {DATABASE_URL}\nExpected: postgresql://user:password@host:port/database")
-        raise ValueError(f"Invalid DATABASE_URL: {DATABASE_URL}")
+        logger.error("Invalid DATABASE_URL format. Expected: postgresql://user:password@host:port/database")
+        raise ValueError("Invalid DATABASE_URL format")
 
     if psycopg2 is None:
         raise ImportError("psycopg2 is required in server runtime")
@@ -314,9 +315,47 @@ class DatabaseConnection:
             i += 1
         return "".join(out)
 
+    @staticmethod
+    def _collapse_sql_whitespace(sql: str) -> str:
+        """Collapse whitespace runs outside '...' literals only.
+
+        A blanket " ".join(sql.split()) would corrupt literals containing
+        significant spaces/newlines (e.g. seeded Persian text)."""
+        out = []
+        in_sq = False
+        pending_space = False
+        i, n = 0, len(sql)
+        while i < n:
+            ch = sql[i]
+            if in_sq:
+                out.append(ch)
+                if ch == "'":
+                    if i + 1 < n and sql[i + 1] == "'":
+                        out.append("'")
+                        i += 2
+                        continue
+                    in_sq = False
+                i += 1
+                continue
+            if ch == "'":
+                if pending_space and out:
+                    out.append(" ")
+                pending_space = False
+                in_sq = True
+                out.append(ch)
+            elif ch.isspace():
+                pending_space = True
+            else:
+                if pending_space and out:
+                    out.append(" ")
+                pending_space = False
+                out.append(ch)
+            i += 1
+        return "".join(out)
+
     def execute(self, sql: str, parameters=None):
         """Execute SQL query with %s (or ?) placeholders safely on SQLite and PostgreSQL."""
-        sql = " ".join(sql.split())
+        sql = self._collapse_sql_whitespace(sql)
         params = self._coerce_params(parameters)
         sql = self._normalize_placeholders(sql, self._is_sqlite, bool(params))
 
@@ -326,7 +365,7 @@ class DatabaseConnection:
             else:
                 cursor = self._conn.cursor(cursor_factory=RealDictCursor)
             try:
-                logger.debug('SQL exec start: %s ; params=%s', sql[:200], params)
+                logger.debug('SQL exec start: %s', sql[:200])
                 t0 = time.time()
                 cursor.execute(sql, params)
                 t1 = time.time()
@@ -334,7 +373,9 @@ class DatabaseConnection:
                 self._active_cursor = cursor
                 return _DbCursor(cursor)
             except Exception as e:
-                logger.error(f"SQL error: {e}\nSQL: {sql}\nParams: {params}")
+                # Params are never logged: they carry password hashes,
+                # sealed passwords and encrypted API keys.
+                logger.error(f"SQL error: {e}\nSQL: {sql}")
                 raise
 
         if self._is_sqlite and _sqlite_sql_is_write(sql):
@@ -354,7 +395,7 @@ class DatabaseConnection:
 
     def executemany(self, sql: str, seq_of_parameters):
         """Execute same SQL with multiple parameter sets."""
-        sql = " ".join(sql.split())
+        sql = self._collapse_sql_whitespace(sql)
         sql = self._normalize_placeholders(sql, self._is_sqlite, bool(seq_of_parameters))
 
         def _run():
@@ -457,32 +498,6 @@ def with_db_retry(fn, *, max_attempts: int = _DB_BUSY_RETRIES, base_delay: float
     if last_exc:
         raise last_exc
     raise RuntimeError("Exhausted retries")
-
-
-def _ensure_column_exists(conn: DatabaseConnection, table_name: str, column_name: str, definition: str) -> None:
-    """Add a column if it does not exist in the table."""
-    try:
-        if getattr(conn, '_is_sqlite', False):
-            cursor = conn.execute(f"PRAGMA table_info({table_name})")
-            existing = [row['name'] for row in cursor.fetchall()]
-            if column_name in existing:
-                return
-            conn.execute(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {definition}")
-            conn.commit()
-            logger.info(f"Added column {column_name} to {table_name}")
-            return
-
-        cursor = conn.execute(
-            "SELECT column_name FROM information_schema.columns "
-            "WHERE table_schema='public' AND table_name=%s AND column_name=%s",
-            (table_name, column_name),
-        )
-        if cursor.fetchone() is None:
-            conn.execute(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {definition}")
-            conn.commit()
-            logger.info(f"Added column {column_name} to {table_name}")
-    except Exception as e:
-        logger.warning(f"Could not add column {column_name} to {table_name}: {e}")
 
 
 def get_table_columns(conn: DatabaseConnection, table_name: str) -> list[str]:
@@ -699,8 +714,25 @@ def verify_user_password(user: Any, password: str) -> tuple[bool, bool]:
             return check_password_hash(stored_old, password), True
         except Exception:
             return False, False
-    ok = stored_old == _legacy_sha256(password)
+    ok = hmac.compare_digest(stored_old, _legacy_sha256(password))
     return ok, ok
+
+
+# Hash of a random throwaway password (not a credential). Verifying against
+# it for unknown usernames makes login timing independent of whether the
+# account exists (measured before: ~540ms wrong-password vs ~70ms unknown).
+_DUMMY_PASSWORD_HASH = (
+    "pbkdf2:sha256:600000$GmPmxHaoxxJpGlkf$"
+    "937471298f2697bb6e4ef162eaf710a3a1589574a044dd34db2d8390ca577ab0"
+)
+
+
+def verify_dummy_password(password: str) -> None:
+    """Burn the same KDF time as a real verification; result is discarded."""
+    try:
+        check_password_hash(_DUMMY_PASSWORD_HASH, password or "x")
+    except Exception:
+        pass
 
 
 def upgrade_user_password_hash(user_id: int, password: str) -> None:
@@ -745,10 +777,18 @@ def _ensure_column_exists(conn: DatabaseConnection, table_name: str, column_name
         logger.warning(f"Could not add column {column_name} to {table_name}: {e}")
 
 
-# ادمین پیش‌فرض: admin / admin — با متغیرهای محیطی ADMIN_USERNAME / ADMIN_PASSWORD
-# می‌توان آن را تغییر داد (فایل .env.desktop).
+# ادمین فقط وقتی ساخته می‌شود که ADMIN_PASSWORD در محیط ست شده و قوی باشد؛
+# هیچ رمز پیش‌فرضی (مثل admin/admin) وجود ندارد.
 ADMIN_USERNAME = (os.getenv("ADMIN_USERNAME") or "admin").strip() or "admin"
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD") or "admin"
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD") or ""
+
+
+def _configured_admin_password() -> str | None:
+    """Return the env admin password if set and minimally strong, else None."""
+    pw = os.getenv("ADMIN_PASSWORD") or ADMIN_PASSWORD or ""
+    if len(pw) < 8 or pw.lower() in {"admin", "password", "12345678"}:
+        return None
+    return pw
 ADMIN_FULLNAME = "پادشاه اعظم دم پنبه ای"
 ADMIN_GRADE = "۸"
 
@@ -995,9 +1035,13 @@ def init_db():
         conn.commit()
         logger.info("Database schema initialized")
 
-        # Create/refresh the admin user (default: admin/admin) on every init.
+        # Create/refresh the admin user only with a configured strong password.
         try:
-            admin_pass_hash = hash_password(ADMIN_PASSWORD)
+            _admin_pw = _configured_admin_password()
+            if _admin_pw is None:
+                logger.warning("ADMIN_PASSWORD not set/weak; skipping admin seed")
+                raise RuntimeError("admin password not configured")
+            admin_pass_hash = hash_password(_admin_pw)
             cursor = conn.execute(
                 "SELECT id FROM users WHERE LOWER(username)=LOWER(%s) LIMIT 1",
                 (ADMIN_USERNAME,)
@@ -1005,12 +1049,12 @@ def init_db():
             admin = cursor.fetchone()
             if admin:
                 conn.execute(
-                    "UPDATE users SET password=%s, password_hash=%s, fullname=%s, grade=%s WHERE id=%s",
+                    "UPDATE users SET password=%s, password_hash=%s, fullname=%s, grade=%s, role='admin' WHERE id=%s",
                     (admin_pass_hash, admin_pass_hash, ADMIN_FULLNAME, ADMIN_GRADE, admin['id'])
                 )
             else:
                 conn.execute(
-                    "INSERT INTO users(fullname, username, password, password_hash, grade) VALUES(%s, %s, %s, %s, %s)",
+                    "INSERT INTO users(fullname, username, password, password_hash, grade, role) VALUES(%s, %s, %s, %s, %s, 'admin')",
                     (ADMIN_FULLNAME, ADMIN_USERNAME, admin_pass_hash, admin_pass_hash, ADMIN_GRADE)
                 )
             conn.commit()
@@ -1028,22 +1072,33 @@ def init_db():
 
 
 def seed_admin_user() -> None:
-    """Seed/refresh the admin user (default admin/admin) idempotently."""
+    """Seed/refresh the admin user idempotently (requires ADMIN_PASSWORD env)."""
     def _seed():
+        _admin_pw = _configured_admin_password()
+        if _admin_pw is None:
+            logger.warning("ADMIN_PASSWORD not set/weak; skipping admin seed")
+            return
         conn = get_db()
         try:
-            password_hash = hash_password(ADMIN_PASSWORD)
+            password_hash = hash_password(_admin_pw)
             cursor = conn.execute(
                 "SELECT id FROM users WHERE LOWER(username)=LOWER(%s) LIMIT 1",
                 (ADMIN_USERNAME,)
             )
             existing = cursor.fetchone()
 
+            has_role = "role" in get_table_columns(conn, "users")
             if existing:
                 conn.execute(
                     "UPDATE users SET fullname=%s, username=%s, password=%s, password_hash=%s, grade=%s, "
-                    "chat_blocked=0, access_blocked=0 WHERE id=%s",
+                    "chat_blocked=0, access_blocked=0" + (", role='admin'" if has_role else "") + " WHERE id=%s",
                     (ADMIN_FULLNAME, ADMIN_USERNAME, password_hash, password_hash, ADMIN_GRADE, existing['id'])
+                )
+            elif has_role:
+                conn.execute(
+                    "INSERT INTO users(fullname, username, password, password_hash, grade, avatar, xp, "
+                    "chat_blocked, access_blocked, role) VALUES(%s, %s, %s, %s, %s, %s, 0, 0, 0, 'admin')",
+                    (ADMIN_FULLNAME, ADMIN_USERNAME, password_hash, password_hash, ADMIN_GRADE, None)
                 )
             else:
                 conn.execute(
@@ -1139,9 +1194,12 @@ def create_user(username: str, password: str, fullname: str, grade: str):
 
 
 def reset_users_to_admin_only() -> None:
-    """Reset users."""
+    """Reset users (requires a configured strong ADMIN_PASSWORD)."""
+    pw = _configured_admin_password()
+    if pw is None:
+        raise RuntimeError("ADMIN_PASSWORD is not set or is too weak; refusing to reset users")
     from backend.maintenance import prepare_delivery_database
-    prepare_delivery_database(ADMIN_PASSWORD)
+    prepare_delivery_database(pw)
 
 
 

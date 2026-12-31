@@ -4,7 +4,20 @@
 (function initAnalogClock() {
     const canvas = document.getElementById('clock');
     const dateEl = document.getElementById('date');
-    if (!canvas) return;
+    if (!canvas) {
+        /* ساعت آنالوگ از سایدبار حذف شد (۲۳۹px جا می‌گرفت و منو را در صفحهٔ
+           چت فشرده می‌کرد)؛ فقط تاریخ شمسی جمع‌وجور می‌ماند. */
+        if (!dateEl) return;
+        const paintDate = () => {
+            const now = new Date();
+            dateEl.textContent = (typeof formatFaDateTime === 'function')
+                ? formatFaDateTime(now, {})
+                : now.toLocaleDateString('fa-IR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        };
+        paintDate();
+        setInterval(paintDate, 60 * 1000);
+        return;
+    }
 
     const ctx = canvas.getContext('2d');
     const SIZE = 180;

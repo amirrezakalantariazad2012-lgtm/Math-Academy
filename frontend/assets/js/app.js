@@ -83,9 +83,11 @@ function updateFullscreenButtonState() {
  * Toggle sidebar visibility
  */
 function toggleSidebar() {
+    const _sbBtn = document.getElementById('sidebar-toggle');
     const sidebar = document.querySelector('.sidebar');
     if (sidebar) {
         sidebar.classList.toggle('collapsed');
+        if (_sbBtn) _sbBtn.setAttribute('aria-expanded', String(!sidebar.classList.contains('collapsed')));
         if (typeof saveSidebarState === 'function') {
             saveSidebarState();
         }
@@ -1532,15 +1534,78 @@ function animatePageSwap(page, pageData) {
     }, 220);
 }
 
+let _pendingNavTarget = null;
+
+function showSectionLoading(on) {
+    let el = document.getElementById('section-loading');
+    if (on) {
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'section-loading';
+            el.className = 'section-loading';
+            el.setAttribute('role', 'status');
+            el.textContent = 'در حال بارگذاری…';
+            document.body.appendChild(el);
+        }
+        el.hidden = false;
+    } else if (el) {
+        el.hidden = true;
+    }
+}
+
+/* پروفایل صفحهٔ جدا نیست؛ مودال است. لینک عمیق /profile و #/profile
+   باید همان مودال را روی صفحهٔ فعلی باز کند (قبلاً به #/home می‌افتاد). */
+function openProfileRoute(tab) {
+    const open = () => {
+        if (tab === 'history' && typeof window.openProfileHistory === 'function') {
+            window.openProfileHistory();
+        } else if (typeof window.openProfileModal === 'function') {
+            window.openProfileModal();
+        }
+    };
+    if (typeof window.openProfileModal === 'function') { open(); return; }
+    if (window.LazySections) {
+        showSectionLoading(true);
+        window.LazySections.ensure('profile').then(() => { showSectionLoading(false); open(); });
+    }
+}
+window.openProfileRoute = openProfileRoute;
+
 function navigateToPage(page, options = {}) {
     if (!page) return;
 
+    /* نام‌های بیرونی بخش‌ها → نام داخلی */
+    if (page === 'chatbot') page = 'game';
+    if (page === 'settings') page = 'profile';
     /* بخش جزوات کامل حذف شده — هر ارجاع قدیمی به خانه هدایت می‌شود */
     if (page === 'notes') page = 'home';
-    /* راند ۲۸: صفحهٔ مستقل «سوابق» حذف شد — به تب سوابق داخل پروفایل می‌رود */
-    if (page === 'history') {
-        if (typeof window.openProfileHistory === 'function') { window.openProfileHistory(); return; }
+    /* پروفایل و سوابق: مودال روی صفحهٔ فعلی + هش #/profile */
+    if (page === 'profile' || page === 'history') {
+        if (!options.fromPop) {
+            try {
+                history.pushState({ mathPage: 'profile', t: Date.now() }, '', '#/profile');
+            } catch (e) { /* قاب جاسازی‌شده */ }
+        }
+        openProfileRoute(page === 'history' ? 'history' : null);
+        return;
     }
+
+    /* باندل تنبل بخش: اولین ورود، کد آن بخش دانلود می‌شود؛ تا آماده‌شدن،
+       صفحهٔ فعلی سر جایش می‌ماند (نه صفحهٔ خالی/نیمه‌کاره). */
+    if (!options.__bundleReady && window.LazySections
+            && window.LazySections.bundles[page]
+            && !window.LazySections.isLoaded(page)) {
+        _pendingNavTarget = page;
+        showSectionLoading(true);
+        window.LazySections.ensure(page).then(() => {
+            showSectionLoading(false);
+            if (_pendingNavTarget !== page) return; /* کاربر جای دیگری رفت */
+            _pendingNavTarget = null;
+            navigateToPage(page, Object.assign({}, options, { __bundleReady: true }));
+        });
+        return;
+    }
+    _pendingNavTarget = null;
 
     const guestOnlyLocked = ['history', 'prediction', 'game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel'];
     if (
@@ -1605,11 +1670,15 @@ const SPA_PATH_ALIASES = {
     chatbot: 'game',
     admin: 'adminpanel',
     teacher: 'teacherpanel',
+    settings: 'profile',
 };
+/* نام بیرونی هر صفحه در هش: چت‌بات #/chatbot است نه #/game */
+const SPA_PAGE_HASH = { game: 'chatbot' };
+function pageHash(page) { return '#/' + (SPA_PAGE_HASH[page] || page); }
 const SPA_KNOWN_PAGES = new Set([
     'home', 'learn', 'quiz', 'proofs', 'solver', 'prediction',
     'others', 'challenges', 'games', 'game', 'about', 'help',
-    'adminpanel', 'tasks', 'myplanner', 'teacherpanel', 'olympiad',
+    'adminpanel', 'tasks', 'myplanner', 'teacherpanel', 'olympiad', 'profile',
 ]);
 function resolveInitialRoute() {
     const hm = (location.hash || '').match(/^#\/([a-z0-9_-]+)/i);
@@ -1632,20 +1701,25 @@ function syncHistory(options) {
     if (options && options.fromPop) return;
     try {
         if (currentHistoryPage() !== currentPage) {
-            history.pushState({ mathPage: currentPage, t: Date.now() }, '', '#/' + currentPage);
+            history.pushState({ mathPage: currentPage, t: Date.now() }, '', pageHash(currentPage));
         } else {
-            history.replaceState({ mathPage: currentPage, t: Date.now() }, '', '#/' + currentPage);
+            history.replaceState({ mathPage: currentPage, t: Date.now() }, '', pageHash(currentPage));
         }
     } catch (e) { /* قاب جاسازی‌شده (pywebview و …) ممکن است history نداشته باشد */ }
 }
 function onPopState(ev) {
     const target = (ev && ev.state && ev.state.mathPage) || currentHistoryPage() || 'home';
+    if (target === 'profile') { openProfileRoute(null); return; }
+    if (typeof window.closeProfileModal === 'function'
+            && !document.getElementById('profile-modal')?.hidden) {
+        window.closeProfileModal();
+    }
     if (target === currentPage) {
         // state نیست و هش همین پنل است → Back نهایی؛ یک entry نگه‌دارنده اضافه می‌کنیم
         // تا دفعهٔ بعد Back دوباره داخل برنامه بماند.
         try {
             __suppressNextPop = true;
-            history.pushState({ mathPage: currentPage, t: Date.now() }, '', '#/' + currentPage);
+            history.pushState({ mathPage: currentPage, t: Date.now() }, '', pageHash(currentPage));
             setTimeout(() => { __suppressNextPop = false; }, 250);
         } catch (e) {}
         return;
@@ -1662,6 +1736,11 @@ function initHistoryNavigation(initialRoute) {
     });
     /* ورود اولیه: اگر مسیر مستقیم (/proofs, /learn, ...) یا هش پنل داشت، همان پنل باز شود */
     const initial = initialRoute || currentHistoryPage();
+    if (initial === 'profile') {
+        /* /profile یا #/profile: خانه زیر مودال می‌ماند، هش همان #/profile */
+        try { history.replaceState({ mathPage: 'profile', t: Date.now() }, '', '#/profile'); } catch (e) {}
+        return;
+    }
     if (initial && initial !== currentPage) {
         const guestOnlyLocked = ['game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'prediction', 'history'];
         if (!guestOnlyLocked.includes(initial) || (typeof isGuestUser === 'function' && !isGuestUser())) {
@@ -1685,6 +1764,21 @@ function initSidebarNavigation() {
     });
 }
 window.navigateToPage = navigateToPage;
+
+/* همگام‌سازی هش با مودال پروفایل: بازشدن از سایدبار → #/profile،
+   بستن → برگشت به هش صفحهٔ فعلی (Back مرورگر هم مودال را می‌بندد). */
+window.addEventListener('profile:opened', () => {
+    if (currentHistoryPage() !== 'profile') {
+        try { history.pushState({ mathPage: 'profile', t: Date.now() }, '', '#/profile'); } catch (e) {}
+    }
+});
+window.addEventListener('profile:closed', () => {
+    if (currentHistoryPage() === 'profile') {
+        try {
+            history.replaceState({ mathPage: currentPage, t: Date.now() }, '', pageHash(currentPage));
+        } catch (e) {}
+    }
+});
 
 // initProofsInteractions is defined in proofs_enhanced.js
 
@@ -1723,15 +1817,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     initHomeChapterInteractions();
     if (typeof initProfileInteractions === 'function') initProfileInteractions();
 
+    if (initialRoute === 'profile') {
+        openProfileRoute(null);
+    }
     const savedPage = (typeof getUserAppState === 'function' && getUserAppState().currentPage) || 'home';
-    const targetPage = initialRoute || (savedPage && savedPage !== 'home' ? savedPage : null);
+    const targetPage = (initialRoute && initialRoute !== 'profile')
+        ? initialRoute
+        : (!initialRoute && savedPage && savedPage !== 'home' && savedPage !== 'profile' ? savedPage : null);
     if (targetPage && targetPage !== currentPage) {
         const guestOnlyLocked = ['game', 'challenges', 'games', 'adminpanel', 'tasks', 'teacherpanel', 'prediction', 'history'];
         if (!guestOnlyLocked.includes(targetPage) || (typeof isGuestUser === 'function' && !isGuestUser())) {
             currentPage = '';
             navigateToPage(targetPage, { force: true });
         }
-    } else if (!initialRoute && currentPage === 'home') {
+    } else if ((!initialRoute || initialRoute === 'profile') && currentPage === 'home') {
         if (typeof refreshUserUI === 'function') refreshUserUI();
         if (typeof window.applyHomeLocks === 'function') window.applyHomeLocks();
         /* راند ۳۹: بریفینگ خانه در اولین بارگذاری — بعد از آماده‌شدن نشست */

@@ -510,5 +510,9 @@
         btn?.addEventListener('click', () => window.openLiveGemini());
     }
 
-    document.addEventListener('DOMContentLoaded', mountLiveEntry);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', mountLiveEntry);
+    } else {
+        mountLiveEntry();
+    }
 })();

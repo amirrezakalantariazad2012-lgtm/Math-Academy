@@ -227,7 +227,7 @@ def _apply_elo_results(learning: dict, topic_id, results: list[dict], k: float =
         "elo": round(max(ELO_MIN, min(ELO_MAX, elo)), 1),
         "attempts": attempts,
         "correct": correct,
-        "lastAt": _dt.datetime.utcnow().isoformat(),
+        "lastAt": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat(),
     })
     mastery[key] = row
 
@@ -388,7 +388,7 @@ def get_daily_quests(learning: dict) -> list[dict]:
     _normalize_learning(learning)
     _ensure_quests_for_today(learning)
     today = _today()
-    utc_today = _dt.datetime.utcnow().date().isoformat()
+    utc_today = _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).date().isoformat()
     daily = learning.get("dailyXp") or {}
     daily_xp = int(daily.get("xp", 0)) if daily.get("date") == today else 0
 
@@ -866,11 +866,14 @@ def complete_lesson(state: dict, lesson_id: str, results: list[dict], hearts_lef
     prev_best = prev.get("bestAccuracy") or 0
     best = max(float(prev_best), accuracy)
 
-    xp_award = int(lesson.get("xp", 15))
-    if accuracy >= 0.95:
-        xp_award += 5  # perfect bonus
     if first_time:
-        xp_award += 10  # first-clear bonus
+        xp_award = int(lesson.get("xp", 15)) + 10  # first-clear bonus
+        if accuracy >= 0.95:
+            xp_award += 5  # perfect bonus
+    else:
+        # مرور درسِ کامل‌شده پاداش کوچک دارد؛ قبلاً هر تکرار XP کامل
+        # (۱۵ تا ۲۰) می‌داد و فارم سطح/لیگ ممکن بود.
+        xp_award = 5 if accuracy >= 0.7 else 2
     gems_award = 2 if first_time else 0
     if gems_award:
         learning["gems"] = int(learning.get("gems", 0) or 0) + gems_award

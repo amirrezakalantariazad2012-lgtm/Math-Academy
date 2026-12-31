@@ -210,7 +210,7 @@ def complete_tb_lesson(state: dict, lesson_id: str, results: list[dict], hearts_
 
     progress[lesson_id] = {
         "completed": True,
-        "completedAt": _dt.datetime.utcnow().isoformat(),
+        "completedAt": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat(),
         "stars": max(stars, int(prev.get("stars", 0))),
         "bestAccuracy": round(best, 3),
         "attempts": int(prev.get("attempts", 0)) + 1,
@@ -309,7 +309,7 @@ def complete_chapter_test(state: dict, chapter_id: str, results: list[dict]) -> 
     tests[chapter_id] = {
         "passed": bool(passed) or bool(prev.get("passed")),
         "bestAccuracy": round(max(float(prev.get("bestAccuracy") or 0), accuracy), 3),
-        "completedAt": _dt.datetime.utcnow().isoformat(),
+        "completedAt": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat(),
     }
 
     topic_ids = ch.get("topicIds") or []

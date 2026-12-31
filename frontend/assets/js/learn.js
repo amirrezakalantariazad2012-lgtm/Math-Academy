@@ -161,7 +161,13 @@
 
         /* راند ۱۵ (ایراد داور ۲): دکمهٔ «مرور درس جبرانی» از تحلیل خطای آزمون —
            قبلاً __pendingLessonId ست می‌شد ولی هیچ‌جا خوانده نمی‌شد (دکمهٔ مرده) */
-        if (window.__pendingLessonId) {
+        if (window.__pendingTbLessonId) {
+            const tbId = String(window.__pendingTbLessonId);
+            window.__pendingTbLessonId = null;
+            setTimeout(() => {
+                try { openTbLesson(tbId); } catch (_) { /* noop */ }
+            }, 500);
+        } else if (window.__pendingLessonId) {
             const lessonId = String(window.__pendingLessonId);
             window.__pendingLessonId = null;
             setTimeout(() => {
@@ -565,7 +571,9 @@
                 : `<span class="duo-unit-banner__num">${fa(ui + 1)}</span>`;
             return `
             <div class="duo-unit ${u.state === 'locked' ? 'duo-unit--locked' : ''} ${collapsed ? 'duo-unit--collapsed' : ''} ${doneUnit ? 'duo-unit--done' : ''} ${u.isStart ? 'duo-unit--start' : ''}" data-unit="${esc(u.id)}" style="--u-c:${esc(u.color || '#7ab648')}">
-                <div class="duo-unit-banner duo-unit__toggle ${doneUnit ? 'duo-unit-banner--done' : ''}" data-toggle-unit="${esc(u.id)}">
+                <div class="duo-unit-banner duo-unit__toggle ${doneUnit ? 'duo-unit-banner--done' : ''}" data-toggle-unit="${esc(u.id)}"
+                     role="button" tabindex="0" aria-expanded="${collapsed ? 'false' : 'true'}"
+                     aria-label="${esc(u.title)} — ${fa(u.doneCount || 0)} از ${fa(u.lessonCount || 0)} درس کامل شده">
                     <span class="duo-unit-banner__medal"><span class="duo-unit-banner__emoji">${u.icon || '📗'}</span></span>
                     <div class="duo-unit-banner__titles">
                         <div class="duo-unit-banner__title">${esc(u.title)}${u.isStart ? '<span class="duo-unit-banner__start">🎯 نقطهٔ شروع تو</span>' : ''}<span class="duo-unit-banner__chev">◀</span></div>
@@ -587,6 +595,9 @@
 
     function _wireUnits(host, getExpanded, setExpanded, rerender) {
         host.querySelectorAll('[data-toggle-unit]').forEach(el => {
+            el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+            });
             el.addEventListener('click', () => {
                 const id = el.dataset.toggleUnit;
                 const willOpen = getExpanded() !== id;
@@ -830,11 +841,12 @@
                 ${isCurrent ? '<span class="duo-node__start">شروع</span>' : ''}
                 <button type="button" class="${cls}"
                         data-open-lesson="${esc(l.id)}" ${locked ? 'disabled' : ''}
-                        aria-label="${esc(l.title)}">
-                    <span class="duo-node__orb">${icon}</span>
-                    <span class="duo-node__tip">${esc(l.title)}${done ? ' · ' + fa(l.xp) + ' XP' : ''}${l.bonus ? '<span class="duo-node__bonus">⭐ مفهوم ویژهٔ جشنواره</span>' : ''}</span>
-                    ${done ? `<span class="duo-node__stars">${stars}</span>` : ''}
+                        ${isCurrent ? 'aria-current="step"' : ''}
+                        aria-label="${esc(l.title)}${locked ? ' — قفل است' : done ? ' — کامل شده' : isCurrent ? ' — درس فعلی' : ''}">
+                    <span class="duo-node__orb" aria-hidden="true">${icon}</span>
+                    ${done ? `<span class="duo-node__stars" aria-hidden="true">${stars}</span>` : ''}
                 </button>
+                <span class="duo-node__caption${locked ? ' duo-node__caption--locked' : ''}">${esc(l.title)}${done ? ' · ' + fa(l.xp) + ' XP' : ''}</span>
             </div>`;
     }
 
@@ -847,10 +859,11 @@
             <div class="duo-nodewrap duo-nodewrap--test ${isCurrent ? 'duo-nodewrap--current' : ''}">
                 ${isCurrent ? '<span class="duo-node__start">آزمون!</span>' : ''}
                 <button type="button" class="${cls}" data-open-test="${esc(u.id)}" ${locked ? 'disabled' : ''}
-                        aria-label="${esc(t.title || 'آزمون فصل')}">
-                    <span class="duo-node__orb">${passed ? '🏆' : '🏁'}</span>
-                    <span class="duo-node__tip">${esc(t.title || 'آزمون فصل')} (${fa(t.questionCount || 0)} سوال)</span>
+                        ${isCurrent ? 'aria-current="step"' : ''}
+                        aria-label="${esc(t.title || 'آزمون فصل')}${locked ? ' — قفل است' : passed ? ' — قبول شده' : ''}">
+                    <span class="duo-node__orb" aria-hidden="true">${passed ? '🏆' : '🏁'}</span>
                 </button>
+                <span class="duo-node__caption${locked ? ' duo-node__caption--locked' : ''}">${esc(t.title || 'آزمون فصل')} · ${fa(t.questionCount || 0)} سؤال</span>
             </div>`;
     }
 
@@ -951,6 +964,9 @@
         }).join('');
 
         host.querySelectorAll('[data-toggle-unit]').forEach(el => {
+            el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+            });
             el.addEventListener('click', () => {
                 const id = el.dataset.toggleUnit;
                 bookExpandedId = (bookExpandedId === id) ? null : id;
@@ -1026,14 +1042,16 @@
             </div>` : '';
         const kindEmoji = { example: '✏️', formula: '🧮', practice: '💪', quiz: '🏆', summary: '🧠', review: '🔁' }[l.kind] || '';
         return `${groupChip}
-            <button type="button" class="${cls}" style="transform:translateX(${offset})"
+            <div class="duo-nodewrap" style="transform:translateX(${offset})">
+            <button type="button" class="${cls}"
                     data-open-tb-lesson="${esc(l.id)}" ${locked ? 'disabled' : ''}
-                    aria-label="${esc(l.title)}">
-                <span class="duo-node__book">${kindEmoji || '📝'}</span>
-                <span class="duo-node__orb">${icon}</span>
-                <span class="duo-node__tip">${esc(l.title)}${l.pages ? ' · ص ' + esc(l.pages) : ''}</span>
-                ${done ? `<span class="duo-node__stars">${stars}</span>` : ''}
-            </button>`;
+                    aria-label="${esc(l.title)}${locked ? ' — قفل است' : done ? ' — کامل شده' : ''}">
+                <span class="duo-node__book" aria-hidden="true">${kindEmoji || '📝'}</span>
+                <span class="duo-node__orb" aria-hidden="true">${icon}</span>
+                ${done ? `<span class="duo-node__stars" aria-hidden="true">${stars}</span>` : ''}
+            </button>
+            <span class="duo-node__caption${locked ? ' duo-node__caption--locked' : ''}">${esc(l.title)}${l.pages ? ' · ص ' + esc(l.pages) : ''}</span>
+            </div>`;
     }
 
     function tbTestNodeHtml(c) {
@@ -1042,11 +1060,13 @@
         const locked = c.state === 'locked';
         const cls = ['duo-node', 'duo-node--test', locked ? 'duo-node--locked' : '', passed ? 'duo-node--done duo-node--active' : 'duo-node--active'].join(' ');
         return `
+            <div class="duo-nodewrap duo-nodewrap--test">
             <button type="button" class="${cls}" data-open-tb-test="${esc(c.id)}" ${locked ? 'disabled' : ''}
-                    aria-label="${esc(t.title || 'آزمون فصل')}">
-                <span class="duo-node__orb">${passed ? '🏆' : '🏁'}</span>
-                <span class="duo-node__tip">${esc(t.title || 'آزمون پایان فصل')} (${fa(t.questionCount || 0)} سوال)</span>
-            </button>`;
+                    aria-label="${esc(t.title || 'آزمون فصل')}${locked ? ' — قفل است' : passed ? ' — قبول شده' : ''}">
+                <span class="duo-node__orb" aria-hidden="true">${passed ? '🏆' : '🏁'}</span>
+            </button>
+            <span class="duo-node__caption${locked ? ' duo-node__caption--locked' : ''}">${esc(t.title || 'آزمون پایان فصل')} · ${fa(t.questionCount || 0)} سؤال</span>
+            </div>`;
     }
 
     async function openTbLesson(lessonId) {
@@ -1078,7 +1098,7 @@
         el.style.setProperty('--tb-accent-soft', shadeHex((info.chapter && info.chapter.color) || '#4a90d9', 78));
         el.innerHTML = `
             <div class="tb-reader__head">
-                <button type="button" class="tb-reader__close" id="tb-reader-close" title="بستن">✖</button>
+                <button type="button" class="tb-reader__close" id="tb-reader-close" title="بستن" aria-label="بستن درسنامه">✖</button>
                 <div class="tb-reader__head-meta">
                     <span class="tb-reader__chapter">${esc(info.chapter ? `فصل ${fa(info.chapter.num)}: ${info.chapter.title}` : '')}</span>
                     <span class="tb-reader__title">${esc(L.title)}</span>
@@ -1434,11 +1454,11 @@
         el.className = 'duo-player';
         el.innerHTML = `
             <div class="duo-player__head">
-                <button type="button" class="duo-player__close" id="duo-close" title="خروج">✖</button>
-                <div class="duo-progress"><div class="duo-progress__fill" id="duo-progress-fill"></div></div>
+                <button type="button" class="duo-player__close" id="duo-close" title="خروج" aria-label="خروج از درس">✖</button>
+                <div class="duo-progress" role="progressbar" aria-label="پیشرفت درس" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="duo-progress"><div class="duo-progress__fill" id="duo-progress-fill"></div></div>
                 <span id="duo-combo-zone"></span>
                 ${player.cfg.kind === 'lesson' || player.cfg.kind === 'textbook'
-                    ? `<span class="duo-player__hearts" id="duo-hearts">${heartsHtml()}</span>`
+                    ? `<span class="duo-player__hearts" id="duo-hearts" role="img" aria-label="قلب‌های باقی‌مانده">${heartsHtml()}</span>`
                     : (player.cfg.kind === 'placement'
                         ? `<span class="duo-badge duo-badge--order">🎯 تعیین سطح</span>`
                         : `<span class="duo-badge duo-badge--order">${player.cfg.kind === 'review' ? '🔁 مرور هوشمند' : (player.cfg.kind === 'tb-test' ? 'آزمون فصل' : 'آزمون فصل')}</span>`)}
@@ -1446,7 +1466,7 @@
             <div class="duo-player__body"><div class="duo-player__inner" id="duo-body"></div></div>
             <div class="duo-checkbar" id="duo-checkbar">
                 <div class="duo-checkbar__inner">
-                    <span class="duo-checkbar__feedback" id="duo-feedback"></span>
+                    <span class="duo-checkbar__feedback" id="duo-feedback" role="status" aria-live="polite"></span>
                     <span class="duo-checkbar__explain" id="duo-explain"></span>
                     <button type="button" class="duo-btn" id="duo-check" disabled>بررسی</button>
                 </div>
@@ -1481,6 +1501,8 @@
         if (fill) {
             const pct = Math.round((player.idx) / Math.max(1, player.cfg.exercises.length) * 100);
             fill.style.width = pct + '%';
+            const bar = document.getElementById('duo-progress');
+            if (bar) bar.setAttribute('aria-valuenow', String(pct));
         }
     }
 

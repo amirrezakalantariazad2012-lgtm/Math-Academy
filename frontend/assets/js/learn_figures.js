@@ -409,6 +409,28 @@
         F.bar = els.length ? { viewBox: VB, caption: 'نمودار ستونی', elements: els } : null;
     })();
 
+
+    /* محور اعداد: عددهای صحیح و گویا (اولین درس‌های هر پایه) */
+    (function () {
+        const y = 120, x0 = 160, u = 34;
+        const els = [
+            seg([18, y], [302, y], null, { w: 2.5, stroke: '#334155' }),
+            arrowHead([306, y], [292, y], '#334155'),
+            arrowHead([14, y], [28, y], '#334155'),
+        ];
+        for (let v = -4; v <= 4; v++) {
+            const x = x0 + v * u;
+            els.push(seg([x, y - 7], [x, y + 7], null, { w: 2, stroke: '#334155' }));
+            els.push(txt([x, y + 26], v === 0 ? '۰' : (v < 0 ? '−' + num(-v) : num(v)), true, 14));
+            if (v !== 0) els.push({ t: 'point', p: [x, y] });
+        }
+        els.push({ t: 'point', p: [x0, y] });
+        els.push(txt([x0 - 3 * u, y - 34], 'عددهای منفی', true, 13));
+        els.push(txt([x0 + 3 * u, y - 34], 'عددهای مثبت', true, 13));
+        els.push(txt([x0, y - 34], 'صفر', true, 13));
+        F.numberline = { viewBox: [0, 40, 320, 150], caption: 'محور اعداد', elements: els };
+    })();
+
     /* ∕ انتساب شکل به درس بر اساس کلیدواژه‌ها (ترتیب مهم است) */
     const RULES = [
         [/فیثاغورس|پیتاگورس|وتر|قائم‌الزاویه/, 'pythagoras'],
@@ -431,6 +453,7 @@
         [/درصد|تناسب/, 'percent'],
         [/آمار|داده|نمودار|میانگین|مد|میانه/, 'bar'],
         [/مثلث/, 'triangle'],
+        [/عددهای صحیح|عددهای گویا|محور اعداد|قدر مطلق|مخالف/, 'numberline'],
     ];
 
     function forLesson(lesson) {

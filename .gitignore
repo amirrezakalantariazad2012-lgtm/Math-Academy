@@ -1,55 +1,70 @@
-# Python
+# ── Python ──────────────────────────────────────────────────────────────
 .venv/
+venv/
 __pycache__/
 *.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
 
-# Databases
-*.db
-*.db-shm
-*.db-wal
-data/*.db*
-desktop/*.db*
-
-# Runtime
-data/*.lock
-data/*.sha256
-data/*.pkl
-
-# Bale runtime files (keep ignored)
-data/.bale_outbox.db
-data/.bale_secrets.enc
-data/.bale_master.key
-
-# Logs
-*.log
-
-# OS
-.DS_Store
-Thumbs.db
-# Environment and secrets
+# ── Environment & secrets (هرگز commit نشوند) ───────────────────────────
 .env
 .env.*
 !.env.example
-math-app.env
 *.env
-*.bak.*
-*.bak[0-9]*
-.venv/
-.codex-backup-*/
-
-# 1.4: sync-queue encryption key (never commit)
-desktop/.sync_secret.key
-
-# راند ۲۱: کلید گاوصندوق رمزهای پنل ادمین (هرگز commit نشود)
+math-app.env
 data/secret.key
 data/ai_keys.key
+data/chat_config.json
+data/ai_model_stats.json
+desktop/.sync_secret.key
+data/.bale_secrets.enc
+data/.bale_master.key
+*.key
+*.pem
 
-# User uploads and task attachments/submissions
+# ── Local databases ─────────────────────────────────────────────────────
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+data/*.db*
+desktop/*.db*
+data/.bale_outbox.db
+
+# ── Runtime files ───────────────────────────────────────────────────────
+data/*.lock
+data/*.sha256
+data/*.pkl
+*.log
+logs/
+
+# ── Uploads & user files ────────────────────────────────────────────────
 uploads/
+data/uploads/
 data/task_attachments/
 data/task_submissions/
 
-# AI provider credentials (راند ۱۱ — OpenRouter)
-data/chat_config.json
-data/ai_model_stats.json
+# ── Backups & scratch ───────────────────────────────────────────────────
+*.bak
+*.bak*
+*.bak[0-9]*
+.bak*/
+.codex-backup-*/
+.test-link/
+shots*/
 shots_r18/*.txt
+
+# ── OS / editor ─────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*~

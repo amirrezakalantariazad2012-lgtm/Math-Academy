@@ -1531,8 +1531,8 @@ function initSmartSolverInteractions() {
             window.openLearnLesson(lessonId);
             return;
         }
-        const nav = document.querySelector('[data-page="learn"]');
-        if (nav) nav.click();
+        window.__pendingLessonId = lessonId;
+        if (typeof navigateToPage === 'function') navigateToPage('learn', { force: true });
     }
 
     async function openLessonTeacherSession(sessionBox, lessonId) {

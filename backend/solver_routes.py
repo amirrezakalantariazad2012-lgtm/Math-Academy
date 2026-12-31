@@ -48,6 +48,15 @@ def api_solve():
     if len(text) > 1200:
         text = text[:1200]
 
+    from backend.rate_limit import client_ip, rate_limited
+    _rl_key = f"solver:u{user_id}" if user_id else f"solver:ip{client_ip()}"
+    if rate_limited(_rl_key, 90 if user_id else 30, 60):
+        return jsonify({
+            "ok": False,
+            "error": "درخواست‌ها پشت سر هم زیاد شد؛ کمی صبر کن و دوباره تلاش کن.",
+            "rate_limited": True,
+        }), 429
+
     # پایه: برای کاربر واردشده مرجع = DB؛ مهمان = ورودی (باید ۷/۸/۹ باشد)
     from backend.hybrid_solver import _grade_of_user
     if user_id > 0:

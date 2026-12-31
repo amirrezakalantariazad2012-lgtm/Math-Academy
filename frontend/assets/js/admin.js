@@ -1387,6 +1387,10 @@
         try { refreshAdminButton(); } catch { /* noop */ }
     }
 
-    document.addEventListener('DOMContentLoaded', refreshAdminPanelButtonSafe);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', refreshAdminPanelButtonSafe);
+    } else {
+        refreshAdminPanelButtonSafe(); /* لود تنبل بعد از DOMContentLoaded */
+    }
     window.addEventListener('user:refreshed', refreshAdminPanelButtonSafe);
 })();

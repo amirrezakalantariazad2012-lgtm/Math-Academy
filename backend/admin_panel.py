@@ -258,7 +258,7 @@ def list_admin_users_rich(q: str = "", role: str = "", status: str = "") -> list
             "online_now": is_recently_online(row["last_seen_at"]),
             "online_seconds_total": all_total.get(uid, 0),
             "online_seconds_today": today_map.get(uid, 0),
-            "has_password": bool(open_password(row["password_enc"])),
+            "has_password": bool(row["password_enc"]),
             "created_at": _json_ts(row["created_at"]),
         })
     return out
@@ -590,7 +590,7 @@ def admin_overview_stats() -> dict:
     blocked = 0
     online_now = 0
     xp_total = 0
-    week_ago = (datetime.utcnow() - timedelta(days=7)).isoformat(sep=" ")
+    week_ago = (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=7)).isoformat(sep=" ")
     new_week = 0
     for row in users_rows:
         uname = str(row["username"] or "").lower()

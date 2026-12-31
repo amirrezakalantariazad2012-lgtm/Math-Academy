@@ -11,7 +11,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 
 from backend.database import (
     get_api_server_url,
@@ -652,7 +652,7 @@ def _apply_local_state_to_remote(conn, user_id: int, local: dict) -> None:
         (
             user_id,
             json.dumps(local['state'], ensure_ascii=False),
-            local['updated_at'] or datetime.utcnow().isoformat(sep=' '),
+            local['updated_at'] or datetime.now(timezone.utc).replace(tzinfo=None).isoformat(sep=' '),
             local['version'] or 1,
         ),
     )
@@ -671,7 +671,7 @@ def _apply_remote_state_to_local(user_id: int, remote: dict) -> None:
             (
                 user_id,
                 json.dumps(remote['state'], ensure_ascii=False),
-                remote['updated_at'] or datetime.utcnow().isoformat(sep=' '),
+                remote['updated_at'] or datetime.now(timezone.utc).replace(tzinfo=None).isoformat(sep=' '),
                 remote['version'] or 1,
             ),
         )

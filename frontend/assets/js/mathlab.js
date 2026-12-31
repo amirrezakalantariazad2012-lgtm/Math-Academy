@@ -280,6 +280,9 @@
                 lsWrap.querySelector('.ml-lessonbox__more').addEventListener('click', function () {
                     if (typeof window.openTbLesson === 'function') {
                         window.openTbLesson(lessonRef);
+                    } else if (typeof navigateToPage === 'function') {
+                        window.__pendingTbLessonId = lessonRef;
+                        navigateToPage('learn', { force: true });
                         return;
                     }
                     const nav = document.querySelector('[data-page="learn"]');

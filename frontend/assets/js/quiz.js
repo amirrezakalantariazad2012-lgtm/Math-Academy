@@ -1725,6 +1725,7 @@ function wireExamFlagButton() {
                     user_id: Number(userId),
                     question_id: q.id,
                     answer: letter,
+                    answer_text: selectedText,
                 }),
             });
             const data = await res.json();

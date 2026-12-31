@@ -1,5 +1,6 @@
 from flask import Flask, request, jsonify, send_from_directory, send_file, g, redirect
 import datetime
+from datetime import timezone
 import gzip
 import json
 import logging
@@ -221,7 +222,7 @@ def handle_unexpected_error(exc):
         logging.exception("Unhandled API error")
         return jsonify({"success": False, "error": "خطای داخلی سرور"}), 500
     logging.exception("Unhandled page error")
-    return send_from_directory(FRONTEND_DIR, "login.html")
+    return send_from_directory(FRONTEND_DIR, "login.html"), 500
 
 
 # ─── راند ۴۳: قرارداد ۴۰۰ — بدنهٔ نامعتبر هرگز ۵۰۰ نمی‌شود ───
@@ -262,7 +263,8 @@ if app_runtime_mode != "server" and get_api_server_url():
 if os.getenv('ENABLE_CORS', '').lower() in ('1', 'true', 'yes'):
     try:
         from flask_cors import CORS
-        CORS(app)
+        _cors_origins = [o.strip() for o in os.getenv('CORS_ORIGINS', 'http://127.0.0.1:8000,http://localhost:8000').split(',') if o.strip()]
+        CORS(app, origins=_cors_origins, supports_credentials=False)
         logging.info('CORS enabled via ENABLE_CORS')
     except Exception:
         logging.warning('flask_cors not installed; skipping CORS setup')
@@ -363,7 +365,10 @@ def no_cache_api(response):
         )
         response.headers["Server"] = "SmartMath"
         if (request.path or "").startswith("/api/"):
-            response.headers["Cache-Control"] = "no-store, must-revalidate"
+            # Routes may opt into caching (public static-ish payloads, PDFs)
+            # by setting Cache-Control themselves; everything else no-store.
+            if "Cache-Control" not in response.headers:
+                response.headers["Cache-Control"] = "no-store, must-revalidate"
         elif (request.path or "").startswith("/assets/") and response.status_code == 200:
             if request.args.get("v"):
                 response.headers["Cache-Control"] = "public, max-age=604800, immutable"
@@ -425,7 +430,16 @@ def enforce_api_authentication():
     uid = resolve_session()
     g.user_id = uid
 
-    client_uid = _body_user_id() if (is_public or uid is not None) else None
+    _TARGET_USER_ID_ROUTES = (
+        re.compile(r"^/api/teacher/tasks/\d+/(review|return)$"),
+        re.compile(r"^/api/teacher/users/role$"),
+        re.compile(r"^/api/social/moderate$"),
+        re.compile(r"^/api/admin/panel/activity$"),
+    )
+    if any(rx.match(path) for rx in _TARGET_USER_ID_ROUTES):
+        client_uid = None
+    else:
+        client_uid = _body_user_id() if (is_public or uid is not None) else None
     if uid is not None and client_uid is not None and int(client_uid) != int(uid):
         return jsonify({
             "success": False,
@@ -535,6 +549,10 @@ _EXAM_LOCKED_PREFIXES = (
 def r45_exam_ai_lock():
     """اگر کاربر نشست‌دار آزمونِ در جریان دارد، دسترسی AI قطع می‌شود (403 فارسی)."""
     path = request.path or ""
+    # Status must stay readable during an exam so the UI can show the
+    # locked state instead of treating a 403 as a chat outage.
+    if path == "/api/chat/status":
+        return None
     if not any(path == p or path.startswith(p) for p in _EXAM_LOCKED_PREFIXES):
         return None
     uid = getattr(g, "user_id", None)
@@ -634,7 +652,9 @@ def enforce_blocked_user_access():
     for prefix in _ACCESS_SKIP_PREFIXES:
         if path.startswith(prefix):
             return None
-    user_id = _request_user_id()
+    # Session identity first: a blocked user who simply omits user_id from
+    # the request must still be blocked.
+    user_id = getattr(g, "user_id", None) or _request_user_id()
     if not user_id:
         return None
     allowed, msg = is_app_access_allowed(user_id)
@@ -668,12 +688,13 @@ def api_ready():
         pass
     if err:
         # return an error payload when startup errored
+        logging.error("api_ready reporting startup error: %s", err)
         payload = {
             "status": "error",
             "ready": False,
             "startup_complete": False,
             "phase": get_phase(),
-            "error": err,
+            "error": "خطا در راه‌اندازی برنامه",
             **get_startup_progress(),
         }
         r = jsonify(payload)
@@ -752,10 +773,42 @@ _LOGIN_IP_FAILS: dict[str, list[float]] = {}
 def _real_client_ip() -> str:
     ra = (request.remote_addr or "").strip()
     if ra in ("127.0.0.1", "::1", ""):
-        xff = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
-        if xff:
-            return xff
+        # Behind the local reverse proxy / Cloudflare tunnel only.
+        # CF-Connecting-IP is overwritten by the Cloudflare edge, so a
+        # client cannot spoof it through the tunnel.
+        cf_ip = (request.headers.get("CF-Connecting-IP") or "").strip()
+        if cf_ip:
+            return cf_ip
+        # X-Forwarded-For: the LAST entry is the address our proxy actually
+        # saw; earlier entries are client-supplied and spoofable (they used
+        # to defeat the login/register rate limits).
+        xff_parts = [p.strip() for p in (request.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
+        if xff_parts:
+            return xff_parts[-1]
     return ra or "unknown"
+
+
+# ─── ریت‌لیمیت سبک برای مسیرهای عمومیِ پرهزینه (AI/TTS/STT) ───
+from backend.rate_limit import rate_limited as _rate_limited
+
+
+def _public_ai_rate_guard(kind: str, limit: int, window_sec: float = 60.0):
+    """429 response for unauthenticated-cost endpoints, else None.
+
+    Logged-in users get a higher allowance keyed by account; guests by IP.
+    """
+    uid = current_user_id()
+    if uid:
+        key, lim = f"{kind}:u{uid}", limit * 3
+    else:
+        key, lim = f"{kind}:ip{_real_client_ip()}", limit
+    if _rate_limited(key, lim, window_sec):
+        return jsonify({
+            "success": False,
+            "error": "درخواست‌ها پشت سر هم زیاد شد؛ کمی صبر کن و دوباره تلاش کن.",
+            "rate_limited": True,
+        }), 429
+    return None
 
 
 def _validate_avatar_value(raw) -> tuple[str | None, str | None]:
@@ -775,13 +828,16 @@ def register():
     cip = _real_client_ip()
     now_ts = time.time()
     recent_regs = [t for t in _REG_IP_TIMES.get(cip, []) if now_ts - t < 3600]
+    if len(_REG_IP_TIMES) > 5000:
+        for _k in [k for k, v in _REG_IP_TIMES.items() if not v or now_ts - v[-1] > 3600]:
+            _REG_IP_TIMES.pop(_k, None)
     if len(recent_regs) >= 5:
         return jsonify({"success": False, "error": "تعداد ثبت‌نام‌های اخیر از این آی‌پی بیش از حد مجاز است؛ کمی بعد تلاش کنید"}), 429
 
     raw_fullname = data.get("fullname")
     username = normalize_username(data.get("username"))
-    password = (data.get("password") or "")
-    grade    = (data.get("grade")    or "").strip()
+    password = data.get("password") if isinstance(data.get("password"), str) else ""
+    grade    = str(data.get("grade") or "").strip()
 
     if not all([(raw_fullname or "").strip(), username, password, grade]):
         return jsonify({"success": False, "error": "همه فیلدها الزامی هستند"}), 400
@@ -818,7 +874,7 @@ def register():
         from datetime import datetime as _dt
         from backend.admin_security import seal_password
 
-        created_now = _dt.utcnow().isoformat(sep=" ", timespec="seconds")
+        created_now = _dt.now(timezone.utc).replace(tzinfo=None).isoformat(sep=" ", timespec="seconds")
         # راند ۲۴: فلگ سمپاد — محتوای ویژهٔ مدارس سمپاد (تیزهوشان)
         is_sampad = 1 if (data.get("is_sampad") in (True, 1, "1", "true", "True")) else 0
         insert_sql = (
@@ -920,7 +976,7 @@ def login():
     data = request.json or {}
 
     username = normalize_username(data.get("username"))
-    password = (data.get("password") or "")
+    password = data.get("password") if isinstance(data.get("password"), str) else ""
 
     if not username or not password:
         return jsonify({"success": False, "error": "نام کاربری و رمز عبور الزامی هستند"})
@@ -933,6 +989,9 @@ def login():
     fail_key = f"{client_ip}:{username.lower()}"
     now_ts = time.time()
     recent_fails = [t for t in _LOGIN_IP_FAILS.get(fail_key, []) if now_ts - t < 900]
+    if len(_LOGIN_IP_FAILS) > 5000:
+        for _k in [k for k, v in _LOGIN_IP_FAILS.items() if not v or now_ts - v[-1] > 900]:
+            _LOGIN_IP_FAILS.pop(_k, None)
     if len(recent_fails) >= 5:
         return jsonify({"success": False, "error": "تعداد تلاش‌های ناموفق زیاد است؛ ۱۵ دقیقه دیگر امتحان کنید"}), 429
     allowed, rate_msg = check_login_allowed(client_ip, username)
@@ -943,6 +1002,10 @@ def login():
     try:
         user = find_user_by_username(conn, username)
         if not user:
+            # Same KDF cost as a wrong password: response timing must not
+            # reveal whether the username exists.
+            from backend.database import verify_dummy_password
+            verify_dummy_password(password)
             recent_fails.append(now_ts)
             _LOGIN_IP_FAILS[fail_key] = recent_fails
             record_login_failure(client_ip, username)
@@ -991,7 +1054,7 @@ def login():
                 if _row and not _row.get("created_at"):
                     _c.execute(
                         "UPDATE users SET created_at = %s WHERE id = %s",
-                        (_dt2.utcnow().isoformat(sep=" ", timespec="seconds"), user["id"]),
+                        (_dt2.now(timezone.utc).replace(tzinfo=None).isoformat(sep=" ", timespec="seconds"), user["id"]),
                     )
                 _c.commit()
             finally:
@@ -1149,16 +1212,26 @@ def user_profile_update():
 @app.route("/api/user/change-password", methods=["POST"])
 def user_change_password():
     data = request.json or {}
-    user_id = current_user_id() or int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
+    # Brute-forcing the current password through a hijacked session must
+    # not be unlimited.
+    if _rate_limited(f"chpw:u{user_id}", 5, 900):
+        return jsonify({"success": False, "error": "تلاش‌های زیاد؛ ۱۵ دقیقه دیگر امتحان کنید"}), 429
     err = change_user_password(
         user_id,
-        data.get("current_password") or "",
-        data.get("new_password") or "",
+        data.get("current_password") if isinstance(data.get("current_password"), str) else "",
+        data.get("new_password") if isinstance(data.get("new_password"), str) else "",
     )
     if err:
         return jsonify({"success": False, "error": err}), 400
+    # A password change must kick out every other session (stolen-cookie
+    # containment); the current session stays alive.
+    try:
+        auth_session.destroy_user_sessions(int(user_id), keep_current=True)
+    except Exception:
+        logging.exception("could not invalidate other sessions after password change")
     try:
         from backend.admin_security import log_activity, store_password_enc
 
@@ -1198,7 +1271,7 @@ def user_state_get():
 @app.route("/api/user/state", methods=["PUT"])
 def user_state_put():
     data = request.json or {}
-    user_id = current_user_id() or int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     state = data.get("state")
@@ -1228,7 +1301,7 @@ def user_state_put():
 @app.route("/api/user/state", methods=["PATCH"])
 def user_state_patch():
     data = request.json or {}
-    user_id = current_user_id() or int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     patch = data.get("patch")
@@ -1270,7 +1343,7 @@ def sync_tick_route():
     from backend.offline_sync import flush_pending_sync
 
     stats = flush_pending_sync(pull_remote_states=False)
-    user_id = request.args.get("user_id", type=int)
+    user_id = current_user_id()
     payload = {"success": True, "remote_changes": 0, **stats}
     if user_id:
         payload["access"] = _build_access_status_payload(user_id)
@@ -1290,31 +1363,46 @@ def user_award_xp():
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     amount = _safe_int(data.get("amount"), 0)
-    # راند ۴۳ — سقف XP و ضدتکرار:
-    # قبلاً هر مبلغی (۱۰۰٬۰۰۰!) بی‌سروصدا پذیرفته می‌شد و سطح/لیگ بی‌معنا می‌شد.
-    # رویدادهای واقعی کلاینت (activity.js) حداکثر ۳۰ XP دارند → سقف ۶۰ منطقی است.
-    amount = max(0, min(60, amount))
+    # سقف هر رویداد: بزرگ‌ترین رویداد واقعی کلاینت (activity.js) ۳۰ XP است
+    # و پومودورو ۱۵ — سقف ۶۰ قبلی و نبودِ activity_id یعنی فارم نامحدود
+    # (۶۰ XP در هر درخواست، بدون هیچ سقف روزانه‌ای).
+    amount = max(0, min(30, amount))
     activity_id = str(data.get("activity_id") or "").strip()[:64]
-    if not user_id:
-        return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
-    if amount <= 0:
+    if amount <= 0 or not activity_id:
         profile = get_user_profile(user_id) or {}
         return jsonify({"success": True, "xp": int(profile.get("xp") or 0), "awarded": 0})
-    if activity_id:
-        # ledger ضدتکرار در state — همان رویداد دوباره ارسال شود XP نمی‌گیرد
-        from backend.user_state import state_lock
-        with state_lock(user_id):
-            state = get_user_state(user_id)
-            learning = state.setdefault("learning", {})
-            ledger = learning.get("xpEventIds")
-            if not isinstance(ledger, list):
-                ledger = []
-            if activity_id in ledger:
-                profile = get_user_profile(user_id) or {}
-                return jsonify({"success": True, "xp": int(profile.get("xp") or 0), "awarded": 0, "duplicate": True})
-            ledger.append(activity_id)
-            learning["xpEventIds"] = ledger[-200:]
-            save_user_state(user_id, state, sync_remote=False)
+    from backend.user_state import state_lock
+    with state_lock(user_id):
+        state = get_user_state(user_id)
+        learning = state.setdefault("learning", {})
+        ledger = learning.get("xpEventIds")
+        if not isinstance(ledger, list):
+            ledger = []
+        # دفتر رویدادها: ورودی قدیمی رشتهٔ شناسه بود؛ ورودی جدید
+        # {id, amt, day} است تا سقف روزانه قابل اعمال باشد.
+        today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+        seen_ids = set()
+        today_total = 0
+        for entry in ledger:
+            if isinstance(entry, dict):
+                seen_ids.add(str(entry.get("id") or ""))
+                if entry.get("day") == today:
+                    today_total += _safe_int(entry.get("amt"), 0)
+            elif isinstance(entry, str):
+                seen_ids.add(entry)
+        profile = get_user_profile(user_id) or {}
+        current_xp = int(profile.get("xp") or 0)
+        if activity_id in seen_ids:
+            return jsonify({"success": True, "xp": current_xp, "awarded": 0, "duplicate": True})
+        # سقف روزانهٔ این مسیر: فعالیت واقعی یک روز به‌ندرت از ۱۵۰ می‌گذرد؛
+        # XP درس/آزمون از مسیرهای سروری خودش پرداخت می‌شود و اینجا نیست.
+        _DAILY_CAP = 150
+        if today_total >= _DAILY_CAP:
+            return jsonify({"success": True, "xp": current_xp, "awarded": 0, "daily_cap": True})
+        amount = min(amount, _DAILY_CAP - today_total)
+        ledger.append({"id": activity_id, "amt": amount, "day": today})
+        learning["xpEventIds"] = ledger[-300:]
+        save_user_state(user_id, state, sync_remote=False)
     new_xp = award_xp(user_id, amount)
     return jsonify({"success": True, "xp": new_xp, "awarded": amount})
 
@@ -1340,12 +1428,24 @@ def proofs_done_list():
 def proofs_complete():
     """ثبت تکمیل یک اثبات تعاملی — اولین بار: ذخیرهٔ دائمی + پاداش XP؛ دفعات بعد: فقط تأیید."""
     data = request.json or {}
-    user_id = current_user_id() or int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     proof_id = str(data.get("proof_id") or "").strip()[:64]
     if not proof_id:
         return jsonify({"success": False, "error": "proof_id الزامی است"}), 400
+    # شناسهٔ جعلی نباید XP بدهد (قبلاً هر رشته‌ای ۸ XP می‌گرفت).
+    try:
+        from backend.proof_engine import find_proof_any_grade
+        _grade_found, _proof = find_proof_any_grade(proof_id)
+    except Exception:
+        _proof = None
+    if not _proof:
+        return jsonify({"success": False, "error": "اثبات یافت نشد"}), 404
+    if _proof.get("sampad"):
+        from backend.user_state import user_is_sampad
+        if not user_is_sampad(int(user_id)):
+            return jsonify({"success": False, "error": "این اثبات ویژهٔ دانش‌آموزان سمپاد است 🏅"}), 403
 
     from backend.user_state import state_lock
     awarded = 0
@@ -1378,7 +1478,7 @@ def proofs_complete():
 def prediction_features():
     from backend.score_predictor import extract_performance_evidence, get_model_accuracy_info
 
-    user_id = request.args.get("user_id", type=int)
+    user_id = current_user_id() or request.args.get("user_id", type=int)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     state = get_user_state(user_id)
@@ -1426,14 +1526,16 @@ def exam_lock_toggle():
         active = bool(payload.get("active"))
         set_exam_active(user_id, active)
         return jsonify({"success": True, "exam_active": active})
-    except Exception as exc:
+    except Exception:
         logging.exception("exam lock toggle failed")
-        return jsonify({"success": False, "error": str(exc)[:120]}), 500
+        return jsonify({"success": False, "error": "خطا در قفل آزمون"}), 500
 
 
 @app.route("/api/quiz/topics", methods=["GET"])
 def quiz_topics():
-    user_id = request.args.get("user_id", type=int)
+    # هویت فقط از نشست: مهمان با user_id یک دانش‌آموز سمپاد نباید مباحث
+    # سمپاد را باز کند.
+    user_id = current_user_id()
     # ═══ راند ۱۵ (ایراد داور ۳): فیلتر پایهٔ سمت سرور — پایهٔ واقعی کاربر از state ═══
     grade = request.args.get("grade")
     if user_id:
@@ -1444,12 +1546,15 @@ def quiz_topics():
             pass
     # ═══ راند ۲۴: مباحث سمپاد (۹۰۱+) فقط برای دانش‌آموز سمپاد ═══
     from backend.user_state import user_is_sampad
-    return jsonify(get_topics_with_counts(user_id, grade=grade, is_sampad=user_is_sampad(user_id)))
+    resp = jsonify(get_topics_with_counts(user_id, grade=grade, is_sampad=user_is_sampad(user_id)))
+    if not user_id:
+        resp.headers["Cache-Control"] = "public, max-age=300"
+    return resp
 
 
 @app.route("/api/quiz/my-questions", methods=["GET"])
 def quiz_my_questions_list():
-    user_id = request.args.get("user_id", type=int)
+    user_id = current_user_id() or request.args.get("user_id", type=int)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     topic_id = request.args.get("topic_id", type=int)
@@ -1470,7 +1575,7 @@ def quiz_my_questions_create():
 
 @app.route("/api/quiz/my-questions/<int:question_id>", methods=["GET"])
 def quiz_my_questions_get(question_id):
-    user_id = request.args.get("user_id", type=int)
+    user_id = current_user_id() or request.args.get("user_id", type=int)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     question = get_user_question(user_id, question_id)
@@ -1493,7 +1598,7 @@ def quiz_my_questions_update(question_id):
 
 @app.route("/api/quiz/my-questions/<int:question_id>", methods=["DELETE"])
 def quiz_my_questions_delete(question_id):
-    user_id = request.args.get("user_id", type=int)
+    user_id = current_user_id() or request.args.get("user_id", type=int)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     existing = get_user_question(user_id, question_id)
@@ -1521,10 +1626,10 @@ def _prune_quiz_tokens() -> None:
 def quiz_generate():
     data = request.json or {}
     selections = data.get("selections", [])
-    user_id = data.get("user_id")
+    if not isinstance(selections, list) or any(not isinstance(x, dict) for x in selections):
+        return jsonify({"success": False, "error": "انتخاب مباحث نامعتبر است"}), 400
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0) or None
     source = data.get("source", "default")
-    if user_id is not None:
-        user_id = int(user_id) or None
     # راند ۲۴: گیت سمپاد سمت سرور
     from backend.user_state import user_is_sampad
     user_is_sampad_local = user_is_sampad(user_id)
@@ -1533,16 +1638,18 @@ def quiz_generate():
         return jsonify({"success": False, "error": "حداقل یک مبحث انتخاب کنید"}), 400
 
     total_requested = 0
-    source_key = (source or "default").lower()
-    for s in selections:
+    source_key = str(source or "default").lower()
+    for sel in selections:
         if source_key == "mixed" and (
-            int(s.get("custom_count", 0)) or int(s.get("default_count", 0))
+            _safe_int(sel.get("custom_count"), 0) or _safe_int(sel.get("default_count"), 0)
         ):
-            total_requested += int(s.get("custom_count", 0)) + int(s.get("default_count", 0))
+            total_requested += _safe_int(sel.get("custom_count"), 0) + _safe_int(sel.get("default_count"), 0)
         else:
-            total_requested += int(s.get("count", 0))
+            total_requested += _safe_int(sel.get("count"), 0)
     if total_requested <= 0:
         return jsonify({"success": False, "error": "تعداد سوالات باید بیشتر از صفر باشد"}), 400
+    if total_requested > 50:
+        return jsonify({"success": False, "error": "حداکثر ۵۰ سوال در هر آزمون قابل انتخاب است"}), 400
 
     questions, err = generate_exam(
         selections, user_id=user_id, source=source,
@@ -1577,13 +1684,13 @@ def quiz_smart_start():
     from backend.adaptive_quiz import build_smart_exam, _question_to_payload
 
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     topic_ids = data.get("topic_ids") or []
-    count = int(data.get("count") or 0)
+    count = max(0, min(30, _safe_int(data.get("count"), 0)))
     ai_mode = bool(data.get("ai"))  # راند ۲۸: هوشمند تطبیقی با طراحی AI
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
-    topic_ids = [int(t) for t in topic_ids if str(t).strip().lstrip("-").isdigit()]
+    topic_ids = [int(t) for t in topic_ids if str(t).strip().lstrip("-").isdigit()][:40]
 
     state = get_user_state(user_id)
     learning = state.get("learning") or {}
@@ -1603,7 +1710,7 @@ def quiz_smart_start():
             topic_ids = [tid for tid, gs in TOPIC_GRADES.items()
                          if str(grade or "") in gs and (not tid >= 900 or is_sampad)]
         plan = plan_smart_session(user_id, topic_ids, grade=grade, use_ai=True)
-        req_count = int(data.get("count") or 0)
+        req_count = _safe_int(data.get("count"), 0)
         count = max(1, min(30, req_count)) if req_count > 0 else int(plan.get("count") or 10)
         questions = build_smart_exam(
             learning, topic_ids, count, grade=grade, types=data.get("types"),
@@ -1644,6 +1751,35 @@ def quiz_smart_start():
     return jsonify(resp)
 
 
+
+def _smart_answer_xp_once(user_id: int, question_key: str, xp_gain: int) -> int:
+    """XP پاسخ هوشمند فقط بار اولِ هر سوال در روز پرداخت می‌شود.
+
+    قبلاً تکرار یک سوالِ تستیِ معلوم، هر بار ۲ XP می‌داد (فارم نامحدود).
+    دفتر در state کاربر نگه داشته می‌شود: {روز: [شناسه سؤال‌ها]}.
+    """
+    from backend.gamification import _load_state, _save_state
+    from backend.user_state import state_lock
+
+    today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+    with state_lock(user_id):
+        state = _load_state(user_id)
+        learning = state.setdefault("learning", {})
+        ledger = learning.get("smartAnsweredXp")
+        if not isinstance(ledger, dict):
+            ledger = {}
+        # فقط امروز نگه داشته می‌شود تا state باد نکند
+        ledger = {today: ledger.get(today) if isinstance(ledger.get(today), list) else []}
+        if question_key in ledger[today]:
+            learning["smartAnsweredXp"] = ledger
+            _save_state(user_id, state)
+            return 0
+        ledger[today] = (ledger[today] + [question_key])[-400:]
+        learning["smartAnsweredXp"] = ledger
+        _save_state(user_id, state)
+    return xp_gain
+
+
 @app.route("/api/quiz/smart-answer", methods=["POST"])
 def quiz_smart_answer():
     from backend.adaptive_quiz import grade_adaptive_answer
@@ -1652,7 +1788,7 @@ def quiz_smart_answer():
     from backend.gamification import _load_state, _save_state
 
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     question_id = data.get("question_id")
     answer = data.get("answer")
     if not user_id or question_id is None:
@@ -1672,6 +1808,7 @@ def quiz_smart_answer():
                     "topic_title": qrow.get("topic_title"),
                     "difficulty": qrow.get("difficulty") or "ساده",
                     "correct": qrow.get("correct"),
+                    "options": qrow.get("options") or [],
                     "explanation": qrow.get("explanation") or "",
                 }
         except Exception:
@@ -1694,15 +1831,33 @@ def quiz_smart_answer():
     if not qrow:
         return jsonify({"success": False, "error": "سوال یافت نشد"}), 404
 
+    # گزینه‌ها سمت سرور جابه‌جا شده‌اند؛ تصحیح با متن گزینه است، نه حرف نمایشی
+    from backend.adaptive_quiz import letter_for_answer_text
+    mapped = letter_for_answer_text(qrow, data.get("answer_text"))
+    if mapped:
+        answer = mapped
     from backend.user_state import state_lock
     with state_lock(user_id):
         state = _load_state(user_id)
         learning = state.get("learning") or {}
         result = grade_adaptive_answer(learning, qrow, answer)
 
-        # XP: small server-computed reward for each graded answer
+        # XP: small server-computed reward, once per question per day
+        # (ledger checked inside the same lock/state so dailyXp and the
+        # paid XP can never disagree, and repeats farm neither).
         xp_gain = 2 if result["correct"] else 1
         learning = (state.get("learning") or {})
+        today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+        ledger = learning.get("smartAnsweredXp")
+        if not isinstance(ledger, dict):
+            ledger = {}
+        seen_today = ledger.get(today) if isinstance(ledger.get(today), list) else []
+        qkey = f"smart:{question_id}"
+        if qkey in seen_today:
+            xp_gain = 0
+        else:
+            seen_today = (seen_today + [qkey])[-400:]
+        learning["smartAnsweredXp"] = {today: seen_today}
         gam = register_activity_xp(learning, xp_gain)
         _save_state(user_id, state)
     from backend.gamification import award_xp
@@ -1730,7 +1885,7 @@ def quiz_kind_answer():
     from backend.gamification import _load_state, _save_state, award_xp
 
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     question_id = data.get("question_id")
     kind = str(data.get("kind") or "").strip().lower()
     value = data.get("value")
@@ -1758,12 +1913,29 @@ def quiz_kind_answer():
         s = re.sub(r"[\u200c\s]+", " ", s).strip().lower()
         return s
 
+    def _num(v):
+        """عدد را از هر قالبی بخوان: 3/4، 0.75، ۷۵٪، ۱٫۵، -2 …"""
+        from fractions import Fraction
+
+        t = _norm(v).replace("٫", ".").replace(",", ".").replace("٪", "%")
+        t = t.replace(" ", "")
+        try:
+            if t.endswith("%"):
+                return float(Fraction(t[:-1])) / 100.0
+            return float(Fraction(t))
+        except (ValueError, ZeroDivisionError):
+            return None
+
     is_correct = False
     try:
         if q_kind == "tf":
             is_correct = _norm(value) == _norm(correct_raw)
         elif q_kind in ("numeric", "fillblank"):
-            is_correct = _norm(value) == _norm(correct_raw)
+            nv, nc = _num(value), _num(correct_raw)
+            if nv is not None and nc is not None:
+                is_correct = abs(nv - nc) <= 1e-9 * max(1.0, abs(nc))
+            else:
+                is_correct = _norm(value) == _norm(correct_raw)
         elif q_kind == "ordering":
             c_arr = _json.loads(correct_raw) if str(correct_raw).strip().startswith("[") else []
             is_correct = isinstance(c_arr, list) and _json.dumps(
@@ -1793,8 +1965,8 @@ def quiz_kind_answer():
     except Exception:
         is_correct = False
 
-    # XP بی‌صدا مثل مسیر هوشمند (۲ درست / ۱ تلاش)
-    xp_gain = 2 if is_correct else 1
+    # XP بی‌صدا مثل مسیر هوشمند (۲ درست / ۱ تلاش) — فقط بار اول هر سوال در روز
+    xp_gain = _smart_answer_xp_once(user_id, f"kind:{question_id}", 2 if is_correct else 1)
     try:
         award_xp(user_id, xp_gain, update_streak=False)
     except Exception:
@@ -1858,13 +2030,13 @@ def admin_questions_list_route():
     qtype = (request.args.get("qtype") or "").strip()
     kind = (request.args.get("kind") or "").strip()      # choice | numeric
     has_fig = (request.args.get("has_figure") or "").strip()  # 1 | 0
-    page = max(1, int(request.args.get("page") or 1))
-    per_page = min(100, max(10, int(request.args.get("per_page") or 30)))
+    page = max(1, _safe_int(request.args.get("page"), 1))
+    per_page = min(100, max(10, _safe_int(request.args.get("per_page"), 30)))
     conn = get_db()
     try:
         where, params = [], []
         if q:
-            where.append("text ILIKE %s")
+            where.append("text LIKE %s")
             params.append(f"%{q}%")
         if topic_id.isdigit():
             where.append("topic_id = %s")
@@ -1876,16 +2048,20 @@ def admin_questions_list_route():
             where.append("kind = 'numeric'")
         elif kind == "choice":
             where.append("(kind IS NULL OR kind != 'numeric')")
+        # CAST AS TEXT works on both PostgreSQL and SQLite (figure::text
+        # was PostgreSQL-only and 500'd the whole list on SQLite).
+        # psycopg2 needs %% for a literal %; sqlite3 wants a single %.
+        _fig_pat = "'{%'" if getattr(conn, "_is_sqlite", False) else "'{%%'"
         if has_fig == "1":
-            where.append("figure IS NOT NULL AND figure::text LIKE '{%%'")
+            where.append(f"figure IS NOT NULL AND CAST(figure AS TEXT) LIKE {_fig_pat}")
         elif has_fig == "0":
-            where.append("(figure IS NULL OR figure::text NOT LIKE '{%%')")
+            where.append(f"(figure IS NULL OR CAST(figure AS TEXT) NOT LIKE {_fig_pat})")
         wsql = (" WHERE " + " AND ".join(where)) if where else ""
         cur = conn.execute("SELECT count(*) AS cnt FROM questions" + wsql, tuple(params))
         total = int((cur.fetchone() or {}).get("cnt") or 0)
         cur = conn.execute(
             "SELECT id, topic_id, difficulty, text, options, correct, qtype, kind, hint,"
-            " (figure IS NOT NULL AND figure::text LIKE '{%%') AS has_figure, learning_objective"
+            f" (figure IS NOT NULL AND CAST(figure AS TEXT) LIKE {_fig_pat}) AS has_figure, learning_objective"
             " FROM questions" + wsql + " ORDER BY id DESC LIMIT %s OFFSET %s",
             tuple(params) + (per_page, (page - 1) * per_page),
         )
@@ -1983,7 +2159,7 @@ def admin_questions_create_route():
     if err:
         return jsonify({"success": False, "error": err}), 400
     import json as _json
-    topic_id = int(data.get("topic_id") or 0)
+    topic_id = _safe_int(data.get("topic_id"), 0)
     if not topic_id:
         return jsonify({"success": False, "error": "مبحث الزامی است"}), 400
     qtype = (data.get("qtype") or "choice").strip()
@@ -2036,7 +2212,7 @@ def admin_questions_update_route(qid: int):
         conn.execute(
             """UPDATE questions SET topic_id=%s, difficulty=%s, text=%s, options=%s, correct=%s,
                explanation=%s, qtype=%s, hint=%s, figure=%s, kind=%s, learning_objective=%s WHERE id=%s""",
-            (int(data.get("topic_id") or 0), (data.get("difficulty") or "متوسط").strip(),
+            (_safe_int(data.get("topic_id"), 0), (data.get("difficulty") or "متوسط").strip(),
              (data.get("text") or "").strip(), _json.dumps(options, ensure_ascii=False),
              data.get("correct"), (data.get("explanation") or "").strip(), qtype,
              (data.get("hint") or "").strip() or None,
@@ -2099,6 +2275,7 @@ def quiz_submit_results():
             return jsonify({"success": False, "error": "عدم تطابق کاربر با نشست آزمون"}), 403
         rec["used"] = True
         srv_questions = rec.get("questions") or []
+        results = [r if isinstance(r, dict) else {} for r in results]
         for idx, r in enumerate(results):
             sq = srv_questions[idx] if idx < len(srv_questions) else None
             if not sq:
@@ -2138,10 +2315,12 @@ def quiz_submit_results():
         # update Elo per topic with every graded answer
         by_topic: dict = {}
         for r in results:
-            topic_id = r.get("topic_id")
-            if topic_id is None:
+            if not isinstance(r, dict):
                 continue
-            by_topic.setdefault(int(topic_id), []).append(
+            topic_id = _safe_int(r.get("topic_id"), 0)
+            if not topic_id:
+                continue
+            by_topic.setdefault(topic_id, []).append(
                 {"correct": bool(r.get("correct")), "difficulty": r.get("difficulty")}
             )
         for topic_id, items in by_topic.items():
@@ -2151,7 +2330,7 @@ def quiz_submit_results():
         report = diagnose_wrong_answers(wrong_items, learning)
 
         learning["lastErrorReport"] = {
-            "at": datetime.datetime.utcnow().isoformat(),
+            "at": datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None).isoformat(),
             "report": report,
         }
 
@@ -2171,7 +2350,7 @@ def quiz_submit_results():
         gam = register_activity_xp(learning, 0)
         # ثبت سرور-ساید در activityLog و quizHistory برای آمار پروفایل و گزارش تسلط
         try:
-            _now_iso = datetime.datetime.utcnow().isoformat()
+            _now_iso = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None).isoformat()
             _alog = state.get("activityLog") if isinstance(state.get("activityLog"), list) else []
             _alog.insert(0, {"type": "quiz", "title": "ثبت آزمون", "at": _now_iso})
             state["activityLog"] = _alog[:500]
@@ -2210,11 +2389,15 @@ def quiz_submit_results():
         _save_state(user_id, state)
 
         answered_any = any(
-            (r.get("selected_letter") is not None and str(r.get("selected_letter")).strip() != "")
-            or r.get("selected") is not None
+            isinstance(r, dict) and (
+                (r.get("selected_letter") is not None and str(r.get("selected_letter")).strip() != "")
+                or r.get("selected") is not None
+            )
             for r in results
         )
-        xp_bonus = 3 if (results and answered_any) else 0
+        # Smart mode already pays per-answer XP server-side; a client-
+        # trusted submit bonus on top was repeatable farm (+3 per call).
+        xp_bonus = 3 if (exam_token and results and answered_any) else 0
         if xp_bonus:
             new_xp = award_xp(user_id, xp_bonus, update_streak=False)
         else:
@@ -2257,18 +2440,18 @@ def learn_curriculum():
     user_id = auth_session.resolve_session()
     grade = request.args.get("grade", type=str)
     if not user_id:
-        # guests can browse the empty path (no progress)
-        from backend.learning_path import get_curriculum
-        # پایهٔ پیش‌فرض مهمان: ۸ (هماهنگ با بقیهٔ مسیرها؛ نه همیشه اولین پایه)
-        cur = get_curriculum(grade if grade in ("7", "8", "9") else "8")
-        g = cur["grades"][0] if cur["grades"] else None
-        return jsonify({
+        # Guests browse the same slim path shape as logged-in users.
+        # (Before: raw curriculum units with full lesson bodies — a 5.3MB
+        # first-load payload, 620KB even gzipped.)
+        guest_grade = grade if grade in ("7", "8", "9") else "8"
+        resp = jsonify({
             "success": True,
             "guest": True,
-            "grade": g["grade"] if g else "8",
-            "gradeTitle": g["title"] if g else "پایه هشتم",
-            "units": g["units"] if g else [],
+            **get_path_with_progress({}, guest_grade),
         })
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        resp.add_etag()
+        return resp.make_conditional(request)
     # قانون دسترسی پایه: هر کاربر فقط محتوای پایهٔ خودش را می‌بیند (ادمین آزاد است)
     grade = _resolve_textbook_grade(user_id, grade)
     state = get_user_state(user_id)
@@ -2308,7 +2491,12 @@ def teacher_topics():
             return jsonify({"success": False, "error": "پایه نامعتبر است"}), 400
         # راند ۲۴: ماژول‌های سمپاد فقط برای دانش‌آموز سمپاد
         uid = auth_session.resolve_session()
-        return jsonify(teacher_topics_payload(grade, is_sampad=user_is_sampad(uid)))
+        resp = jsonify(teacher_topics_payload(grade, is_sampad=user_is_sampad(uid)))
+        resp.headers["Cache-Control"] = (
+            "private, max-age=300" if uid else "public, max-age=600"
+        )
+        resp.add_etag()
+        return resp.make_conditional(request)
     except Exception:
         logging.exception("teacher_topics failed")
         return jsonify({"success": False, "error": "خطا در بارگذاری مباحث حالت معلم"}), 500
@@ -2339,6 +2527,17 @@ def teacher_lesson(lesson_id):
         return jsonify({"success": False, "error": "خطا در ساخت جلسهٔ معلم"}), 500
 
 
+
+def _slim_unit(unit: dict | None) -> dict | None:
+    """Unit metadata only — the full unit embeds every lesson body
+    (~350KB) in a single-lesson response the player never reads."""
+    if not isinstance(unit, dict):
+        return unit
+    keep = ("id", "title", "subtitle", "icon", "color", "sampad",
+            "topicIds", "chapter", "extra", "bookRef", "num")
+    return {k: unit.get(k) for k in keep if k in unit}
+
+
 @app.route("/api/learn/lesson/<lesson_id>", methods=["GET"])
 def learn_lesson(lesson_id):
     from backend.learning_path import get_lesson
@@ -2346,9 +2545,10 @@ def learn_lesson(lesson_id):
     info = get_lesson(lesson_id)
     if not info:
         return jsonify({"success": False, "error": "درس یافت نشد"}), 404
-    user_id = request.args.get("user_id", type=int)
-    if not user_id:
-        user_id = auth_session.resolve_session()  # راند ۷: نشست ورود جای user_id
+    # هویت فقط از نشست؛ مهمان هم درس سمپاد نمی‌گیرد.
+    user_id = auth_session.resolve_session()
+    if (info.get("unit") or {}).get("sampad") and not user_id:
+        return jsonify({"success": False, "error": "این درس ویژهٔ دانش‌آموزان سمپاد است 🏅"}), 403
     if user_id:
         allowed = _resolve_textbook_grade(user_id, None)
         try:
@@ -2363,7 +2563,10 @@ def learn_lesson(lesson_id):
             from backend.user_state import user_is_sampad
             if not user_is_sampad(int(user_id)):
                 return jsonify({"success": False, "error": "این درس ویژهٔ دانش‌آموزان سمپاد است 🏅"}), 403
-    return jsonify({"success": True, **info})
+    resp = jsonify({"success": True, **info, "unit": _slim_unit(info.get("unit"))})
+    resp.headers["Cache-Control"] = "private, max-age=600"
+    resp.add_etag()
+    return resp.make_conditional(request)
 
 
 @app.route("/api/learn/complete", methods=["POST"])
@@ -2375,7 +2578,7 @@ def learn_complete():
 
     data = _json_body()
     user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
-    lesson_id = (data.get("lesson_id") or "").strip()
+    lesson_id = str(data.get("lesson_id") or "").strip()
     results = data.get("results") or []
     hearts_left = _safe_int(data.get("hearts_left"), 0)
     if not user_id or not lesson_id:
@@ -2469,7 +2672,7 @@ def learn_complete():
         if wrong_items:
             report = diagnose_wrong_answers(wrong_items, state)
             state.setdefault("learning", {})["lastErrorReport"] = {
-                "at": _dt.datetime.utcnow().isoformat(),
+                "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat(),
                 "source": "lesson",
                 "lessonId": lesson_id,
                 "report": report,
@@ -2488,7 +2691,7 @@ def learn_complete():
         try:
             _alog = state.get("activityLog") if isinstance(state.get("activityLog"), list) else []
             _lesson_title = (lesson_info or {}).get("lesson", {}).get("title") or lesson_id
-            _alog.insert(0, {"type": "learn", "title": f"تکمیل درس «{_lesson_title}»", "at": _dt.datetime.utcnow().isoformat()})
+            _alog.insert(0, {"type": "learn", "title": f"تکمیل درس «{_lesson_title}»", "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat()})
             state["activityLog"] = _alog[:500]
         except Exception:
             pass
@@ -2517,7 +2720,7 @@ def learn_goal():
     from backend.gamification import _load_state, _save_state
 
     data = _json_body()
-    user_id = _safe_int(data.get("user_id"), 0) or current_user_id()
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     goal = _safe_int(data.get("goal"), 30)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
@@ -2562,7 +2765,7 @@ def learn_placement_start():
     from backend.placement import build_placement_test
 
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0) or current_user_id()
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     # راند ۳۷: پایه را از منبع حقیقت (دیتابیس/ادمین) بگیر — به grade کلاینت اعتماد نکن
@@ -2580,7 +2783,7 @@ def learn_placement_submit():
     from backend.placement import analyze_placement
 
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0) or current_user_id()
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     results = data.get("results") or []
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
@@ -2594,7 +2797,7 @@ def learn_placement_submit():
     try:
         import datetime as _dt
         _alog = state.get("activityLog") if isinstance(state.get("activityLog"), list) else []
-        _alog.insert(0, {"type": "learn", "title": "تکمیل آزمون تعیین سطح", "at": _dt.datetime.utcnow().isoformat()})
+        _alog.insert(0, {"type": "learn", "title": "تکمیل آزمون تعیین سطح", "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat()})
         state["activityLog"] = _alog[:500]
     except Exception:
         pass
@@ -2608,7 +2811,7 @@ def learn_placement_override():
     from backend.placement import override_start
 
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0) or current_user_id()
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     unit_id = str(data.get("unit_id") or "").strip()
     if not user_id or not unit_id:
         return jsonify({"success": False, "error": "پارامترهای ناقص"}), 400
@@ -2635,8 +2838,8 @@ def learn_attempt_failed():
     from backend.learning_path import get_lesson
 
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0) or current_user_id()
-    lesson_id = (data.get("lesson_id") or "").strip()
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
+    lesson_id = str(data.get("lesson_id") or "").strip()
     results = data.get("results") or []
     if not user_id or not lesson_id:
         return jsonify({"success": False, "error": "پارامترهای ناقص"}), 400
@@ -2680,8 +2883,8 @@ def learn_lesson_adaptive():
     from backend.learning_path import get_lesson
 
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0) or current_user_id()
-    lesson_id = (data.get("lesson_id") or "").strip()
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
+    lesson_id = str(data.get("lesson_id") or "").strip()
     if not user_id or not lesson_id:
         return jsonify({"success": False, "error": "پارامترهای ناقص"}), 400
     # راند ۳۷: گیت پایه — نسخهٔ بازنویسی نباید از پایهٔ دیگر ساخته شود
@@ -2720,7 +2923,7 @@ def learn_summary():
 def learn_error_report():
     from backend.gamification import _load_state
 
-    user_id = request.args.get("user_id", type=int)
+    user_id = current_user_id() or request.args.get("user_id", type=int)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     state = _load_state(user_id)
@@ -2764,17 +2967,17 @@ def _resolve_textbook_grade(user_id: int, requested: str | None) -> str:
 def textbook_home():
     from backend.textbook_path import get_textbook_path
 
-    user_id = request.args.get("user_id", type=int)
-    if not user_id:
-        user_id = auth_session.resolve_session()  # راند ۷: نشست ورود جای user_id
+    user_id = auth_session.resolve_session()
     grade = _resolve_textbook_grade(user_id, request.args.get("grade", type=str))
     if not user_id:
         # مهمان: بدون پیشرفت، صرفاً مرور
-        from backend.gamification import _load_state
         empty_state = {"learning": {}}
         data = get_textbook_path(empty_state, grade)
         data["guest"] = True
-        return jsonify({"success": True, **data})
+        resp = jsonify({"success": True, **data})
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        resp.add_etag()
+        return resp.make_conditional(request)
     from backend.gamification import _load_state
     state = _load_state(user_id)
     return jsonify({"success": True, **get_textbook_path(state, grade)})
@@ -2788,9 +2991,7 @@ def textbook_lesson(lesson_id):
     if not info:
         return jsonify({"success": False, "error": "درس یافت نشد"}), 404
 
-    user_id = request.args.get("user_id", type=int)
-    if not user_id:
-        user_id = auth_session.resolve_session()  # راند ۷: نشست ورود جای user_id
+    user_id = auth_session.resolve_session()
     if user_id:
         allowed = _resolve_textbook_grade(user_id, None)
         try:
@@ -2800,7 +3001,15 @@ def textbook_lesson(lesson_id):
             admin_ok = False
         if info["grade"] != allowed and not admin_ok:
             return jsonify({"success": False, "error": "این درس مال پایهٔ تو نیست"}), 403
-    return jsonify({"success": True, **info})
+    payload = {"success": True, **info}
+    if isinstance(payload.get("unit"), dict):
+        payload["unit"] = _slim_unit(payload["unit"])
+    if isinstance(payload.get("chapter"), dict):
+        payload["chapter"] = _slim_unit(payload["chapter"])
+    resp = jsonify(payload)
+    resp.headers["Cache-Control"] = "private, max-age=600"
+    resp.add_etag()
+    return resp.make_conditional(request)
 
 
 @app.route("/api/textbook/complete", methods=["POST"])
@@ -2820,7 +3029,7 @@ def textbook_complete():
             "auth_mismatch": True,
         }), 403
     user_id = sess_uid or body_uid
-    lesson_id = (data.get("lesson_id") or "").strip()
+    lesson_id = str(data.get("lesson_id") or "").strip()
     results = data.get("results") or []
     hearts_left = _safe_int(data.get("hearts_left"), 0)
     if not user_id or not lesson_id:
@@ -2912,7 +3121,7 @@ def textbook_chapter_complete():
 
     data = _json_body()
     user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
-    chapter_id = (data.get("chapter_id") or "").strip()
+    chapter_id = str(data.get("chapter_id") or "").strip()
     results = data.get("results") or []
     if not user_id or not chapter_id:
         return jsonify({"success": False, "error": "پارامترهای ناقص"}), 400
@@ -2927,7 +3136,7 @@ def textbook_chapter_complete():
 
         ch_obj = _tb_content.get_chapter(chapter_id) or {}
         ch_title = ch_obj.get("title") or chapter_id
-        _now_iso = datetime.datetime.utcnow().isoformat()
+        _now_iso = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None).isoformat()
         try:
             _alog = state.get("activityLog") if isinstance(state.get("activityLog"), list) else []
             _alog.insert(0, {
@@ -3019,6 +3228,9 @@ def ai_tts_route():
     import asyncio
     from flask import Response
 
+    guard = _public_ai_rate_guard("tts", 30)
+    if guard:
+        return guard
     data = request.json or {}
     raw_text = str(data.get("text") or "").strip()
     if not raw_text:
@@ -3070,6 +3282,9 @@ def ai_tts_route():
 @app.route("/api/ai/stt", methods=["POST"])
 def ai_stt_route():
     """راند ۵۷: گفتار به متن روی سرور — میکروفون «طوطیِ دانا» (فایل `audio`، multipart)."""
+    guard = _public_ai_rate_guard("stt", 20)
+    if guard:
+        return guard
     audio = request.files.get("audio")
     blob = audio.read() if audio else b""
     if not blob:
@@ -3094,11 +3309,16 @@ def ai_stt_route():
 @app.route("/api/ai/live-assist", methods=["POST"])
 def ai_live_assist_route():
     """دستیار زندهٔ چندوجهی (متن + تصویر زندهٔ صفحه) با مدل‌های جمنای / ارائه‌دهندهٔ فعال."""
+    guard = _public_ai_rate_guard("live-assist", 20)
+    if guard:
+        return guard
     data = request.json or {}
-    user_msg = (data.get("message") or "").strip() or "این صفحه را توضیح بده و بگو الان چه کاری باید انجام دهم."
-    page = (data.get("page") or "home").strip()
-    dom_ctx = (data.get("dom_context") or "").strip()[:1500]
-    image_b64 = (data.get("image_base64") or "").strip()
+    user_msg = str(data.get("message") or "").strip()[:1000] or "این صفحه را توضیح بده و بگو الان چه کاری باید انجام دهم."
+    page = str(data.get("page") or "home").strip()[:40]
+    dom_ctx = str(data.get("dom_context") or "").strip()[:1500]
+    image_b64 = str(data.get("image_base64") or "").strip()
+    if len(image_b64) > 1_500_000:
+        return jsonify({"success": False, "error": "تصویر بیش از حد بزرگ است"}), 413
     grade = str(data.get("grade") or "8").strip()
 
     from backend.chat_ai import _ai_chat, get_chat_config
@@ -3251,12 +3471,16 @@ def textbook_pdf_route(grade, kind):
     if not os.path.isfile(pdf_file):
         return jsonify({"success": False, "error": "فایل PDF کتاب یافت نشد"}), 404
     as_dl = request.args.get("download") == "1"
-    return send_file(
+    resp = send_file(
         pdf_file,
         mimetype="application/pdf",
         as_attachment=as_dl,
         download_name=os.path.basename(pdf_file),
+        conditional=True,
+        max_age=86400,
     )
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
 
 
 @app.route("/api/textbook/search", methods=["GET"])
@@ -3285,7 +3509,7 @@ def learn_unit_test(unit_id):
     # راند ۲۴: گیت سمپاد — آزمون یونیت سمپاد فقط برای سمپادی‌ها
     from backend.learning_content import get_unit as _get_unit
     _unit = _get_unit(unit_id)
-    user_id = auth_session.resolve_session() or _safe_int(request.args.get("user_id", type=int), 0)
+    user_id = auth_session.resolve_session()
     if _unit and _unit.get("sampad"):
         admin_ok = False
         try:
@@ -3371,7 +3595,7 @@ def learn_unit_complete(unit_id):
             return jsonify(completion), 400
 
         unit_title = completion.get("unitTitle") or ((_unit_c or {}).get("title") or unit_id)
-        _now_iso = datetime.datetime.utcnow().isoformat()
+        _now_iso = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None).isoformat()
         try:
             _alog = state.get("activityLog") if isinstance(state.get("activityLog"), list) else []
             _alog.insert(0, {
@@ -3418,7 +3642,7 @@ def learn_quests():
     from backend.learning_path import get_daily_quests, extract_learning_state
     from backend.gamification import _load_state
 
-    user_id = request.args.get("user_id", type=int)
+    user_id = current_user_id() or request.args.get("user_id", type=int)
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
     learning = extract_learning_state(_load_state(user_id))
@@ -3431,8 +3655,8 @@ def learn_quests_claim():
     from backend.gamification import _load_state, _save_state
 
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
-    quest_id = (data.get("quest_id") or "").strip()
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
+    quest_id = str(data.get("quest_id") or "").strip()
     if not user_id or not quest_id:
         return jsonify({"success": False, "error": "پارامترهای ناقص"}), 400
     state = _load_state(user_id)
@@ -3451,8 +3675,8 @@ def leaderboard_route():
     from backend.challenges import ensure_challenges_schema, get_leaderboard
 
     ensure_challenges_schema()
-    user_id = request.args.get("user_id", type=int)
-    limit = min(50, request.args.get("limit", default=15, type=int))
+    user_id = current_user_id()
+    limit = max(1, min(50, request.args.get("limit", default=15, type=int) or 15))
     return jsonify({"success": True, **get_leaderboard(limit, user_id)})
 
 
@@ -3463,11 +3687,11 @@ def challenges_league_route():
         return _proxy_remote_shared_api()
     try:
         from backend.league import get_weekly_league
-        user_id = request.args.get("user_id", type=int)
+        user_id = current_user_id()
         return jsonify(get_weekly_league(user_id))
-    except Exception as exc:
+    except Exception:
         logger.exception("league route failed")
-        return jsonify({"success": False, "error": str(exc)}), 500
+        return jsonify({"success": False, "error": "خطا در بارگذاری لیگ هفتگی"}), 500
 
 
 @app.route("/api/challenges/active", methods=["GET"])
@@ -3478,7 +3702,7 @@ def challenges_active_route():
 
     try:
         ensure_challenges_schema()
-        user_id = request.args.get("user_id", type=int)
+        user_id = current_user_id()
         active = get_active_challenges()
         my_map = {}
         if user_id:
@@ -3498,9 +3722,9 @@ def challenges_submit_route():
 
     ensure_challenges_schema()
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
-    challenge_id = int(data.get("challenge_id") or 0)
-    answer = (data.get("answer") or "").strip()
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
+    challenge_id = _safe_int(data.get("challenge_id"), 0)
+    answer = str(data.get("answer") or "").strip()
     answer_image = data.get("answer_image")
     if not user_id:
         return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
@@ -3533,7 +3757,7 @@ def challenges_admin_overview_route():
 
     try:
         ensure_challenges_schema()
-        user_id = request.args.get("user_id", type=int)
+        user_id = current_user_id()
         if not user_id or not is_admin_user(user_id):
             return jsonify({"success": False, "error": "فقط ادمین"}), 403
         overview = get_admin_overview()
@@ -3551,9 +3775,9 @@ def challenges_admin_review_route():
 
     ensure_challenges_schema()
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
-    submission_id = int(data.get("submission_id") or 0)
-    action = (data.get("action") or "").strip().lower()
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
+    submission_id = _safe_int(data.get("submission_id"), 0)
+    action = str(data.get("action") or "").strip().lower()
     if not user_id or not is_admin_user(user_id):
         return jsonify({"success": False, "error": "فقط ادمین"}), 403
     if not submission_id:
@@ -3585,16 +3809,16 @@ def challenges_admin_generate_route():
 
     ensure_challenges_schema()
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id or not is_admin_user(user_id):
         return jsonify({"success": False, "error": "فقط ادمین"}), 403
-    topic = (data.get("topic") or "").strip()
+    topic = str(data.get("topic") or "").strip()
     if not topic:
         return jsonify({"success": False, "error": "موضوع سوال الزامی است"}), 400
     try:
         questions = generate_questions_with_ai(
             topic,
-            int(data.get("count") or 3),
+            max(1, min(10, _safe_int(data.get("count"), 3))),
             kind=(data.get("kind") or "daily").strip().lower(),
             grade=(data.get("grade") or "هشتم").strip(),
             level=(data.get("level") or "medium").strip().lower(),
@@ -3612,10 +3836,10 @@ def challenges_create_route():
 
     ensure_challenges_schema()
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id or not is_admin_user(user_id):
         return jsonify({"success": False, "error": "فقط ادمین می‌تواند چالش بسازد"}), 403
-    kind = (data.get("kind") or "").strip().lower()
+    kind = str(data.get("kind") or "").strip().lower()
     raw_levels = data.get("levels")
     if isinstance(raw_levels, list) and raw_levels:
         try:
@@ -3647,8 +3871,8 @@ def challenges_create_route():
             question,
             title=(data.get("title") or "").strip() or auto_title,
             question_image=data.get("question_image"),
-            default_xp=int(data.get("default_xp") or 5),
-            default_points=int(data.get("default_points") or 10),
+            default_xp=max(0, min(200, _safe_int(data.get("default_xp"), 5))),
+            default_points=max(0, min(500, _safe_int(data.get("default_points"), 10))),
         )
         return jsonify({"success": True, "challenge": ch})
     except ValueError as exc:
@@ -3676,8 +3900,8 @@ def challenges_admin_update_route():
 
     ensure_challenges_schema()
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
-    challenge_id = int(data.get("challenge_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
+    challenge_id = _safe_int(data.get("challenge_id"), 0)
     if not user_id or not is_admin_user(user_id):
         return jsonify({"success": False, "error": "فقط ادمین"}), 403
     if not challenge_id:
@@ -3706,13 +3930,13 @@ def challenges_admin_deactivate_route():
 
     ensure_challenges_schema()
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
     if not user_id or not is_admin_user(user_id):
         return jsonify({"success": False, "error": "فقط ادمین"}), 403
     challenge_id = data.get("challenge_id")
-    kind = (data.get("kind") or "").strip().lower()
+    kind = str(data.get("kind") or "").strip().lower()
     if challenge_id:
-        ok, msg = deactivate_challenge(int(challenge_id))
+        ok, msg = deactivate_challenge(_safe_int(challenge_id, 0))
     elif kind in ("daily", "weekly"):
         ok, msg = deactivate_challenge_kind(kind)
     else:
@@ -3728,8 +3952,8 @@ def challenges_admin_delete_route():
 
     ensure_challenges_schema()
     data = request.json or {}
-    user_id = int(data.get("user_id") or 0)
-    challenge_id = int(data.get("challenge_id") or 0)
+    user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
+    challenge_id = _safe_int(data.get("challenge_id"), 0)
     if not user_id or not is_admin_user(user_id):
         return jsonify({"success": False, "error": "فقط ادمین"}), 403
     if not challenge_id:
@@ -3747,7 +3971,7 @@ def admin_users_list_route():
     try:
         ensure_access_schema()
         ensure_challenges_schema()
-        user_id = request.args.get("user_id", type=int)
+        user_id = current_user_id()
         if not user_id or not is_admin_user(user_id):
             return jsonify({"success": False, "error": "فقط ادمین"}), 403
         return jsonify({
@@ -3770,14 +3994,14 @@ def admin_users_action_route():
         ensure_access_schema()
         ensure_challenges_schema()
         data = request.json or {}
-        user_id = int(data.get("user_id") or 0)
+        user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
         if not user_id or not is_admin_user(user_id):
             return jsonify({"success": False, "error": "فقط ادمین"}), 403
-        action = (data.get("action") or "").strip().lower()
+        action = str(data.get("action") or "").strip().lower()
         target = data.get("target") or data.get("identifier") or ""
-        limit_window = int(data.get("limit_window") or data.get("window") or 0)
-        limit_daily = int(data.get("limit_daily") or data.get("daily") or 0)
-        limit_image = int(data.get("limit_image") or data.get("image") or 0)
+        limit_window = _safe_int(data.get("limit_window") or data.get("window"), 0)
+        limit_daily = _safe_int(data.get("limit_daily") or data.get("daily"), 0)
+        limit_image = _safe_int(data.get("limit_image") or data.get("image"), 0)
         if action in ("chat_on", "chat_off"):
             ok, msg = admin_user_action(action, "global")
         else:
@@ -3820,7 +4044,7 @@ def admin_ai_config_get():
     from backend.chat_ai import get_chat_config
 
     try:
-        user_id = request.args.get("user_id", type=int)
+        user_id = current_user_id()
         if not user_id or not is_admin_user(user_id):
             return jsonify({"success": False, "error": "فقط ادمین"}), 403
         all_cfg = get_all_provider_configs()
@@ -3873,7 +4097,7 @@ def admin_ai_config_set():
 
     try:
         data = request.json or {}
-        user_id = int(data.get("user_id") or 0)
+        user_id = current_user_id() or _safe_int(data.get("user_id"), 0)
         if not user_id or not is_admin_user(user_id):
             return jsonify({"success": False, "error": "فقط ادمین"}), 403
         action = (data.get("action") or "set").strip().lower()
@@ -4153,9 +4377,9 @@ def admin_panel_user_action_route(uid):
             str(data.get("action") or ""),
             new_password=str(data.get("new_password") or ""),
             grade=str(data.get("grade") or ""),
-            limit_window=int(data.get("limit_window") or 0),
-            limit_daily=int(data.get("limit_daily") or 0),
-            limit_image=int(data.get("limit_image") or 0),
+            limit_window=_safe_int(data.get("limit_window"), 0),
+            limit_daily=_safe_int(data.get("limit_daily"), 0),
+            limit_image=_safe_int(data.get("limit_image"), 0),
             ip=request.remote_addr or "",
         )
         return jsonify({"success": ok, "message": msg}), (200 if ok else 400)
@@ -4261,7 +4485,7 @@ def admin_panel_activity_route():
     try:
         from backend.admin_panel import admin_activity_feed, admin_audit_feed
 
-        limit = min(int(request.args.get("limit", 120) or 120), 300)
+        limit = max(1, min(_safe_int(request.args.get("limit"), 120), 300))
         kind = request.args.get("kind", "all")
         if kind == "audit":
             items = admin_audit_feed(limit=limit)
@@ -4283,7 +4507,7 @@ def chat_status():
     from backend.chat_limits import get_chat_usage_for_user
 
     ensure_chat_image_schema()
-    user_id = request.args.get("user_id", type=int)
+    user_id = current_user_id() or request.args.get("user_id", type=int)
     if not user_id or user_id <= 0:
         return jsonify({"success": True, "configured": False, "model": ""})
     allowed, block_reason = is_chat_allowed(user_id)
@@ -4318,7 +4542,7 @@ def _chat_device_id_from_request(*, json_body: dict | None = None) -> str:
 @app.route("/api/chat/conversations", methods=["GET"])
 def chat_conversations_list():
     try:
-        user_id = request.args.get("user_id", type=int)
+        user_id = current_user_id() or request.args.get("user_id", type=int)
         if not user_id:
             return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
         device_id = resolve_device_fingerprint(device_id=request.args.get("device_id"))
@@ -4337,10 +4561,10 @@ def chat_conversations_create():
         payload = request.get_json(silent=True) or {}
         if not isinstance(payload, dict):
             return jsonify({"success": False, "error": "Payload نامعتبر است"}), 400
-        user_id = int(payload.get("user_id") or 0)
+        user_id = current_user_id() or _safe_int(payload.get("user_id"), 0)
         if not user_id:
             return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
-        title = (payload.get("title") or "").strip() or None
+        title = str(payload.get("title") or "").strip() or None
         device_id = _chat_device_id_from_request(json_body=payload)
         conv = _chat().create_conversation(user_id, title, device_id)
         return jsonify({"success": True, "conversation": conv})
@@ -4354,7 +4578,7 @@ def chat_conversations_create():
 @app.route("/api/chat/conversations/<int:conversation_id>", methods=["DELETE"])
 def chat_conversations_delete(conversation_id):
     try:
-        user_id = request.args.get("user_id", type=int)
+        user_id = current_user_id() or request.args.get("user_id", type=int)
         if not user_id:
             return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
         device_id = resolve_device_fingerprint(device_id=request.args.get("device_id"))
@@ -4372,8 +4596,8 @@ def chat_conversations_update(conversation_id):
         payload = request.get_json(silent=True) or {}
         if not isinstance(payload, dict):
             return jsonify({"success": False, "error": "Payload نامعتبر است"}), 400
-        user_id = int(payload.get("user_id") or 0)
-        title = (payload.get("title") or "").strip()
+        user_id = current_user_id() or _safe_int(payload.get("user_id"), 0)
+        title = str(payload.get("title") or "").strip()
         if not user_id:
             return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
         if not title:
@@ -4396,8 +4620,8 @@ def chat_messages_update(conversation_id, message_id):
         payload = request.get_json(silent=True) or {}
         if not isinstance(payload, dict):
             return jsonify({"success": False, "error": "Payload نامعتبر است"}), 400
-        user_id = int(payload.get("user_id") or 0)
-        content = (payload.get("content") or "").strip()
+        user_id = current_user_id() or _safe_int(payload.get("user_id"), 0)
+        content = str(payload.get("content") or "").strip()
         if len(content) > 1500:
             return jsonify({"success": False, "error": "حداکثر طول هر پیام چت ۱۵۰۰ کاراکتر است."}), 400
         if not user_id:
@@ -4418,7 +4642,7 @@ def chat_messages_update(conversation_id, message_id):
 @app.route("/api/chat/conversations/<int:conversation_id>/messages", methods=["GET"])
 def chat_messages_list(conversation_id):
     try:
-        user_id = request.args.get("user_id", type=int)
+        user_id = current_user_id() or request.args.get("user_id", type=int)
         if not user_id:
             return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
         device_id = resolve_device_fingerprint(device_id=request.args.get("device_id"))
@@ -4441,8 +4665,8 @@ def chat_messages_send(conversation_id):
             pass
         if not isinstance(payload, dict):
             return jsonify({"success": False, "error": "Payload نامعتبر است"}), 400
-        user_id = int(payload.get("user_id") or 0)
-        content = (payload.get("content") or "").strip()
+        user_id = current_user_id() or _safe_int(payload.get("user_id"), 0)
+        content = str(payload.get("content") or "").strip()
         if len(content) > 1500:
             return jsonify({"success": False, "error": "حداکثر طول هر پیام چت ۱۵۰۰ کاراکتر است."}), 400
         attachment = payload.get("attachment")
@@ -4452,7 +4676,7 @@ def chat_messages_send(conversation_id):
         if len(file_text) > 16000:
             file_text = file_text[:16000] + "\n… (ادامهٔ فایل برای صرفه‌جویی حذف شد)"
         # راند ۱۱: موقعیت فعلی کاربر در برنامه (برای پاسخ متناسب با صفحه)
-        page_context = (payload.get("page_context") or "").strip() or None
+        page_context = str(payload.get("page_context") or "").strip() or None
         if not user_id:
             return jsonify({"success": False, "error": "شناسه کاربر الزامی است"}), 400
         if not content and not attachment and not file_text:
@@ -4485,5 +4709,5 @@ def chat_messages_send(conversation_id):
         logging.exception("Failed to send message")
         return jsonify({"success": False, "error": "خطا در ارسال پیام"}), 500
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    app.run(host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "5000")))
 

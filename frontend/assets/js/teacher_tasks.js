@@ -678,6 +678,10 @@
     window.initTeacherPanel = initTeacherPanel;
     window.refreshTeacherButton = refreshTeacherButton;
 
-    document.addEventListener('DOMContentLoaded', refreshTeacherButton);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', refreshTeacherButton);
+    } else {
+        refreshTeacherButton(); /* لود تنبل بعد از DOMContentLoaded */
+    }
     window.addEventListener('user:refreshed', refreshTeacherButton);
 })();

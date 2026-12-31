@@ -517,7 +517,9 @@
 
     async function loadStudioProofs() {
         try {
-            const results = await Promise.all(GRADES_ALL.map(async (g) => {
+            /* فقط پایهٔ خود کاربر: بقیهٔ پایه‌ها گیت سرور دارند (403) و
+               اثباتشان هم برای این کاربر باز نمی‌شود. */
+            const results = await Promise.all([activeUserGrade()].map(async (g) => {
                 try {
                     const r = await fetch(`/api/solver/proofs/${g}`, { credentials: 'same-origin' });
                     if (!r.ok) return [];
@@ -721,11 +723,16 @@
                 const payload = { id: item.id, grade: item.grade || activeUserGrade() };
                 try { sessionStorage.setItem('pending_proof_studio', JSON.stringify(payload)); } catch (_) {}
                 if (typeof navigateToPage === 'function') navigateToPage('proofs', { force: true });
-                if (window.ProofsStudio && typeof window.ProofsStudio.openProof === 'function') {
-                    setTimeout(() => {
-                        try { window.ProofsStudio.openProof(payload.id, payload.grade); } catch (_) {}
-                    }, 280);
-                }
+                /* باندل اثبات‌ها تنبل است؛ بعد از آماده‌شدن، اثبات استودیو باز شود */
+                const openStudio = () => {
+                    if (window.ProofsStudio && typeof window.ProofsStudio.openProof === 'function') {
+                        setTimeout(() => {
+                            try { window.ProofsStudio.openProof(payload.id, payload.grade); } catch (_) {}
+                        }, 350);
+                    }
+                };
+                if (window.LazySections) window.LazySections.ensure('proofs').then(openStudio);
+                else openStudio();
                 break;
             }
             case 'solver':

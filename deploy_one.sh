@@ -41,25 +41,56 @@ else
 fi
 
 # ── ۳) متغیرهای محیطی (روی سرور واقعی حتماً تغییر دهید) ─────
-export SECRET_KEY="${SECRET_KEY:-$(head -c 32 /dev/urandom | base64 | tr -d '/+=')}"
-export JWT_SECRET="${JWT_SECRET:-$(head -c 32 /dev/urandom | base64 | tr -d '/+=')}"
-export ADMIN_USERNAME="${ADMIN_USERNAME:-admin}"
-export ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
+# اسرار تولیدشده در .env.deploy (0600، gitignore شده) نگه داشته می‌شوند تا
+# با هر استقرار عوض نشوند (قبلاً رمز ادمین هر بار ریست می‌شد).
+ENV_FILE=".env.deploy"
+if [ -f "$ENV_FILE" ]; then set -a; . "./$ENV_FILE"; set +a; fi
+_gen_secret() { head -c 32 /dev/urandom | base64 | tr -d '/+='; }
+SECRET_KEY="${SECRET_KEY:-$(_gen_secret)}"
+JWT_SECRET="${JWT_SECRET:-$(_gen_secret)}"
+ADMIN_USERNAME="${ADMIN_USERNAME:-admin}"
+if [ -z "${ADMIN_PASSWORD:-}" ]; then
+  ADMIN_PASSWORD="$(head -c 18 /dev/urandom | base64 | tr -d '/+=' | head -c 20)"
+  say "رمز ادمین تولید شد (فقط همین یک بار نمایش داده می‌شود): $ADMIN_PASSWORD"
+fi
+export SECRET_KEY JWT_SECRET ADMIN_USERNAME ADMIN_PASSWORD
+umask 077
+{
+  printf 'SECRET_KEY=%s\n' "$SECRET_KEY"
+  printf 'JWT_SECRET=%s\n' "$JWT_SECRET"
+  printf 'ADMIN_USERNAME=%s\n' "$ADMIN_USERNAME"
+  printf 'ADMIN_PASSWORD=%s\n' "$ADMIN_PASSWORD"
+} > "$ENV_FILE"
+chmod 600 "$ENV_FILE"
 export FLASK_ENV="${FLASK_ENV:-production}"
 export LOG_LEVEL="${LOG_LEVEL:-INFO}"
 mkdir -p data/uploads data/task_attachments data/task_submissions frontend/assets/icons
 
 # ── ۴) مود/serv ───────────────────────────────────────────────
+stop_existing() {
+  if [ -f /tmp/smartmath.pid ]; then
+    kill "$(cat /tmp/smartmath.pid)" 2>/dev/null || true
+    rm -f /tmp/smartmath.pid
+    sleep 1
+  fi
+}
 if [ "$MODE" = "--stop" ]; then
-  pkill -f "backend.app" 2>/dev/null || true
+  stop_existing
   say "سرو متوقف شد."; exit 0
 fi
 
-pkill -f "backend.app" 2>/dev/null || true; sleep 1
+stop_existing
 say "راه‌اندازی روی پورت $PORT…"
-nohup "$VENV_DIR/bin/python" -I -c \
-  "import sys; sys.path.insert(0,'.'); import backend.app; backend.app.app.run(host='0.0.0.0', port=$PORT)" \
-  > /tmp/smartmath.log 2>&1 &
+if [ -x "$VENV_DIR/bin/gunicorn" ]; then
+  nohup "$VENV_DIR/bin/gunicorn" -w 1 --threads 24 --keep-alive 5 \
+    --timeout 120 -b "0.0.0.0:$PORT" backend.app:app \
+    > /tmp/smartmath.log 2>&1 &
+else
+  say "هشدار: gunicorn نیست؛ سرور توسعهٔ Flask اجرا می‌شود (برای تولید مناسب نیست)"
+  nohup "$VENV_DIR/bin/python" -I -c \
+    "import sys; sys.path.insert(0,'.'); import backend.app; backend.app.app.run(host='0.0.0.0', port=$PORT, threaded=True)" \
+    > /tmp/smartmath.log 2>&1 &
+fi
 echo $! > /tmp/smartmath.pid
 
 for i in $(seq 1 30); do

@@ -212,7 +212,7 @@ def analyze_placement(learning: dict, grade: str, results: list[dict]) -> dict:
 
     report = {
         "grade": str(grade),
-        "at": _dt.datetime.utcnow().isoformat(),
+        "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat(),
         "totalQuestions": total,
         "correct": correct_n,
         "accuracy": round(accuracy, 3),

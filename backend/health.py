@@ -9,13 +9,20 @@ health_bp = Blueprint("health", __name__)
 
 
 def _db_status() -> dict:
+    conn = None
     try:
         conn = get_db()
         conn.execute("SELECT 1").fetchone()
-        conn.close()
         return {"status": "ok"}
-    except Exception as exc:
-        return {"status": "error", "message": str(exc)}
+    except Exception:
+        logger.exception("db health check failed")
+        return {"status": "error"}
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
 
 @health_bp.route("/health")
@@ -27,7 +34,7 @@ def health():
         "ready": is_ready(),
         "db_ready": is_db_ready(),
         "phase": get_phase(),
-        "error": get_error(),
+        "error": bool(get_error()),
         "database": _db_status(),
     }
     if status["database"]["status"] != "ok":

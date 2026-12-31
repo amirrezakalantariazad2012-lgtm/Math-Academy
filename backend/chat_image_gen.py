@@ -10,7 +10,10 @@ import base64
 import json
 import logging
 import re
+import ipaddress
+import socket
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from backend.chat_ai import (
@@ -24,6 +27,25 @@ from backend.chat_ai import (
 from backend.chat_image_limits import IMAGE_MODEL_ID
 
 logger = logging.getLogger("chat.image_gen")
+
+
+def _is_safe_public_https_url(url: str) -> bool:
+    """SSRF guard: only https URLs resolving to public IPs may be fetched."""
+    try:
+        parts = urllib.parse.urlparse(url)
+        if parts.scheme != "https" or not parts.hostname:
+            return False
+        host = parts.hostname.lower()
+        if host in {"localhost"} or host.endswith(".local"):
+            return False
+        infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
+        for info in infos:
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+        return bool(infos)
+    except Exception:
+        return False
 
 _MAX_PROMPT_LEN = 800
 # Embed downloaded images up to this size as base64 data URLs so they always
@@ -178,7 +200,8 @@ def generate_math_image(prompt: str) -> tuple[str | None, str | None]:
         first = images[0]
         value = first.get("image_url", {}).get("url") if isinstance(first, dict) else None
         if value:
-            if value.startswith("data:image"):
+            if value.startswith(("data:image/png", "data:image/jpeg",
+                                   "data:image/webp", "data:image/gif")):
                 return value, None
             return _normalize_data_url(value), None
 
@@ -209,13 +232,29 @@ def generate_math_image(prompt: str) -> tuple[str | None, str | None]:
         logger.warning("Image response item without url/base64: %s", str(item)[:300])
         return None, "آدرس تصویر دریافت نشد."
 
+    if not _is_safe_public_https_url(img_url):
+        logger.warning("Blocked non-public image URL (SSRF guard)")
+        return None, "آدرس تصویر معتبر نیست."
+    class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+        # Redirect targets get the same SSRF check as the original URL.
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            if not _is_safe_public_https_url(newurl):
+                raise urllib.error.URLError("blocked redirect to non-public URL")
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+
     try:
-        dl = urllib.request.urlopen(img_url, timeout=60)
-        img_bytes = dl.read()
+        dl = urllib.request.build_opener(_SafeRedirect).open(img_url, timeout=60)
+        img_bytes = dl.read(_MAX_EMBED_BYTES + 1)
         ctype = (dl.headers.get("Content-Type") or "").lower()
         # Embed as base64 data URL so the image always renders in the chat
         # (webview may fail to load the remote host, and links can expire).
         if len(img_bytes) > _MAX_EMBED_BYTES:
+            return img_url, None
+        # Only embed bytes that really are an image (magic bytes), never
+        # arbitrary provider-returned content relabelled as image/png.
+        from backend.upload_guard import sniff_image_ext
+        if sniff_image_ext(img_bytes[:16]) is None:
+            logger.warning("Downloaded image bytes failed magic check; returning URL")
             return img_url, None
         b64 = base64.b64encode(img_bytes).decode("ascii")
         mime = "image/png"

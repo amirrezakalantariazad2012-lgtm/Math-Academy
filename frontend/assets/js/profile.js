@@ -1050,6 +1050,7 @@
         const modal = document.getElementById('profile-modal');
         modal.hidden = false;
         document.body.classList.add('profile-modal-open');
+        try { window.dispatchEvent(new Event('profile:opened')); } catch (_) {}
     }
 
     /* راند ۲۸: بازکردن مستقیم تب «سوابق» (لینک‌های قدیمی صفحهٔ سوابق اینجا می‌آیند) */
@@ -1065,8 +1066,10 @@
     function closeProfileModal() {
         stopCamera();
         const modal = document.getElementById('profile-modal');
+        const wasOpen = modal && !modal.hidden;
         if (modal) modal.hidden = true;
         document.body.classList.remove('profile-modal-open');
+        if (wasOpen) { try { window.dispatchEvent(new Event('profile:closed')); } catch (_) {} }
     }
 
     /* ═══════════════ رویدادها ═══════════════ */
