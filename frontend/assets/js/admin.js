@@ -1311,9 +1311,7 @@
         }
     }
 
-    /* ─── هوش مصنوعی — فقط وضعیت (راند ۳) ─────────────────────
-       یک مدل، یک کلید: gemini-3.5-flash-lite و کلید فقط از محیط سرور
-       (GEMINI_API_KEY) خوانده می‌شود؛ پنل کلید نمی‌گیرد و مدل عوض نمی‌کند. */
+    /* ─── هوش مصنوعی — مدیریت چندارائه‌دهندهٔ کلیدهای API ───── */
     async function loadAi() {
         stopPolling();
         const seq = tabTicket();
@@ -1323,34 +1321,129 @@
             const cfg = await api('/api/admin/ai-config');
             if (!tabIsCurrent(seq)) return;
             const configured = !!cfg.configured;
+            const keys = Array.isArray(cfg.keys) ? cfg.keys : [];
+            const providers = Array.isArray(cfg.supported_providers) ? cfg.supported_providers : [];
+            const providerOpts = `<option value="auto">تشخیص خودکار از کلید (پیشنهادی)</option>` +
+                providers.map(p => `<option value="${esc(p.id)}">${esc(p.label)} (${esc(p.default_model)})</option>`).join('');
+
+            const keysRows = keys.length ? keys.map(k => `
+                <div class="adm-ai-key-row" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border,#334155);border-radius:10px;margin-top:8px;flex-wrap:wrap">
+                    <div>
+                        <b>${esc(k.label || k.provider_label)}</b>
+                        <span style="opacity:.75;font-size:.82rem;margin-inline-start:6px">${esc(k.provider_label)} · <code dir="ltr">${esc(k.model)}</code></span><br>
+                        <code dir="ltr" style="font-size:.82rem;opacity:.85">${esc(k.masked_key)}</code>
+                        ${k.source === 'env' ? '<span style="font-size:.75rem;opacity:.7;margin-inline-start:6px">(از .env سرور)</span>' : ''}
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <button type="button" class="adm-btn ghost adm-ai-test-btn" data-id="${esc(k.id)}" style="min-height:34px;padding:4px 10px">🧪 تست</button>
+                        ${k.source !== 'env' ? `<button type="button" class="adm-btn danger adm-ai-del-btn" data-id="${esc(k.id)}" style="min-height:34px;padding:4px 10px">🗑 حذف</button>` : ''}
+                    </div>
+                </div>
+            `).join('') : `<p style="opacity:.75;margin:8px 0">هنوز هیچ کلیدی ثبت نشده است.</p>`;
+
             content.innerHTML = `
                 <div class="adm-section">
-                    <div class="adm-section-title">🤖 وضعیت هوش مصنوعی</div>
+                    <div class="adm-section-title">🤖 هوش مصنوعی — مدیریت کلیدهای API (چندارائه‌دهنده)</div>
                     <div class="adm-ai-status" id="adm-ai-status-box" role="status">
-                        مدل: <b dir="ltr">${esc(cfg.model || 'gemini-3.5-flash-lite')}</b><br>
-                        وضعیت کلید: <b>${configured ? '✅ تنظیم شده است' : '⚠️ تنظیم نشده است'}</b><br>
-                        ${esc(cfg.message || 'کلید فقط از محیط سرور (GEMINI_API_KEY) خوانده می‌شود؛ از پنل قابل ثبت یا تغییر نیست.')}
+                        وضعیت: <b>${configured ? `✅ فعال (${keys.length} کلید)` : '⚠️ تنظیم نشده'}</b><br>
+                        مدل فعلی: <b dir="ltr">${esc(cfg.model || 'gemini-3.5-flash-lite')}</b> (${esc(cfg.platform || 'Google Gemini')})<br>
+                        ${esc(cfg.message || '')}
                     </div>
-                    <p style="opacity:.75;font-size:.85rem;margin-top:10px">
-                        برای فعال‌سازی یا تعویض کلید، روی سرور متغیر محیطی
-                        <code dir="ltr">GEMINI_API_KEY</code> را تنظیم و سرویس را ری‌استارت کنید.
-                    </p>
-                    <button type="button" class="adm-btn ghost" id="adm-ai-refresh" style="min-height:40px">🔄 بررسی دوبارهٔ وضعیت</button>
+                    <form id="adm-ai-add-form" style="margin-top:14px;display:grid;gap:10px;max-width:640px">
+                        <label style="font-size:.86rem">کلید API (Gemini، OpenAI/ChatGPT، OpenRouter، Groq، Claude یا سرویس دلخواه):
+                            <input type="password" id="adm-ai-key-input" dir="ltr" placeholder="AIza... / sk-... / sk-or-... / gsk_... / sk-ant-..." required style="width:100%;margin-top:4px;padding:9px 12px;border-radius:10px">
+                        </label>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+                            <label style="font-size:.86rem">ارائه‌دهنده:
+                                <select id="adm-ai-provider" style="width:100%;margin-top:4px;padding:8px 10px;border-radius:10px">${providerOpts}</select>
+                            </label>
+                            <label style="font-size:.86rem">نام دلخواه (اختیاری):
+                                <input type="text" id="adm-ai-label" placeholder="مثلاً کلید چت‌جی‌پی‌تی" style="width:100%;margin-top:4px;padding:8px 10px;border-radius:10px">
+                            </label>
+                        </div>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+                            <label style="font-size:.86rem">نام مدل (اختیاری):
+                                <input type="text" id="adm-ai-model" dir="ltr" placeholder="پیش‌فرض ارائه‌دهنده" style="width:100%;margin-top:4px;padding:8px 10px;border-radius:10px">
+                            </label>
+                            <label style="font-size:.86rem">Base URL (فقط برای سرویس دلخواه):
+                                <input type="url" id="adm-ai-baseurl" dir="ltr" placeholder="https://api.deepseek.com/v1" style="width:100%;margin-top:4px;padding:8px 10px;border-radius:10px">
+                            </label>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap">
+                            <button type="submit" class="adm-btn primary" id="adm-ai-save-btn" style="min-height:40px">💾 افزودن کلید</button>
+                            <button type="button" class="adm-btn ghost" id="adm-ai-refresh" style="min-height:40px">🔄 بروزرسانی</button>
+                        </div>
+                        <div id="adm-ai-feedback" style="font-size:.86rem;min-height:20px"></div>
+                    </form>
+                    <div style="margin-top:16px">
+                        <div style="font-weight:700;margin-bottom:6px">کلیدهای فعال (به‌صورت خودکار با هم جایگزین می‌شوند):</div>
+                        ${keysRows}
+                    </div>
                 </div>
                 <div class="adm-section" id="adm-ai-insights-wrap">
                     <div class="adm-section-title">📊 بینش هوشمند پلتفرم — آمار مصرف و توصیهٔ AI</div>
                     <div id="adm-ai-insights"><div class="adm-loading"><div class="spin"></div>در حال بارگذاری…</div></div>
                 </div>`;
-            const statusBox = $('#adm-ai-status-box');
-            if (statusBox && cfg.key_source) {
-                statusBox.innerHTML += `<br>منبع کلید: <b dir="ltr">${esc(cfg.key_source)}</b>`;
-            }
-            const refreshBtn = $('#adm-ai-refresh');
-            if (refreshBtn) refreshBtn.addEventListener('click', () => {
-                refreshBtn.disabled = true;
-                refreshBtn.textContent = '⏳ در حال بررسی…';
-                loadAi();
+
+            const fb = $('#adm-ai-feedback');
+            const form = $('#adm-ai-add-form');
+            if (form) form.addEventListener('submit', async (ev) => {
+                ev.preventDefault();
+                const btn = $('#adm-ai-save-btn');
+                btn.disabled = true;
+                fb.textContent = '⏳ در حال ذخیره…';
+                try {
+                    const res = await api('/api/admin/ai-config', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            api_key: $('#adm-ai-key-input').value.trim(),
+                            provider: $('#adm-ai-provider').value,
+                            label: $('#adm-ai-label').value.trim(),
+                            model: $('#adm-ai-model').value.trim(),
+                            base_url: $('#adm-ai-baseurl').value.trim(),
+                        }),
+                    });
+                    fb.textContent = '✅ ' + (res.message || 'ذخیره شد');
+                    loadAi();
+                } catch (err) {
+                    fb.textContent = '❌ ' + (err.message || 'خطا در ذخیرهٔ کلید');
+                    btn.disabled = false;
+                }
             });
+            content.querySelectorAll('.adm-ai-test-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    btn.disabled = true;
+                    const old = btn.textContent;
+                    btn.textContent = '⏳…';
+                    try {
+                        const r = await api('/api/admin/ai-config/test', {
+                            method: 'POST',
+                            body: JSON.stringify({ id: btn.dataset.id }),
+                        });
+                        fb.textContent = (r.success ? '✅ ' : '⚠️ ') + (r.message || '');
+                    } catch (err) {
+                        fb.textContent = '❌ ' + (err.message || 'خطا در تست');
+                    } finally {
+                        btn.disabled = false;
+                        btn.textContent = old;
+                    }
+                });
+            });
+            content.querySelectorAll('.adm-ai-del-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    if (!confirm('این کلید حذف شود؟')) return;
+                    btn.disabled = true;
+                    try {
+                        await api(`/api/admin/ai-config/${encodeURIComponent(btn.dataset.id)}`, { method: 'DELETE' });
+                        loadAi();
+                    } catch (err) {
+                        fb.textContent = '❌ ' + (err.message || 'حذف نشد');
+                        btn.disabled = false;
+                    }
+                });
+            });
+            const refreshBtn = $('#adm-ai-refresh');
+            if (refreshBtn) refreshBtn.addEventListener('click', () => loadAi());
             if (window.AIEverywhere) {
                 const insEl = document.getElementById('adm-ai-insights');
                 if (insEl) window.AIEverywhere.mountAdminInsights(insEl);

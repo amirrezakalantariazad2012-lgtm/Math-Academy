@@ -105,7 +105,13 @@ def api_key() -> str:
 
 
 def is_configured() -> bool:
-    return bool(api_key())
+    if api_key():
+        return True
+    try:
+        from backend import ai_providers
+        return bool(ai_providers.get_active_entries())
+    except Exception:
+        return False
 
 
 def _relay_base() -> str:
@@ -159,15 +165,30 @@ def _scrub(text: str) -> str:
 
 def status() -> dict:
     """وضعیت عمومی AI — بدون هیچ نشانی از خود کلید."""
-    return {
-        "configured": is_configured(),
-        "model": MODEL,
-        "provider": "gemini",
-        "provider_label": PROVIDER_LABEL,
-        "key_source": "env" if is_configured() else "none",
-        "relay": bool(_relay_base()),
-        "image_model": IMAGE_MODEL,
-    }
+    try:
+        from backend import ai_providers
+        entries = ai_providers.get_active_entries()
+        primary = entries[0] if entries else None
+        return {
+            "configured": bool(entries),
+            "model": primary["model"] if primary else MODEL,
+            "provider": primary["provider"] if primary else "gemini",
+            "provider_label": primary["provider_label"] if primary else PROVIDER_LABEL,
+            "key_source": primary["source"] if primary else "none",
+            "key_count": len(entries),
+            "relay": bool(_relay_base()),
+            "image_model": IMAGE_MODEL,
+        }
+    except Exception:
+        return {
+            "configured": bool(api_key()),
+            "model": MODEL,
+            "provider": "gemini",
+            "provider_label": PROVIDER_LABEL,
+            "key_source": "env" if api_key() else "none",
+            "relay": bool(_relay_base()),
+            "image_model": IMAGE_MODEL,
+        }
 
 
 # ─── محافظ نرخ/هزینه ────────────────────────────────────────────────────
@@ -399,8 +420,51 @@ def generate(messages: list[dict], *, feature: str = "chat",
     خطا همیشه ``GeminiError`` با پیام فارسی است؛ کلید هرگز لاگ نمی‌شود.
     """
     key = api_key()
-    if not key:
+    alt_entries = []
+    try:
+        from backend import ai_providers
+        alt_entries = ai_providers.get_active_entries()
+    except Exception:
+        alt_entries = []
+    if not key and not alt_entries:
         raise GeminiError("not_configured", MSG_NO_KEY)
+
+    # اگر کلید Gemini (از محیط یا پنل) نیست ولی ارائه‌دهندهٔ دیگری (OpenAI/OpenRouter/Groq/Claude) تنظیم است:
+    gemini_panel = [e for e in alt_entries if e.get("protocol") == "gemini" and e.get("source") == "panel"]
+    if not key and gemini_panel:
+        key = gemini_panel[0]["key"]
+
+    def _try_non_gemini_fallbacks(skip_error: GeminiError | None = None) -> GeminiResult:
+        non_gemini = [e for e in alt_entries if e.get("protocol") != "gemini"]
+        if not non_gemini:
+            raise skip_error or GeminiError("not_configured", MSG_NO_KEY)
+        last_fb_err: Exception | None = None
+        for entry in non_gemini:
+            _check_budget()
+            try:
+                if entry["protocol"] == "anthropic":
+                    text, usage, truncated = ai_providers.call_anthropic(
+                        entry, messages, max_output_tokens=max_output_tokens, timeout=timeout)
+                else:
+                    text, usage, truncated = ai_providers.call_openai_compatible(
+                        entry, messages, max_output_tokens=max_output_tokens, timeout=timeout)
+                res_obj = GeminiResult(text=text, model=entry["model"], usage=usage, truncated=truncated)
+                try:
+                    from backend.health_monitor import record_ok
+                    record_ok("ai_chat", detail=f"{entry['provider']} / {entry['model']}")
+                except Exception:
+                    pass
+                return res_obj
+            except Exception as fb_exc:
+                last_fb_err = fb_exc
+                logger.warning("ai fallback %s/%s failed: %s", entry.get("provider"), entry.get("model"), fb_exc)
+        if skip_error:
+            raise skip_error
+        raise GeminiError("server", f"هیچ‌یک از کلیدهای هوش مصنوعی پاسخ ندادند ({type(last_fb_err).__name__}).")
+
+    if not key:
+        return _try_non_gemini_fallbacks()
+
     level = (thinking or FEATURE_THINKING.get(feature) or "low").lower()
     if level not in THINKING_LEVELS:
         level = "low"
@@ -435,7 +499,7 @@ def generate(messages: list[dict], *, feature: str = "chat",
             if attempt < attempts - 1:
                 time.sleep(min(4.0, 0.8 * (2 ** attempt)))
                 continue
-            raise last_exc from exc
+            return _try_non_gemini_fallbacks(last_exc)
         except requests.RequestException as exc:
             last_exc = GeminiError(
                 "network",
@@ -445,7 +509,7 @@ def generate(messages: list[dict], *, feature: str = "chat",
             if attempt < attempts - 1:
                 time.sleep(min(4.0, 0.8 * (2 ** attempt)))
                 continue
-            raise last_exc from exc
+            return _try_non_gemini_fallbacks(last_exc)
         if resp.status_code >= 400:
             detail = ""
             try:
@@ -461,11 +525,11 @@ def generate(messages: list[dict], *, feature: str = "chat",
                 retry_after = _retry_after_seconds(resp)
                 if retry_after is not None:
                     if retry_after > 10:
-                        raise last_exc  # صبر طولانی در درخواست کاربر نمی‌گنجد
+                        return _try_non_gemini_fallbacks(last_exc)
                     delay = max(delay, retry_after)
                 time.sleep(delay)
                 continue
-            raise last_exc
+            return _try_non_gemini_fallbacks(last_exc)
         try:
             body = resp.json()
         except ValueError as exc:

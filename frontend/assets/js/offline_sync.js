@@ -34,6 +34,9 @@
             el = document.createElement('div');
             el.id = 'network-status-banner';
             el.className = 'network-status-banner';
+            el.setAttribute('role', 'alert');
+            el.setAttribute('dir', 'rtl');
+            el.style.fontFamily = "'Vazirmatn', Tahoma, sans-serif";
             document.body.prepend(el);
         }
         if (isOnline()) {
@@ -42,7 +45,7 @@
             return;
         }
         el.hidden = false;
-        el.textContent = 'Offline mode: leaderboard, online AI chat and cloud sync are unavailable.';
+        el.textContent = 'شما به اینترنت متصل نیستید — لیدربورد، چت هوشمند و همگام‌سازی ابری فعلاً در دسترس نیستند؛ بخش‌های آفلاین کار می‌کنند.';
     }
 
     async function flushQueue() {

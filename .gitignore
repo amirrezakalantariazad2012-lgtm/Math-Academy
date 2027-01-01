@@ -17,6 +17,7 @@ dist/
 *.env
 math-app.env
 data/secret.key
+data/ai_runtime_keys.json
 data/ai_keys.key
 data/chat_config.json
 data/ai_model_stats.json

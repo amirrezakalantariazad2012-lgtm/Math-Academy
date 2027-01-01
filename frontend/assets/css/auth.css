@@ -96,8 +96,10 @@ h1 {
     background: rgba(var(--w), 0.14);
     border: 1px solid rgba(var(--w), 0.28);
     text-align: right;
+    direction: rtl;
+    font-family: var(--font-ui, 'Vazirmatn', Tahoma, sans-serif) !important;
     font-size: 0.92rem;
-    line-height: 1.65;
+    line-height: 1.75;
 }
 
 .auth-internet-notice strong {
@@ -137,12 +139,15 @@ h1 {
     left: 0;
     right: 0;
     z-index: 9999;
-    padding: 10px 16px;
+    padding: 11px 16px;
     background: linear-gradient(90deg, #b45309, #d97706);
     color: rgb(var(--w));
     text-align: center;
-    font-size: 0.88rem;
-    line-height: 1.5;
+    direction: rtl;
+    font-family: var(--font-ui, 'Vazirmatn', Tahoma, sans-serif) !important;
+    font-weight: 700;
+    font-size: 0.9rem;
+    line-height: 1.6;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
 

@@ -4094,13 +4094,14 @@ def admin_users_action_route():
 
 @app.route("/api/admin/ai-config", methods=["GET"])
 def admin_ai_config_get():
-    from backend import gemini_api
+    from backend import ai_providers, gemini_api
     from backend.challenges import is_admin_user
 
     user_id = current_user_id()
     if not user_id or not is_admin_user(user_id):
         return jsonify({"success": False, "error": "فقط ادمین"}), 403
     st = gemini_api.status()
+    keys = ai_providers.list_keys_masked()
     return jsonify({
         "success": True,
         "platform": st["provider_label"],
@@ -4108,25 +4109,91 @@ def admin_ai_config_get():
         "model": st["model"],
         "configured": st["configured"],
         "key_source": st["key_source"],
+        "key_count": len(keys),
+        "keys": keys,
+        "supported_providers": ai_providers.supported_providers(),
         "message": (
-            "کلید Gemini از محیط سرور خوانده می‌شود (GEMINI_API_KEY)."
-            if st["configured"] else
-            "کلید تنظیم نشده است؛ روی سرور GEMINI_API_KEY را ست و سرویس را ری‌استارت کنید."
+            f"{len(keys)} کلید فعال آمادهٔ پاسخ‌گویی و جایگزینی خودکار است."
+            if keys else
+            "هنوز هیچ کلید API ثبت نشده است. کلید Gemini، ChatGPT/OpenAI، OpenRouter، Groq، Claude یا سرویس دلخواه را وارد کنید."
         ),
     })
 
 
 @app.route("/api/admin/ai-config", methods=["POST"])
 def admin_ai_config_set():
+    from backend import ai_providers
     from backend.challenges import is_admin_user
 
     user_id = current_user_id()
     if not user_id or not is_admin_user(user_id):
         return jsonify({"success": False, "error": "فقط ادمین"}), 403
-    return jsonify({
-        "success": False,
-        "error": "ثبت کلید از پنل حذف شده است؛ فقط GEMINI_API_KEY در محیط سرور تنظیم می‌شود.",
-    }), 410
+    body = request.get_json(silent=True) or {}
+    raw_key = str(body.get("api_key") or body.get("key") or "").strip()
+    try:
+        saved = ai_providers.add_key(
+            raw_key,
+            label=str(body.get("label") or ""),
+            provider=str(body.get("provider") or "auto"),
+            model=str(body.get("model") or ""),
+            base_url=str(body.get("base_url") or ""),
+        )
+        return jsonify({
+            "success": True,
+            "key": saved,
+            "keys": ai_providers.list_keys_masked(),
+            "message": f"کلید {saved['provider_label']} ({saved['model']}) با موفقیت ثبت شد.",
+        })
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@app.route("/api/admin/ai-config/<key_id>", methods=["DELETE"])
+def admin_ai_config_delete(key_id):
+    from backend import ai_providers
+    from backend.challenges import is_admin_user
+
+    user_id = current_user_id()
+    if not user_id or not is_admin_user(user_id):
+        return jsonify({"success": False, "error": "فقط ادمین"}), 403
+    ok = ai_providers.delete_key(key_id)
+    if not ok:
+        return jsonify({"success": False, "error": "کلید پیدا نشد یا مربوط به محیط سرور (.env) است."}), 404
+    return jsonify({"success": True, "keys": ai_providers.list_keys_masked()})
+
+
+@app.route("/api/admin/ai-config/test", methods=["POST"])
+def admin_ai_config_test():
+    from backend import ai_providers, gemini_api
+    from backend.challenges import is_admin_user
+
+    user_id = current_user_id()
+    if not user_id or not is_admin_user(user_id):
+        return jsonify({"success": False, "error": "فقط ادمین"}), 403
+    body = request.get_json(silent=True) or {}
+    key_id = str(body.get("id") or "").strip()
+    if not key_id:
+        ok, msg = gemini_api.ping()
+        return jsonify({"success": ok, "message": msg})
+    entry = next((e for e in ai_providers.get_active_entries() if e["id"] == key_id), None)
+    if not entry:
+        return jsonify({"success": False, "error": "کلید پیدا نشد."}), 404
+    try:
+        if entry["protocol"] == "gemini":
+            import requests as _req
+            url = f"{gemini_api.api_base()}/models/{entry['model']}:generateContent"
+            r = _req.post(url, json={"contents": [{"role": "user", "parts": [{"text": "سلام"}]}]},
+                          headers=gemini_api._request_headers(entry["key"]), timeout=15)
+            if r.status_code >= 400:
+                return jsonify({"success": False, "message": f"خطای HTTP {r.status_code} از {entry['provider_label']}"})
+            return jsonify({"success": True, "message": f"{entry['provider_label']} ({entry['model']}) پاسخ داد ✅"})
+        if entry["protocol"] == "anthropic":
+            ai_providers.call_anthropic(entry, [{"role": "user", "content": "سلام"}], max_output_tokens=16, timeout=15)
+        else:
+            ai_providers.call_openai_compatible(entry, [{"role": "user", "content": "سلام"}], max_output_tokens=16, timeout=15)
+        return jsonify({"success": True, "message": f"{entry['provider_label']} ({entry['model']}) پاسخ داد ✅"})
+    except Exception as exc:
+        return jsonify({"success": False, "message": f"تست ناموفق: {str(exc)[:140]}"})
 
 
 # ─── راند ۲۱: پنل ادمین کامل و امن (هویت فقط از نشست سرور) ──────────────
